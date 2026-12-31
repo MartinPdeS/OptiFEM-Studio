@@ -1,0 +1,512 @@
+schema_version: 2
+catalog_order: 309
+new: true
+name: Fuselage window belt
+category: Mechanics
+description: Engineering showcase · Inspect the ligaments between five cabin windows
+  under equivalent hoop tension. Scaled extruded section.
+kind: volume
+thumbnail: thumbnail.webp
+thumbnail_caption: Displacement
+visualization:
+  default: solution
+  plots:
+    solution:
+      mesh: true
+      mesh_opacity: 0.08
+      field: Displacement
+      display: Deformation
+      axis: 1
+      position: 0.5
+      palette: Ocean
+      direction:
+      - 0.28
+      - -0.43
+      - 1.8
+      up: z
+      zoom: 1.09
+      deformation_scale: 700
+validation:
+  finite_fields: true
+  required_fields:
+  - Displacement
+  - Von Mises stress
+  metrics:
+  - name: Peak displacement (nm)
+    expected: 77.65281626023135
+    tolerance: 0.7765281626023135
+model:
+  project_format_version: 3
+  name: Fuselage window belt
+  size_micrometers:
+  - 1462.0
+  - 552.0
+  - 66
+  grid:
+  - 38
+  - 22
+  - 3
+  physics: solid
+  background_material:
+    refractive_index: 1
+    loss: 0
+    thermal_conductivity: 1.4
+    volumetric_heat_source: 0
+    electrical_conductivity: 1
+    relative_permittivity: 1
+  items:
+  - name: Web 1
+    kind: extrusion
+    operation: layer
+    center_micrometers:
+    - -632.94
+    - 0.0
+    - 0
+    size_micrometers:
+    - 196.12
+    - 552.0
+    - 66
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 1.4
+      volumetric_heat_source: 0
+      electrical_conductivity: 1
+      relative_permittivity: 1
+    points:
+    - - -0.5
+      - 0.5
+    - - 0.5
+      - 0.5
+    - - 0.5
+      - 0.24818840579710144
+    - - 0.14756271670405874
+      - 0.24818840579710144
+    - - 0.025188660004079155
+      - 0.23653844090879173
+    - - -0.06439536702862053
+      - 0.20471014492753625
+    - - -0.09718539669590048
+      - 0.16123188405797106
+    - - -0.09718539669590048
+      - -0.161231884057971
+    - - -0.06439536702862053
+      - -0.20471014492753625
+    - - 0.025188660004079155
+      - -0.23653844090879178
+    - - 0.14756271670405874
+      - -0.24818840579710144
+    - - 0.5
+      - -0.24818840579710144
+    - - 0.5
+      - -0.5
+    - - -0.5
+      - -0.5
+    mesh_size_micrometers: 30
+  - name: Web 2
+    kind: extrusion
+    operation: layer
+    center_micrometers:
+    - -395.88
+    - 0.0
+    - 0
+    size_micrometers:
+    - 278.0
+    - 552.0
+    - 66
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 1.4
+      volumetric_heat_source: 0
+      electrical_conductivity: 1
+      relative_permittivity: 1
+    points:
+    - - 0.5
+      - 0.5
+    - - 0.5
+      - 0.24818840579710144
+    - - 0.2513669064748201
+      - 0.24818840579710144
+    - - 0.1650359712230216
+      - 0.23653844090879173
+    - - 0.10183734035376601
+      - 0.20471014492753625
+    - - 0.07870503597122303
+      - 0.16123188405797106
+    - - 0.07870503597122303
+      - -0.161231884057971
+    - - 0.10183734035376601
+      - -0.20471014492753625
+    - - 0.1650359712230216
+      - -0.23653844090879184
+    - - 0.2513669064748201
+      - -0.24818840579710144
+    - - 0.5
+      - -0.24818840579710144
+    - - 0.5
+      - -0.5
+    - - -0.5
+      - -0.5
+    - - -0.5
+      - -0.24818840579710144
+    - - -0.4033093525179856
+      - -0.24818840579710144
+    - - -0.31697841726618703
+      - -0.23653844090879184
+    - - -0.25377978639693144
+      - -0.20471014492753625
+    - - -0.2306474820143885
+      - -0.161231884057971
+    - - -0.2306474820143885
+      - 0.16123188405797106
+    - - -0.25377978639693144
+      - 0.20471014492753625
+    - - -0.31697841726618703
+      - 0.23653844090879173
+    - - -0.4033093525179856
+      - 0.24818840579710144
+    - - -0.5
+      - 0.24818840579710144
+    - - -0.5
+      - 0.5
+    mesh_size_micrometers: 30
+  - name: Web 3
+    kind: extrusion
+    operation: layer
+    center_micrometers:
+    - -117.88
+    - 0.0
+    - 0
+    size_micrometers:
+    - 278.0
+    - 552.0
+    - 66
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 1.4
+      volumetric_heat_source: 0
+      electrical_conductivity: 1
+      relative_permittivity: 1
+    points:
+    - - 0.5
+      - 0.5
+    - - 0.5
+      - 0.24818840579710144
+    - - 0.2513669064748201
+      - 0.24818840579710144
+    - - 0.1650359712230216
+      - 0.23653844090879173
+    - - 0.10183734035376601
+      - 0.20471014492753625
+    - - 0.07870503597122303
+      - 0.16123188405797106
+    - - 0.07870503597122303
+      - -0.161231884057971
+    - - 0.10183734035376601
+      - -0.20471014492753625
+    - - 0.1650359712230216
+      - -0.23653844090879178
+    - - 0.2513669064748201
+      - -0.24818840579710144
+    - - 0.5
+      - -0.24818840579710144
+    - - 0.5
+      - -0.5
+    - - -0.5
+      - -0.5
+    - - -0.5
+      - -0.24818840579710144
+    - - -0.4033093525179856
+      - -0.24818840579710144
+    - - -0.31697841726618703
+      - -0.23653844090879178
+    - - -0.25377978639693144
+      - -0.20471014492753625
+    - - -0.2306474820143885
+      - -0.161231884057971
+    - - -0.2306474820143885
+      - 0.16123188405797106
+    - - -0.25377978639693144
+      - 0.20471014492753625
+    - - -0.31697841726618703
+      - 0.23653844090879173
+    - - -0.4033093525179856
+      - 0.24818840579710144
+    - - -0.5
+      - 0.24818840579710144
+    - - -0.5
+      - 0.5
+    mesh_size_micrometers: 30
+  - name: Web 4
+    kind: extrusion
+    operation: layer
+    center_micrometers:
+    - 160.12
+    - 0.0
+    - 0
+    size_micrometers:
+    - 278.0
+    - 552.0
+    - 66
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 1.4
+      volumetric_heat_source: 0
+      electrical_conductivity: 1
+      relative_permittivity: 1
+    points:
+    - - 0.5
+      - 0.5
+    - - 0.5
+      - 0.24818840579710144
+    - - 0.2513669064748201
+      - 0.24818840579710144
+    - - 0.1650359712230216
+      - 0.23653844090879173
+    - - 0.10183734035376601
+      - 0.20471014492753625
+    - - 0.07870503597122303
+      - 0.16123188405797106
+    - - 0.07870503597122303
+      - -0.161231884057971
+    - - 0.10183734035376601
+      - -0.20471014492753625
+    - - 0.1650359712230216
+      - -0.23653844090879178
+    - - 0.2513669064748201
+      - -0.24818840579710144
+    - - 0.5
+      - -0.24818840579710144
+    - - 0.5
+      - -0.5
+    - - -0.5
+      - -0.5
+    - - -0.5
+      - -0.24818840579710144
+    - - -0.4033093525179856
+      - -0.24818840579710144
+    - - -0.31697841726618703
+      - -0.23653844090879178
+    - - -0.25377978639693155
+      - -0.20471014492753625
+    - - -0.2306474820143885
+      - -0.161231884057971
+    - - -0.2306474820143885
+      - 0.16123188405797106
+    - - -0.25377978639693155
+      - 0.20471014492753625
+    - - -0.31697841726618703
+      - 0.23653844090879173
+    - - -0.4033093525179856
+      - 0.24818840579710144
+    - - -0.5
+      - 0.24818840579710144
+    - - -0.5
+      - 0.5
+    mesh_size_micrometers: 30
+  - name: Web 5
+    kind: extrusion
+    operation: layer
+    center_micrometers:
+    - 438.12
+    - 0.0
+    - 0
+    size_micrometers:
+    - 278.0
+    - 552.0
+    - 66
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 1.4
+      volumetric_heat_source: 0
+      electrical_conductivity: 1
+      relative_permittivity: 1
+    points:
+    - - 0.5
+      - 0.5
+    - - 0.5
+      - 0.24818840579710144
+    - - 0.2513669064748201
+      - 0.24818840579710144
+    - - 0.1650359712230216
+      - 0.23653844090879173
+    - - 0.10183734035376601
+      - 0.20471014492753625
+    - - 0.07870503597122303
+      - 0.16123188405797106
+    - - 0.07870503597122303
+      - -0.161231884057971
+    - - 0.10183734035376601
+      - -0.20471014492753625
+    - - 0.1650359712230216
+      - -0.23653844090879184
+    - - 0.2513669064748201
+      - -0.24818840579710144
+    - - 0.5
+      - -0.24818840579710144
+    - - 0.5
+      - -0.5
+    - - -0.5
+      - -0.5
+    - - -0.5
+      - -0.24818840579710144
+    - - -0.4033093525179856
+      - -0.24818840579710144
+    - - -0.31697841726618703
+      - -0.23653844090879184
+    - - -0.25377978639693144
+      - -0.20471014492753625
+    - - -0.2306474820143885
+      - -0.161231884057971
+    - - -0.2306474820143885
+      - 0.16123188405797106
+    - - -0.25377978639693144
+      - 0.20471014492753625
+    - - -0.31697841726618703
+      - 0.23653844090879173
+    - - -0.4033093525179856
+      - 0.24818840579710144
+    - - -0.5
+      - 0.24818840579710144
+    - - -0.5
+      - 0.5
+    mesh_size_micrometers: 30
+  - name: Web 6
+    kind: extrusion
+    operation: layer
+    center_micrometers:
+    - 654.06
+    - 0.0
+    - 0
+    size_micrometers:
+    - 153.88
+    - 552.0
+    - 66
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 1.4
+      volumetric_heat_source: 0
+      electrical_conductivity: 1
+      relative_permittivity: 1
+    points:
+    - - 0.5
+      - 0.5
+    - - 0.5
+      - -0.5
+    - - -0.5
+      - -0.5
+    - - -0.5
+      - -0.24818840579710144
+    - - -0.32531842994541205
+      - -0.24818840579710144
+    - - -0.16935274239667275
+      - -0.23653844090879178
+    - - -0.05517793487358297
+      - -0.20471014492753625
+    - - -0.013387054847933455
+      - -0.161231884057971
+    - - -0.013387054847933455
+      - 0.16123188405797106
+    - - -0.05517793487358297
+      - 0.20471014492753625
+    - - -0.16935274239667275
+      - 0.23653844090879173
+    - - -0.32531842994541205
+      - 0.24818840579710144
+    - - -0.5
+      - 0.24818840579710144
+    - - -0.5
+      - 0.5
+    mesh_size_micrometers: 30
+  voltage: 2
+  electrodes: x
+  sink: z_min
+  temperature: 293.15
+  absorbing_layer: 0
+  wavelength_micrometers: 1
+  solid:
+    young: 70
+    poisson: 0.31
+    contrast: 1
+    clamp: x_min
+    face: x_max
+    traction: 1.4
+    stop: null
+    gap: 0.3
+    penalty: 50
+    steps: 1
+    freestanding: true
+studies:
+- id: lab-fuselage-window-belt
+  hint: Compare stress and displacement under a distributed end load.
+  order: 309
+  plan:
+    version: 1
+    title: Fuselage window belt · Traction
+    method: Sweep
+    axes:
+    - key: Traction
+      low: 0.15
+      high: 1.55
+      count: 8
+      spacing: Linear
+    metric: Peak displacement (nm)
+    monitors:
+    - Peak von Mises (MPa)
+    goal: Minimize
+    target: 0
+    constraint: ''
+    direction: ≤
+    limit: 35000
+    seed: 42
+    draws: 12
+    plots:
+    - kind: Line
+      x: Traction
+      y: Peak displacement (nm)
+      widget: Model
+    - kind: Line
+      x: Traction
+      y: Peak displacement (nm)
+    - kind: Line
+      x: Traction
+      y: Peak displacement (nm)
+      widget: Model
+      view:
+        mode: Field
+        camera: iso
+        overlay: false
+        field: Displacement
+        display: Deformation
+        axis: 1
+        position: 0.5
+    - kind: Line
+      x: Traction
+      y: Peak von Mises (MPa)
+    layout: Grid
+refinement:
+  quantity: Peak displacement (nm)
+  levels:
+  - grid:
+    - 28
+    - 16
+    - 2
+    cells: 8616
+    value: 77.26646411410405
+  - grid:
+    - 38
+    - 22
+    - 3
+    cells: 21348
+    value: 77.65281626023135
+  - grid:
+    - 43
+    - 25
+    - 3
+    cells: 27432
+    value: 78.33988846677737

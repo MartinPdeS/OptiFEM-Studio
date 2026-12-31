@@ -199,8 +199,15 @@ def refine_study(*, project, quantity, tolerance=1.0, levels=4, progress=None, o
     branch = OptiFEM.ModeTracker(minimum_overlap=0.6) if optical else None
     particles = flow and flow.get("particles", 0) > 0
     stochastic = particles and flow.get("diameter") and flow.get("brownian")
-    if flow and quantity not in ("Pressure drop (Pa)", "Peak speed (mm/s)", "Peak midplane speed (mm/s)"):
-        raise ValueError("Monitor pressure drop or peak speed for channel refinement.")
+    if flow and quantity not in (
+        "Pressure drop (Pa)",
+        "Peak speed (mm/s)",
+        "Peak midplane speed (mm/s)",
+        "Drag (µN/m)",
+        "Lift (µN/m)",
+        "Section drag coefficient",
+    ):
+        raise ValueError("Monitor pressure drop, peak speed or an enabled obstacle force for channel refinement.")
     evolution = project["equations"][0].get("evolution") if project.get("equations") else None
     time_study = evolution or transient or (flow if flow and flow["steps"] else None)
     if not volume and model.get("adaptiveMesh"):
@@ -415,6 +422,12 @@ def refine_study(*, project, quantity, tolerance=1.0, levels=4, progress=None, o
                 )
             )
             axis_limit = 2**31 - 1 if dynamic or scattering else 48
+            if model.get("hardware") and model["grid"] == [13, 13, 13]:
+                reason = "Finest supplied hardware mesh reached"
+                break
+            if model.get("windTunnel") == "motorBike" and model["grid"] == [40, 17, 17]:
+                reason = "Finest supplied motorcycle mesh reached"
+                break
             if any(n >= axis_limit for n in model["grid"]):
                 reason = "Axis limit reached"
                 break

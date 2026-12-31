@@ -24,7 +24,9 @@ export function mountViewport(host: HTMLElement, options: Options) {
   const camera = viewCamera(size,options.perspective);
   const objects: ReturnType<typeof buildLayer>[] = [];
   const linear = gl.extensions.has("OES_texture_float_linear");
+  const passes = new Set<()=>void>();
   const draw = () => {
+    for(const prepare of passes) prepare();
     gl.render(scene, camera);
     afterDraw?.(camera);
   };
@@ -49,7 +51,7 @@ export function mountViewport(host: HTMLElement, options: Options) {
     scene.clear();
   }
   return {
-    gl, canvas, camera, rig, scene, objects, orbit, draw, clear,
+    gl, canvas, camera, rig, scene, objects, orbit, draw, clear, passes,
     add(layer: Layer | PackedLayer, domain: Vec) {
       const object = buildLayer(layer, domain, linear);
       object.userData.layer = layer;
@@ -70,6 +72,7 @@ export function mountViewport(host: HTMLElement, options: Options) {
       draw();
     },
     dispose() {
+      passes.clear();
       gl.localClippingEnabled=false;
       observer.disconnect();
       orbit.dispose();
@@ -143,3 +146,5 @@ export function traceStreamline(seed:Vec, step:number,
   if(trajectory.seconds)trajectory.seconds.length=trajectory.points.length;
   return trajectory;
 }
+
+export * from "./optics";

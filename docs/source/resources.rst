@@ -22,10 +22,10 @@ Model limits
   with order and retained modes. A small system may have fewer available
   modes. The dedicated optical presets retain their smaller geometry
   resolution bounds. The workbench allows 2,048 long-axis intervals.
-* **3D** CPU and automatic steady scalar plans scale with memory. See
+* **3D** mesh allowances scale with memory. See
   :doc:`volume` for full-wave, scattering, PML, GPU and direct solver
   limits. Direct AC and thermal expansion each retain the 120,000
-  tetrahedron safeguard. Direct nonlinear meshes retain 40,000.
+  tetrahedron safeguard.
 * **Adaptation** allows 3–10 meshes including the baseline. A target or
   budget can stop refinement earlier. The planar strip limit is 256 per
   axis. Transient heat retains at most 200 steps and 1.5 million field
@@ -162,13 +162,12 @@ the RAM share alone does not change the following checks.
      - At most 200 steps and 1.5 million steps times unconstrained
        system size before applying boundary conditions.
    * - Volume solvers
-     - Explicit direct scalar, transient and feedback paths retain
-       12,000 base bricks and 100,000 tetrahedra. Metal and CUDA steady
-       scalar plans allow 24,000 and 200,000 respectively. Fixed-size
-       plans accept up to 48 intervals per axis. The CPU planner can
+     - The RAM share applies to direct, iterative, transient, feedback
+       and GPU plans. Direct scalar solves also check fitted nodes.
+       The CPU planner can
        switch to matrix-free assembly above 200,000 tetrahedra.
    * - Wave and structural studies
-     - Fixed-size guide plans retain 2,000 bricks and 16,000 tetrahedra.
+     - Guide plans include absorbing layers in the memory estimate.
        Scattering spectra allow 3–101 wavelengths. Imported absorbed
        power maps allow 4,096 nodal values. Direct nonlinear mechanics
        accepts up to 100 load increments.

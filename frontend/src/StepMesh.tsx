@@ -169,6 +169,9 @@ export function StepMesh({preflight,file,solids,materials,settings,conductivity}
   const [ports,selectPorts]=useState<number[]>([]);
   const [part,region]=useState(1),[inlet,drive]=useState("x_min"),[outlet,exit]=useState("x_max");
   const [density,rho]=useState(1000),[viscosity,mu]=useState(.001),[speed,velocity]=useState(.001);
+  const [young,setYoung]=useState(210),[poisson,setPoisson]=useState(.3),[traction,setTraction]=useState(1);
+  const [frequency,setFrequency]=useState(1000),[loss,setLoss]=useState(.01),[order,setOrder]=useState(1);
+  const [massDensity,setMassDensity]=useState(7800);
   const patches=mesh?.patches??[];
   const selected=ports.map(i=>patches[i]).filter(Boolean);
   function invalidateMesh(){
@@ -187,7 +190,8 @@ export function StepMesh({preflight,file,solids,materials,settings,conductivity}
       }):[];
       controller.current=new AbortController();
       const physics=solve?(analysis==="ports"?{kind:analysis,faces:selected,wavelength,index,mode}:
-        {kind:analysis,part,inlet,outlet,speed,viscosity,density}):undefined;
+        analysis==="flow"?{kind:analysis,part,inlet,outlet,speed,viscosity,density}:
+        {kind:analysis,part,inlet,outlet,young,poisson,traction,frequency,loss,mode:order,density:massDensity}):undefined;
       const response=await fetch(heat?"/api/cad/heat-step":"/api/cad/mesh-step", {method:"POST",body:file,signal:controller.current.signal,
         headers:{"Content-Type":"model/step","X-Step-Options":JSON.stringify({spacing,curvature,tolerance,fit,bonds:links,analysis:physics,thermal:heat?thermal:undefined})}});
       const data=heat && response.ok ? await streamResult(response,row=>record(rows=>[...rows,row])) : await response.json();
@@ -301,6 +305,8 @@ export function StepMesh({preflight,file,solids,materials,settings,conductivity}
         onChangeCapture={()=>{if(mesh.solution)show({...mesh,solution:undefined});fail("")}}>
         <label>Physics on STEP mesh<select aria-label="STEP physics" value={analysis} onChange={e=>selectAnalysis(e.target.value)}>
           <option value="ports">Guided ports</option><option value="flow">Fluid volume</option>
+          <option value="static">Static load</option><option value="modes">Vibration modes</option>
+          <option value="harmonic">Harmonic response</option>
         </select></label>
         {analysis==="ports"?<>
           <small>Select planar apertures in launch order. Orange launches 1 W. Centers in µm and areas in µm². The other walls are conducting. Use uniform lossless leads.</small>
@@ -319,18 +325,29 @@ export function StepMesh({preflight,file,solids,materials,settings,conductivity}
           <NumberBox label="Launch mode" min={1} integer value={mode} onChange={launch}/>
           {mesh.cells.length>6000&&<small>Use at most 6,000 tetrahedra for guided ports.</small>}
         </>:<>
-          <small>Select the closed solid representing the fluid. The inlet and outlet must lie on its bounding planes. The remaining walls have no slip.</small>
-          <label>Fluid volume<select value={part} onChange={e=>region(+e.target.value)}>
+          <small>{analysis==="flow"?"Use planar inlet and outlet faces. Remaining walls have no slip.":
+            "One isolated solid. Clamp and normal loads use flat faces on its bounding planes. Other faces are free."}</small>
+          <label>{analysis==="flow"?"Fluid volume":"Solid body"}<select value={part} onChange={e=>region(+e.target.value)}>
             {mesh.parts.map((_,i)=><option key={i} value={i+1}>Solid {i+1}</option>)}
           </select></label>
-          {["Inlet","Outlet"].map((item,i)=><label key={item}>{item}<select aria-label={"STEP "+item} value={i?outlet:inlet}
+          {(analysis==="flow"?["Inlet","Outlet"]:analysis==="modes"?["Clamp"]:["Clamp","Loaded face"]).map((item,i)=><label key={item}>{item}<select aria-label={"STEP "+item} value={i?outlet:inlet}
             onChange={e=>(i?exit:drive)(e.target.value)}>{Object.entries(planes).map(([v,label])=><option key={v} value={v}>{label}</option>)}</select></label>)}
-          <NumberBox label="Inlet speed" unit="m/s" min={1e-10} value={speed} onChange={velocity}/>
+          {analysis==="flow"?<><NumberBox label="Inlet speed" unit="m/s" min={1e-10} value={speed} onChange={velocity}/>
           <NumberBox label="Density" unit="kg/m³" min={1e-9} value={density} onChange={rho}/>
-          <NumberBox label="Dynamic viscosity" unit="Pa·s" min={1e-10} value={viscosity} onChange={mu}/>
+          <NumberBox label="Dynamic viscosity" unit="Pa·s" min={1e-10} value={viscosity} onChange={mu}/></>:<>
+            <NumberBox label="Young’s modulus" unit="GPa" min={1e-6} value={young} onChange={setYoung}/>
+            <NumberBox label="Poisson ratio" min={-.99} max={.499} value={poisson} onChange={setPoisson}/>
+            {analysis!=="static"&&<NumberBox label="Solid density" unit="kg/m³" min={1e-9} value={massDensity} onChange={setMassDensity}/>}
+            {analysis==="modes"?<NumberBox label="Mode number" integer min={1} max={8} value={order} onChange={setOrder}/>:
+              <NumberBox label="Normal traction" unit="MPa" value={traction} onChange={setTraction}/>}
+            {analysis==="harmonic"&&<>
+              <NumberBox label="Frequency" unit="Hz" min={1e-6} value={frequency} onChange={setFrequency}/>
+              <NumberBox label="Loss factor" min={1e-8} max={1} value={loss} onChange={setLoss}/>
+            </>}
+          </>}
         </>}
-        <button disabled={analysis==="ports"?selected.length<2||mesh.cells.length>6000:inlet===outlet} onClick={()=>generate(true)}>
-          {analysis==="ports"?"Solve STEP ports":"Solve STEP flow"}</button>
+        <button disabled={analysis==="ports"?selected.length<2||mesh.cells.length>6000:analysis!=="modes"&&inlet===outlet} onClick={()=>generate(true)}>
+          {analysis==="ports"?"Solve STEP ports":analysis==="flow"?"Solve STEP flow":"Solve STEP solid"}</button>
         {mesh.solution&&<>
           <strong>{mesh.solution.name} ({mesh.solution.unit})</strong>
           {mesh.solution.metrics.map(([name,v])=><div key={name} className="metric">{name}<b>{numeric(v,6)}</b></div>)}

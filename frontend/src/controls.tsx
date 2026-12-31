@@ -5,12 +5,13 @@ import type { Model } from "./geometry";
 import { revealRow } from "../vendor/scientific-studio";
 import { MeshPresets, MeshQuality } from "./meshPanel";
 import { ContextHelp } from "./contextHelp";
-import { decimalInput } from "./decimal";
-import { displayQuantity, formatQuantity, parseQuantity } from "./quantities";
+import { QuantityInput as NumberBox } from "./StudioControls";
+export { NumberBox };
+import { formatQuantity } from "./quantities";
 import { Options } from "./options";
 import { Promote } from "./bench";
 import { bindDimension } from "./geometry";
-import { expressions, solids } from "./parameters";
+import { solids } from "./parameters";
 import { ReactNode, useEffect, useRef, useState } from "react";
 import {
   Crosshair,
@@ -44,91 +45,6 @@ export function ResistivitySlope({ value, set }: { value: number; set: (value: n
       max={1}
       onChange={set}
     />
-  );
-}
-export function NumberBox({
-  label,
-  shortLabel,
-  value,
-  onChange,
-  unit = "",
-  binding,
-  fixedUnit = false,
-  scaleWith,
-  min = -1e18,
-  max = 1e18,
-  integer = false,
-  help,
-}: {
-  label: string;
-  shortLabel?: string;
-  value: number;
-  onChange: (n: number) => void;
-  unit?: string;
-  binding?: { parameters: string; set: (source: string) => void };
-  fixedUnit?: boolean;
-  scaleWith?: number;
-  min?: number;
-  max?: number;
-  integer?: boolean;
-  help?: string;
-}) {
-  const ref = useRef<HTMLInputElement>(null);
-  const shown = integer || fixedUnit ? { value, unit } : displayQuantity(value, unit, scaleWith);
-  // Hide arithmetic roundoff while retaining the stored value on an unchanged blur.
-  const readable = integer ? shown.value : Number(shown.value.toPrecision(14));
-  const text = !integer && Math.abs(readable) >= 1e9 ? readable.toExponential() : String(readable);
-  const hint = [
-    help,
-    binding?.parameters.trim() ? "Enter a length or use a named parameter, e.g. pitch / 2." :
-    unit === "µm" ? "Enter a length in the displayed unit, 500 nm, or an expression like 1 µm / 2." :
-      shown.unit !== unit ? `Enter a value in ${shown.unit} or include the unit, e.g. 1e3 ${unit}.` : integer ? undefined : "Arithmetic is supported, e.g. (2 + 3) / 4.",
-  ].filter(Boolean).join(" ") || undefined;
-  useEffect(() => {
-    if (ref.current) ref.current.value = text;
-  }, [text, shown.unit]);
-  return (
-    <label className="number" data-help={hint}>
-      <span>{shortLabel ?? label}</span>
-      <div>
-        <input
-          ref={ref}
-          aria-label={label}
-          {...(integer ? { type: "number", step: 1 } : decimalInput)}
-          inputMode={unit === "µm" ? "text" : integer ? "numeric" : "decimal"}
-          aria-description={[shown.unit, hint].filter(Boolean).join(". ") || undefined}
-          min={min}
-          max={max}
-          defaultValue={text}
-          onKeyDown={(e) => {
-            if (e.key === "Escape") e.currentTarget.value = text;
-            if (["Enter", "Escape"].includes(e.key)) e.currentTarget.blur();
-          }}
-          onBlur={(e) => {
-            const el = e.currentTarget;
-            if (el.value === text) return;
-            const source = el.value.trim();
-            let n = parseQuantity(source, shown.unit, unit);
-            const bind = binding && Number.isNaN(n);
-            if (bind) {
-              try {
-                n = expressions(binding.parameters).length(el.value.trim());
-              } catch {
-                n = NaN;
-              }
-            }
-            if (!Number.isFinite(n) || n < min || n > max || !el.checkValidity()) {
-              el.value = text;
-              return;
-            }
-            el.value = text;
-            if (bind) binding.set(source);
-            else if (value !== n) onChange(n);
-          }}
-        />
-        {shown.unit && <small>{shown.unit}</small>}
-      </div>
-    </label>
   );
 }
 export function Choice({
@@ -180,7 +96,7 @@ export function Check({
   help?: string;
 }) {
   return (
-    <label className="check" data-help={help}>
+    <label data-field={label} className="check" data-help={help}>
       <input type="checkbox" checked={value} onChange={(e) => onChange(e.target.checked)} />
       <span>{label}</span>
     </label>
@@ -359,6 +275,35 @@ export function Properties({ materialsOnly, edge, p, node, edit, remove, duplica
               if (value && value !== s.name) edit((d) => (d.items[node].name = value));
             }}
           />
+          {keys.map((k) =>
+            s.bind?.[k] ? (
+              <div key={k} className="metric">
+                <span>{labels[k]} · {s.bind[k]}</span>
+                <b>{formatQuantity(s[k], "µm")}</b>
+              </div>
+            ) : (
+              <NumberBox
+                key={k}
+                label={labels[k]}
+                value={s[k]}
+                binding={{
+                  parameters: p.parameters ?? "",
+                  set: source => edit(d => bind(d, k, source)),
+                }}
+                unit="µm"
+                min={k === "w" || k === "h" ? 0.000001 : -1e5}
+                max={1e5}
+                onChange={(v) =>
+                  edit((d) => {
+                    d.items[node][k] = v;
+                    if (k === "w" && s.kind === "circle") d.items[node].h = v;
+                  })
+                }
+              />
+            ),
+          )}
+          <details className="advanced-settings" key={node}>
+            <summary>Transform and combine <small>{s.op!=="layer" ? title(s.op) : ""}</small></summary>
           <div className="arrange">
             <button aria-label="Center horizontally" onClick={() => edit((d) => (d.items[node].x = 0))}>
               <AlignCenterHorizontal />
@@ -404,33 +349,6 @@ export function Properties({ materialsOnly, edge, p, node, edit, remove, duplica
               <RotateCw />
             </button>
           </div>
-          {keys.map((k) =>
-            s.bind?.[k] ? (
-              <div key={k} className="metric">
-                <span>{labels[k]} · {s.bind[k]}</span>
-                <b>{formatQuantity(s[k], "µm")}</b>
-              </div>
-            ) : (
-              <NumberBox
-                key={k}
-                label={labels[k]}
-                value={s[k]}
-                binding={{
-                  parameters: p.parameters ?? "",
-                  set: source => edit(d => bind(d, k, source)),
-                }}
-                unit="µm"
-                min={k === "w" || k === "h" ? 0.000001 : -1e5}
-                max={1e5}
-                onChange={(v) =>
-                  edit((d) => {
-                    d.items[node][k] = v;
-                    if (k === "w" && s.kind === "circle") d.items[node].h = v;
-                  })
-                }
-              />
-            ),
-          )}
           <Promote
             source={p.parameters ?? ""}
             values={keys
@@ -455,6 +373,7 @@ export function Properties({ materialsOnly, edge, p, node, edit, remove, duplica
               onChange={(v) => edit((d) => (d.items[node].op = v as typeof s.op))}
             />
           )}
+          </details>
           <div className="row">
             <button onClick={duplicate}>
               <Copy />
@@ -494,7 +413,7 @@ export function Properties({ materialsOnly, edge, p, node, edit, remove, duplica
           return (
             <Group key={key} name={heat ? "Heat transfer" : "Electrical"}>
               {p.bc[key].map((c, i) => (
-                <div className={edge === i ? "face selected-face" : "face"} key={i} hidden={edge >= 0 && edge !== i}>
+                <div data-condition={key+"-"+i} data-field={key+"-"+i} className={edge === i ? "face selected-face" : "face"} key={i} hidden={edge >= 0 && edge !== i}>
                   <Choice
                     label={faces[i]}
                     choices={{
@@ -515,6 +434,7 @@ export function Properties({ materialsOnly, edge, p, node, edit, remove, duplica
                   />
                   {c.type !== "free" && (
                     <NumberBox
+                      help={c.type==="flux"?"Drag the orange edge arrows inward to increase flux. Drag outward to decrease or reverse it.":undefined}
                       label={c.type === "film" ? "Film h" : c.type === "fixed" ? "Value" : "Flux"}
                       value={c.value}
                       unit={
@@ -571,25 +491,34 @@ export function Properties({ materialsOnly, edge, p, node, edit, remove, duplica
     const grading = p.layerGrading;
     const grid = result?.layerMesh;
     const resolutions = optical
-      ? study.order === 3 ? [8, 16, 24, 36] : study.order === 2 ? [12, 24, 36, 56] : [24, 48, 80, 120]
-      : p.flow?.depth ? [12, 24, 40, 64] : p.flow ? [24, 48, 96, 160] : [24, 64, 128, 256];
+      ? study.order === 3 ? [8, 16, 24, 36, 48] : study.order === 2 ? [12, 24, 36, 56, 80] : [24, 48, 80, 120, 160]
+      : p.flow?.depth ? [12, 24, 40, 64, 96] : p.flow ? [24, 48, 96, 160, 224] : [24, 64, 128, 256, 384];
     return (
       <>
-        <InspectorCard title="Mesh density" className="mesh-block group">
+        <InspectorCard title="Grid settings" className="mesh-block group">
           <MeshPresets
+            setAdaptive={enabled=>edit(d=>{
+              delete d.qualityPasses;
+              delete d.adaptiveStrips;
+              if (enabled) {
+                delete d.layerGrading;
+                d.adaptiveMesh = true;
+              } else delete d.adaptiveMesh;
+            })}
             adaptive={adaptiveQuantity(p) ? !!p.adaptiveMesh : undefined}
             active={resolutions.indexOf(study.res)}
+            blocked={resolutions.map(value => {
+              const limit = result?.triangleLimit;
+              const short = Math.min(p.w,p.h) / Math.max(p.w,p.h);
+              const base = 2 * value * Math.max(4,Math.round(value * short));
+              return limit && base > limit && value !== study.res
+                ? `Base grid needs about ${base.toLocaleString("en-US")} triangles. Current limit is ${limit.toLocaleString("en-US")}.`
+                : undefined;
+            })}
             hints={resolutions.map((value) => "Set resolution to " + value + ".")}
             apply={(i) => edit((d) => {
               delete d.qualityPasses; delete d.adaptiveStrips;
-              if (i===4) {
-                delete d.layerGrading;
-                d.adaptiveMesh = true;
-                d.study.res = Math.min(resolutions[1], Math.max(resolutions[0], d.study.res));
-              } else {
-                delete d.adaptiveMesh;
-                d.study.res = resolutions[i];
-              }
+              d.study.res = resolutions[i];
             })}
           />
           {p.adaptiveMesh && adaptiveQuantity(p) && <div data-help="Compare successive meshes. Track modes by overlap, check deterministic paths and detector times, and test transient results on finer time steps.">
@@ -677,7 +606,7 @@ export function Properties({ materialsOnly, edge, p, node, edit, remove, duplica
       </>
     );
   }
-  if (node === "study" && supportsTime(p)) return p.transient ? null : <Group name="Solver settings"><div className="metric">Field <b>Temperature</b></div></Group>;
+  if (node === "study" && supportsTime(p)) return null;
   if (node === "study")
     return (
       <>
@@ -751,10 +680,6 @@ export function Properties({ materialsOnly, edge, p, node, edit, remove, duplica
           <div className="metric">Solution <b>Stationary</b></div>
         )}
       </Group>
-      {physics.optical && result?.opticalBudget && <Group name="Estimated resources">
-        <div className="metric">Peak memory<b>{result.opticalBudget.estimatedMiB.toLocaleString("en-US")} MiB</b></div>
-        <div className="metric">Solve time<b>{numeric(result.opticalBudget.seconds,3)} s</b></div>
-      </Group>}
       </>
     );
   return null;
@@ -764,17 +689,18 @@ type Quantity = { name: string; unit: string };
 export function ProbeActions({min, max, locate, active, toggle, help}: {
   min: number;
   max: number;
-  locate: (value: number) => void;
+  locate?: (value: number) => void;
   active: boolean;
   toggle?: () => void;
   help?: string;
 }) {
+  if (!toggle && !locate) return null;
   return <div className="probe-actions">
     {toggle && <button aria-pressed={active} onClick={toggle}
       data-help={help ?? "Pick one point on the field. Press Escape to cancel."}>
       <Crosshair /> Place probe
     </button>}
-    {[min, max].map((value, i) => (
+    {locate && [min, max].map((value, i) => (
       <button key={i} onClick={() => locate(value)} data-help="Place a probe at this extreme of the displayed field across the full domain.">
         {i ? "Probe maximum" : "Probe minimum"}
       </button>
@@ -784,7 +710,7 @@ export function ProbeActions({min, max, locate, active, toggle, help}: {
 
 export function ResultFields({
   optics,
-  model, points, cells,
+  model, points, cells, balances,
   fields,
   label,
   run,
@@ -795,6 +721,7 @@ export function ResultFields({
   max,
 }: {
   model: Model;
+  balances: import("./model").Result | import("./solid").VolumeResult;
   points: number[][];
   cells: number[][];
   optics: import("./results/EMControls").EMControls;
@@ -818,6 +745,22 @@ export function ResultFields({
   ) : options;
   const links = stages(model,fields);
   const workflow = diagram && links.length>0;
+  const defects=balances.temperatureDefects ?? ("couplingDefects" in balances ? balances.couplingDefects : undefined);
+  const power=workflow && balances.metrics.find(([name])=>/^(Joule power|Absorbed power)( |$)/.test(name));
+  const [playingPath,playPath]=useState(false);
+  const stepIndex=links.findIndex(link=>link.index===index);
+  const nextField=links[stepIndex+1]?.index;
+  const chooseField=useRef(select);
+  chooseField.current=select;
+  useEffect(()=>playPath(false),[workflow,run]);
+  useEffect(()=>{
+    if(!playingPath || !workflow)return;
+    const timer=setTimeout(()=>{
+      if(nextField===undefined)playPath(false);
+      else chooseField.current(nextField);
+    },1800);
+    return ()=>clearTimeout(timer);
+  },[playingPath,workflow,nextField,index,run]);
   const temperature = field.name==="Temperature" && field.unit==="K";
   const hottest = temperature && min!==max ? field.values.indexOf(max) : -1;
   const position = hottest<0 ? undefined : model.format===3 ? points[hottest] :
@@ -835,13 +778,28 @@ export function ResultFields({
           <button aria-pressed={!workflow} onClick={()=>toggle(false)}>Fields</button>
           <button aria-pressed={workflow} onClick={()=>toggle(true)} data-help="Inspect the fields passed between physics models in this run.">Coupling</button>
       </span>}
-      {workflow ? <div className="physics-path" role="group" aria-label="Coupled fields">
-        {links.map(({index:i,from,loop},step)=><button key={i} aria-pressed={index===i} onClick={()=>select(i)}
+      {workflow ? <>
+        <button className="play-coupling" onClick={()=>{
+          if(!playingPath)select(links[0].index);
+          playPath(!playingPath);
+        }} title="Step through saved fields in transfer order. This is not a time simulation.">
+          {playingPath?"Stop playback":"Play solved fields"} · {stepIndex+1}/{links.length}
+        </button>
+        {power && <small>{power[0]} · {typeof power[1]==="number"?numeric(power[1],5):power[1]}</small>}
+        {!!defects?.length && <details className="feedback-history">
+          <summary>{defects.length} feedback iterations · {defects[defects.length-1].toExponential(2)}{balances.temperatureDefects?" K":""}</summary>
+          <small>{balances.temperatureDefects?"Temperature defect (K)":"Refractive index change"} per iteration</small>
+          <ol>{defects.map((value,i)=><li key={i}>{value.toExponential(4)}</li>)}</ol>
+        </details>}
+        {balances.heatImbalance!==undefined && <small>Heat imbalance · {balances.heatImbalance.toPrecision(3)}%</small>}
+        {balances.currentImbalance!==undefined && <small>Current imbalance · {balances.currentImbalance.toPrecision(3)}%</small>}
+        <div className="physics-path" role="group" aria-label="Coupled fields">
+        {links.map(({index:i,from,loop},step)=><button key={i} aria-pressed={index===i} onClick={()=>{playPath(false);select(i)}}
           data-help={from+" · Show "+fields[i].name+" in the viewport."}>
           <span aria-hidden="true">{loop?"↺":step===0?"●":from==="Electro-optic input" || from==="External source"?"＋":"↓"}</span>
           <span><small>{from}</small>{fields[i].name}</span>
         </button>)}
-      </div> : <>
+      </div></> : <>
       {searchable && <div className="field-search">
         <input type="search" aria-label="Filter fields" placeholder="Find a field or unit" value={query}
           onChange={event => search(event.target.value)} />
@@ -880,19 +838,6 @@ export function ResultFields({
           {field.name} · {field.unit}
         </strong>
       )}
-      <div
-        className="domain-range"
-        data-help="Extremes across the current field. Adjusting the plot color limits leaves these values unchanged."
-      >
-        {[min, max].map((value, i) => (
-          <div key={i}>
-            <span>{i ? "Maximum" : "Minimum"}</span>
-            <strong data-help={String(value) + " " + field.unit}>
-              {formatQuantity(value,field.unit,5)}
-            </strong>
-          </div>
-        ))}
-      </div>
       {position && <small className="reading" data-help="Coordinates locate the hottest displayed cell center in 2D or vertex in 3D.">
         Hotspot · {position.map(v=>numeric(v,4)).join(", ")} µm
       </small>}

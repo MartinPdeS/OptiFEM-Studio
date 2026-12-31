@@ -1,5 +1,6 @@
+import { About } from "./About";
 import { StartRun, StudyTabs, ThemeButton, useStudioLight } from "../vendor/scientific-studio/components";
-import { Tradeoffs } from "./Tradeoffs";
+import { StudyInspector } from "./StudyInspector";
 import { StudyCapture } from "./StudyCapture";
 import { StudyAnalysis } from "./StudyAnalysis";
 import { StudyExchange } from "./StudyExchange";
@@ -8,19 +9,20 @@ import { StudyActivity } from "./StudyActivity";
 import { formatQuantity } from "./quantities";
 import { StudySampling } from "./StudySampling";
 import { StudyRunsView } from "./StudyRunsView";
-import { requestedViews, projectView, viewBytes, type StudyData } from "./studyStorage";
-import { savedView, saveRecoveredView, subscribeRuns, runSnapshot, enqueue, measured, verifySample, type Run } from "./studyRuns";
-import { budget, linkInputs, passes, sequential, objectiveScores } from "./studyAlgorithms";
+import { requestedViews, projectView, resolveStudyView, viewBytes, type StudyData } from "./studyStorage";
+import { savedView, saveRecoveredView, subscribeRuns, runSnapshot, enqueue, measured, verifySample, type Run, type RunSamples } from "./studyRuns";
+import { budget, linkInputs, passes, sequential, objectiveScores, type Sample } from "./studyAlgorithms";
 import { CustomSamples, Sampling, Measurements } from "./StudyOptions";
 import { Sheet, Report, Dashboard, gridKinds } from "./StudyDashboard";
 import { FileText } from "lucide-react";
-import { studyScale, studyLabels } from "./studyScale";
+import { readingLabel, splitStudyPlan, type StudyPresentation } from "./studyPresentation";
+import { studyLabels } from "./studyScale";
+import { StudySeries, StudyTable } from "./StudySamples";
 import { StudioCamera } from "../vendor/scientific-renderer";
 import { physicsKind } from "./modes";
 import { StudioHome, useDesktop } from "./StudioBar";
 import {
   ArrowLeft,
-  FlaskConical,
   Square,
   Save,
   Copy,
@@ -42,7 +44,6 @@ import { StudyModel, IndependentModel } from "./StudyModel";
 import { planarSolver, volumeSolver } from "./solver";
 import type { Result } from "./model";
 import type { VolumeResult } from "./solid";
-import { Matrix } from "./experiment";
 import { SystemFigure } from "./SystemFigure";
 import { download, numeric } from "./model";
 import { NumberBox } from "./controls";
@@ -64,17 +65,10 @@ import type { Catalog } from "./devices";
 import type { CreateProject } from "./TemplateButton";
 import "./studyBuilder.css";
 
-export function useStudyBook(initial: Plan[] | (()=>Plan[]) = []) {
-  const [plans, store] = useState(initial);
-  const [lab, openLab] = useState<"mesh" | "design">();
-  const launch = useRef<(index:number, draft?:Plan)=>void>(()=>{});
-  return { plans, store, lab, openLab, launch };
-}
-type Book = ReturnType<typeof useStudyBook>;
 type Props = {
   library?: React.ReactNode;
   editorTools?: React.ReactNode;
-  book?: Pick<Book, "plans"> & { store: (plans: Plan[]) => void };
+  book?: { plans: Plan[]; store: (plans: Plan[]) => void };
   source: Source;
   initial?: Plan;
   catalog?: Catalog;
@@ -82,220 +76,6 @@ type Props = {
   apply?: (model: Parameters<CreateProject>[0]) => void | boolean;
   storageKey?: string;
 };
-type Row = { point: Readings; metrics: Readings };
-type EditorLink = {
-  initialIndex?: number;
-  draft?:Plan;
-  source: Source;
-  plans: Plan[];
-  store: (plans: Plan[]) => void;
-  apply: (model: Parameters<CreateProject>[0]) => boolean;
-  tools: (tool: "series" | "design") => void;
-  series: boolean;
-};
-declare global {
-  interface Window {
-    studyEditors?: Map<Window, EditorLink>;
-  }
-}
-
-export function StudyEntry({
-  source,
-  apply,
-  busy,
-  book,
-  openSeries,
-  seriesActive,
-}: {
-  book: Book;
-  source: Source;
-  apply: CreateProject;
-  busy: boolean;
-  openSeries?: () => void;
-  seriesActive: boolean;
-}) {
-  const [fallback, show] = useState<EditorLink>();
-  const current = useRef({ book, busy, apply, openSeries, source });
-  current.current = { book, busy, apply, openSeries, source };
-  const children = useRef(new Set<Window>());
-  useEffect(
-    () => () => {
-      for (const child of children.current) window.studyEditors?.delete(child);
-    },
-    [],
-  );
-  book.launch.current = (initialIndex,draft) => {
-    const tab = window.open("about:blank", "_blank");
-    const link: EditorLink = {
-      initialIndex,draft,
-      source: structuredClone(source),
-      plans: structuredClone(book.plans),
-      series: !!openSeries,
-      store(plans) {
-        if (tab && !window.studyEditors?.has(tab))
-          throw Error("The editor closed. Save this study in the gallery instead.");
-        if (JSON.stringify(current.current.book.plans) !== JSON.stringify(link.plans))
-          throw Error(
-            "The project studies changed in another tab. Reopen Create study before saving to this project.",
-          );
-        link.plans = structuredClone(plans);
-        current.current.book.store(link.plans);
-      },
-      apply(model) {
-        if (tab && !window.studyEditors?.has(tab)) {
-          alert("The original editor is unavailable.");
-          return false;
-        }
-        if (current.current.busy) {
-          alert("Wait for the editor solve to finish before applying inputs.");
-          return false;
-        }
-        if (
-          JSON.stringify(current.current.source) !== JSON.stringify(link.source) &&
-          !confirm("Replace the model edited since opening the designer?")
-        )
-          return false;
-        current.current.apply(structuredClone(model));
-        return true;
-      },
-      tools(tool) {
-        if (tool === "series") current.current.openSeries?.();
-        else current.current.book.openLab("design");
-      },
-    };
-    if (!tab) {
-      show(link);
-      return;
-    }
-    const links = (window.studyEditors ??= new Map());
-    for (const child of children.current)
-      if (child.closed) {
-        links.delete(child);
-        children.current.delete(child);
-      }
-    links.set(tab, link);
-    children.current.add(tab);
-    tab.location.replace("/?designer");
-  };
-  return (
-    <>
-      <button
-        data-view="create-study"
-        aria-label="Create study"
-        title="Create study"
-        aria-pressed={seriesActive}
-        disabled={busy}
-        data-help="Design a study in a new tab using a copy of this model."
-        onClick={() => book.launch.current(-1)}
-      >
-        <FlaskConical />
-        <span>Create study</span>
-      </button>
-      {fallback && <StudyDesigner connection={fallback} dismiss={() => show(undefined)} />}
-    </>
-  );
-}
-
-export function StudyDesigner({ connection, dismiss }: { connection?: EditorLink; dismiss?: () => void }) {
-  // The opener grants access only to the same-origin tab it just created.
-  const [link] = useState<EditorLink | undefined>(() => {
-    try {
-      return connection ?? window.opener?.studyEditors?.get(window);
-    } catch {
-      return undefined;
-    }
-  });
-  const [selected, select] = useState(link?.initialIndex ?? -1);
-  const local = useStudyBook(link?.plans);
-  if (!link)
-    return (
-      <p>
-        This designer has lost its editor connection. <a href="/">Return to Studio</a> or open Create study
-        again from the model.
-      </p>
-    );
-  const book = {
-    ...local,
-    store: (plans: Plan[]) => {
-      if (!connection && (!window.opener || window.opener.closed || !window.opener.studyEditors?.has(window)))
-        throw Error("Editor unavailable. Save to the gallery instead.");
-      link.store(plans);
-      local.store(plans);
-    },
-  };
-  const saved = book.plans[selected];
-  const close = () => {
-    if (dismiss) dismiss();
-    else {
-      window.opener?.focus();
-      window.close();
-    }
-  };
-  return (
-    <StudyBuilder
-      key={selected}
-      book={book}
-      source={saved?.source ?? link.source}
-      initial={saved ?? (selected===-1?link.draft:undefined)}
-      apply={link.apply}
-      close={close}
-      editorTools={
-        !saved &&
-        link.series && (
-          <details className="editor-study-tools">
-            <summary>Open in the {link.source.format}D editor</summary>
-            <small>Save this definition before returning to the editor.</small>
-            <button
-              onClick={() => {
-                link.tools("series");
-                close();
-              }}
-            >
-              Sweep and inspect fields
-            </button>
-            <button
-              onClick={() => {
-                link.tools("design");
-                close();
-              }}
-            >
-              Compare design candidates
-            </button>
-          </details>
-        )
-      }
-      library={
-        <>
-          <select aria-label="Project studies" value={selected} onChange={(e) => select(+e.target.value)}>
-            <option value="-1">New from current model</option>
-            {book.plans.map((p, i) => (
-              <option value={i} key={i}>
-                {p.title}
-              </option>
-            ))}
-          </select>
-          {saved && (
-            <button
-              onClick={() => {
-                if (confirm("Remove this study from the project?")) {
-                  try {
-                    book.store(book.plans.filter((_, i) => i !== selected));
-                    select(-1);
-                  } catch (e) {
-                    alert((e as Error).message);
-                  }
-                }
-              }}
-            >
-              Remove from project
-            </button>
-          )}
-        </>
-      }
-    />
-  );
-}
-
 export const studyPrefix = "ofem:saved-study:";
 export function StudyBuilder({
   source: origin,
@@ -337,7 +117,7 @@ export function StudyBuilder({
   const [defining, design] = useState(!!book || origin.format === "preset");
   const [tool, openTool] = useState<"Analyze samples" | "Python exchange">();
   const [managing, history] = useState(false);
-  const [selected, select] = useState<{ run: Run; rows: Row[] }>();
+  const [selected, select] = useState<RunSamples>();
   const snapshots = useSyncExternalStore(subscribeRuns, runSnapshot);
   const live = snapshots.find(
     (item) => item.run.id === selected?.run.id && (item.run.revision ?? 0) >= (selected.run.revision ?? 0),
@@ -346,11 +126,7 @@ export function StudyBuilder({
   const batchRun = !!execution;
   const [draft, edit] = useState(() => initial ?? newPlan(origin, studyAdapter(origin, catalog)));
   // Dashboard preferences belong to the viewer. Never edit a stored run's inputs.
-  type Layout = Pick<
-    Plan,
-    "plots" | "layout" | "columns" | "dashboardModel" | "dashboardReadings" | "dashboardTable" | "view"
-  >;
-  const [runLayouts, arrange] = useState<Record<string, Layout>>({});
+  const [runLayouts, arrange] = useState<Record<string, StudyPresentation>>({});
   const plan = useMemo(
     () => (execution ? { ...execution.plan, ...runLayouts[execution.id] } : draft),
     [execution?.plan, runLayouts, draft],
@@ -359,26 +135,12 @@ export function StudyBuilder({
   const activeRun = live?.run ?? selected?.run;
   const sameInputs = useMemo(() => {
     if (!activeRun) return false;
-    const inputs = (p: Plan) =>
-      JSON.stringify({
-        ...p,
-        view: undefined,
-        plots: undefined,
-        layout: undefined,
-        columns: undefined,
-        dashboardModel: undefined,
-        dashboardTable: undefined,
-        dashboardReadings: undefined,
-      });
-    return inputs(activeRun.plan) === inputs(draft);
+    return JSON.stringify(splitStudyPlan(activeRun.plan).inputs) === JSON.stringify(splitStudyPlan(draft).inputs);
   }, [activeRun?.plan, draft]);
   function set(update: (current: Plan) => Plan) {
     if (!execution) return edit(update);
-    const { plots, layout, columns, dashboardModel, dashboardReadings, dashboardTable, view } = update(plan);
-    arrange((previous) => ({
-      ...previous,
-      [execution.id]: { plots, layout, columns, dashboardModel, dashboardReadings, dashboardTable, view },
-    }));
+    const { presentation } = splitStudyPlan(update(plan));
+    arrange(previous => ({ ...previous, [execution.id]: presentation }));
   }
   const [previewMs, timed] = useState<number>();
   const [inspector, setInspector] = useState<HTMLDivElement | null>(null);
@@ -436,11 +198,11 @@ export function StudyBuilder({
 
   const [report, openReport] = useState(false);
 
-  const [other, compare] = useState<{ run: Run; rows: Row[] }>();
+  const [other, compare] = useState<RunSamples>();
   const warning = execution ? (live?.warning ?? "") : "";
   const dashboard = useRef<HTMLDivElement>(null);
   const [detached, detach] = useState(false);
-  const [preview, record] = useState<Row[]>([]);
+  const [preview, record] = useState<Sample[]>([]);
   const rows =
     execution || (defining && !detached && sameInputs)
       ? (live?.rows ?? selected?.rows ?? [])
@@ -593,60 +355,31 @@ export function StudyBuilder({
   const points = prepared.points,
     issue = prepared.issue || linkIssue;
   const total = adaptive ? plan.draws : points.length;
-  const values = rows.map((r) => r.metrics[plan.metric]);
+  const values = useMemo(() => rows.map(row => row.metrics[plan.metric]), [rows, plan.metric]);
   const [detailMetric, showDetail] = useState("");
-  const rawScale = studyScale(values);
-  const detail = rawScale.padded && detailMetric === plan.metric;
-  const plotted = detail ? values.map((value) => value - values[0]) : values;
-  const scale = detail ? studyScale(plotted, true) : rawScale;
-  const yLabels = studyLabels(scale.ticks);
-  const xValues = rows.map((r, i) => (byIndex ? i + 1 : r.point[axes[0].key]));
-  const xTicks = Array.from({ length: Math.min(5, rows.length) }, (_, i) =>
-    Math.round((i * (rows.length - 1)) / Math.max(1, Math.min(4, rows.length - 1))),
-  );
-  const xLabels = studyLabels(
-    xTicks.map((i) => xValues[i]),
-    4,
-  );
-  const left = Math.max(88, 14 + Math.max(...yLabels.map((label) => label.length)) * 10);
-  const right = 545 - 5 * (xLabels.at(-1)?.length ?? 0);
-  const chartPoints = plotted.map((v, i) => [
-    left +
-      (right - left) *
-        (!byIndex && axes.length === 1 && plan.axes[0].spacing === "Custom" && xValues.length > 1
-          ? (xValues[i] - xValues[0]) / (xValues.at(-1)! - xValues[0])
-          : i / Math.max(values.length - 1, 1)),
-    154 - 134 * scale.fraction(v),
-  ]);
-  const mean = values.reduce((a, b) => a + b, 0) / values.length;
-  const valid = values.length > 0 && values.every(Number.isFinite);
-  const scores = objectiveScores(plan, rows);
-  const limits = plan.constraint ? rows.map((r) => r.metrics[plan.constraint]) : [];
-  const ranked =
-    valid && limits.every(Number.isFinite)
+  const { valid, scores, limits, ranked } = useMemo(() => {
+    const valid = values.length > 0 && values.every(Number.isFinite);
+    const scores = objectiveScores(plan, rows);
+    const limits = plan.constraint ? rows.map(row => row.metrics[plan.constraint]) : [];
+    const ranked = valid && limits.every(Number.isFinite)
       ? rankDesigns(scores, false, limits, plan.direction === "≤", plan.limit).available.filter(
-          (i) => passes(plan, rows[i].metrics) && (!plan.verify || rows[i].metrics["Mesh check"] === 1),
+          i => passes(plan, rows[i].metrics) && (!plan.verify || rows[i].metrics["Mesh check"] === 1),
         )
       : [];
+    return { valid, scores, limits, ranked };
+  }, [plan, rows, values]);
   const busy = !!stage;
   const [reference, pin] = useState(0);
   const [page, showPage] = useState(0);
   const [order, sort] = useState("sample");
-  const ordered = rows.map((_, i) => i);
-  if (valid && order !== "sample") {
-    ordered.sort((i, j) => (order === "low" ? values[i] - values[j] : values[j] - values[i]));
-  }
   function switchTo(editor: boolean, dashboard = true) {
     if (busy) return;
     if (defining && !editor) {
       const opened = JSON.parse(serializePlan()) as Plan;
       edit(opened);
       if (sameInputs && activeRun) {
-        const { plots, layout, columns, dashboardModel, dashboardReadings, dashboardTable, view } = opened;
-        arrange((prev) => ({
-          ...prev,
-          [activeRun.id]: { plots, layout, columns, dashboardModel, dashboardReadings, dashboardTable, view },
-        }));
+        const { presentation } = splitStudyPlan(opened);
+        arrange(previous => ({ ...previous, [activeRun.id]: presentation }));
       } else {
         select(undefined);
         compare(undefined);
@@ -655,18 +388,8 @@ export function StudyBuilder({
         inspect(undefined);
       }
     } else if (!defining && editor && execution && sameInputs) {
-      const { plots, layout, columns, dashboardModel, dashboardReadings, dashboardTable } = plan;
-      const view = JSON.parse(serializePlan()).view;
-      edit((current) => ({
-        ...current,
-        plots,
-        layout,
-        columns,
-        dashboardModel,
-        dashboardReadings,
-        dashboardTable,
-        view,
-      }));
+      const { presentation } = splitStudyPlan(JSON.parse(serializePlan()));
+      edit(current => ({ ...current, ...presentation }));
     }
     history(false);
     detach(false);
@@ -679,7 +402,7 @@ export function StudyBuilder({
     if (output.current) output.current.scrollTop = 0;
     if (output.current?.parentElement) output.current.parentElement.scrollTop = 0;
   }
-  function inspectRun(run: Run, list: Row[]) {
+  function inspectRun(run: Run, list: Sample[]) {
     if (selected?.run.id !== run.id) {
       pick(run.state === "Completed" ? 0 : undefined);
       showPage(0);
@@ -817,8 +540,7 @@ export function StudyBuilder({
   }
   const views = requestedViews(plan);
   const needsField = views.some(v => v.mode === "Field");
-  const missingView = views.some(v => !currentData || (v.mode === "Field" &&
-    !currentData.fields.some(f => f.name === (v.field || currentData.primaryField || currentData.fields[0]?.name))));
+  const missingView = views.some(view => !resolveStudyView(currentData, view).ready);
   const estimate = useMemo(() => {
     const requested = requestedViews(plan);
     if (!defining || !requested.length || !model || model.format === "preset") return;
@@ -889,8 +611,7 @@ export function StudyBuilder({
   }
   const parameters = adapter.axes.filter((a) => a.key !== "$mesh" && a.key !== "Iteration budget");
   const constants = source.format === "preset" ? parameters.filter((a) => !axes.includes(a)) : [];
-  const metricLabel = (k: string) =>
-    k === "Field monitor" && plan.field?.unit ? k + " (" + plan.field.unit + ")" : k;
+  const metricLabel = (key: string) => readingLabel(plan, key);
   const modelView = (
     <>
       <div className="study-model-content" hidden={focus === "results"}>
@@ -957,105 +678,8 @@ export function StudyBuilder({
     </>
   );
   const sampleTable = (
-    <>
-      {valid && rows.length > 1 && (
-        <div className="study-heading table-order">
-          <strong>Samples</strong>
-          <select aria-label="Sort samples" value={order} onChange={(e) => sort(e.target.value)}>
-            <option value="sample">Run order</option>
-            <option value="low">Lowest first</option>
-            <option value="high">Highest first</option>
-          </select>
-        </div>
-      )}
-      {ordered.length > 100 && (
-        <div className="plot-actions">
-          <button disabled={!page} onClick={() => showPage(page - 1)}>
-            Previous page
-          </button>
-          <span>
-            Page {page + 1} of {Math.ceil(ordered.length / 100)}
-          </span>
-          <button disabled={page * 100 + 100 >= ordered.length} onClick={() => showPage(page + 1)}>
-            Next page
-          </button>
-        </div>
-      )}
-      <div className="study-table">
-        <table>
-          <thead>
-            <tr>
-              <th>Sample</th>
-              {(plan.verify || !!plan.checks?.length) && <th>Check</th>}
-              {axes.map((a) => (
-                <th key={a.key}>
-                  {a.label} {a.unit}
-                </th>
-              ))}
-              {shown.map((k) => (
-                <th key={k}>{metricLabel(k)}</th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {ordered.slice(page * 100, (page + 1) * 100).map((i) => {
-              const r = rows[i];
-              return (
-                <tr key={i} aria-selected={i === index} onClick={() => pick(i)}>
-                  <td>
-                    <button>#{i + 1}</button>
-                  </td>
-                  {(plan.verify || !!plan.checks?.length) && (
-                    <td>
-                      {r.metrics["Mesh check"] === 0 || r.metrics["Limits passed"] === 0
-                        ? "❌ Failed"
-                        : (plan.verify && r.metrics["Mesh check"] !== 1) ||
-                            (plan.checks?.length && r.metrics["Limits passed"] !== 1)
-                          ? "— Unchecked"
-                          : "✅ Passed"}
-                    </td>
-                  )}
-                  {axes.map((a) => (
-                    <td key={a.key} title={String(r.point[a.key])}>
-                      {numeric(r.point[a.key], 6)}
-                    </td>
-                  ))}
-                  {shown.map((k) => (
-                    <td key={k} title={Number.isFinite(r.metrics[k]) ? String(r.metrics[k]) : undefined}>
-                      {Number.isFinite(r.metrics[k]) ? numeric(r.metrics[k], 7) : "—"}
-                    </td>
-                  ))}
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      </div>
-      <button
-        onClick={() => {
-          const metrics = [...new Set(rows.flatMap((r) => Object.keys(r.metrics)))];
-          const linked = plan.links?.map((l) => adapter.axes.find((a) => a.key === l.key)!) ?? [];
-          const headers = [
-            ...[...axes, ...linked].map((a) => a.label + " " + a.unit),
-            ...metrics.map(metricLabel),
-          ].map((k) => '"' + k.replace(/^[=+@-]/, "'$&").replaceAll('"', '""') + '"');
-          download(
-            [
-              headers.join(","),
-              ...rows.map((r) =>
-                [
-                  ...[...axes, ...linked].map((a) => r.point[a.key]),
-                  ...metrics.map((k) => r.metrics[k]),
-                ].join(","),
-              ),
-            ].join("\n"),
-            plan.title + ".csv",
-          );
-        }}
-      >
-        Export CSV
-      </button>
-    </>
+    <StudyTable plan={plan} axes={axes} availableAxes={adapter.axes} rows={rows} index={index} pick={pick}
+      shown={shown} defining={defining} valid={valid} values={values} page={page} showPage={showPage} order={order} sort={sort} />
   );
   const dashboardView = (
     <div ref={dashboard}>
@@ -1083,32 +707,7 @@ export function StudyBuilder({
               </div>
             );
           if (plot.widget === "Table")
-            return (
-              <div className="slot-table">
-                {rows.length ? (
-                  sampleTable
-                ) : (
-                  <div className="study-table empty-table">
-                    <table>
-                      <thead>
-                        <tr>
-                          <th>Sample</th>
-                          {axes.map((a) => (
-                            <th key={a.key}>
-                              {a.label} {a.unit}
-                            </th>
-                          ))}
-                          {shown.map((k) => (
-                            <th key={k}>{metricLabel(k)}</th>
-                          ))}
-                        </tr>
-                      </thead>
-                    </table>
-                    <small>{defining ? "Table preview" : "Start a run to populate the table."}</small>
-                  </div>
-                )}
-              </div>
-            );
+            return <div className="slot-table">{sampleTable}</div>;
           if (plot.widget === "Best")
             return (
               <div className="board-empty">
@@ -1310,7 +909,7 @@ export function StudyBuilder({
               } catch(e){fail((e as Error).message)}
             }}>YAML</button>
         </div>
-        <ThemeButton />
+        <div className="bar-settings"><About /><ThemeButton /></div>
         <div className="model-actions">
           {busy ? (
             <button
@@ -1831,70 +1430,25 @@ export function StudyBuilder({
           </>
         )}
         {!defining && (
-          <aside className="study-inspector">
-            <InspectorCard title="Parameters" tone="field">
-            {axes.map((axis, i) => {
-              const range = plan.axes[i];
-              return (
-                <section key={axis.key}>
-                  <div className="study-heading">
-                    <strong>{axis.label}</strong>
-                    <b>{formatQuantity(point[axis.key], axis.unit, 6)}</b>
-                  </div>
-                  <input
-                    type="range"
-                    aria-label={axis.label + " preview"}
-                    disabled={busy || (!!execution && !rows.length)}
-                    min={range.low}
-                    max={range.high}
-                    step={axis.integer ? 1 : "any"}
-                    value={point[axis.key]}
-                    onChange={(e) => {
-                      const next = +e.target.value;
-                      if (!rows.length) {
-                        move({ ...point, [axis.key]: next });
-                        return;
-                      }
-                      const distance = (r: Row) =>
-                        plan.axes.reduce(
-                          (score, a) =>
-                            score +
-                            ((r.point[a.key] - (axis.key === a.key ? next : point[a.key])) /
-                              (a.high - a.low || 1)) **
-                              2,
-                          0,
-                        );
-                      pick(
-                        rows.reduce((best, row, j) => (distance(row) < distance(rows[best]) ? j : best), 0),
-                      );
-                    }}
-                  />
-                  <div className="parameter-scale">
-                    <small>{numeric(range.low, 6)}</small>
-                    <small>{numeric(range.high, 6)}</small>
-                  </div>
-                </section>
-              );
-            })}
-            </InspectorCard>
-            <InspectorCard title="Measurements" tone="measurement">
-              {shown.map((k) => (
-                <div key={k}>
-                  <small>{metricLabel(k)}</small>
-                  <br />
-                  <b>{Number.isFinite(active?.metrics[k]) ? numeric(active.metrics[k], 7) : "—"}</b>
-                </div>
-              ))}
-            </InspectorCard>
-            {rows.length>1 && !busy && !progress && <Tradeoffs key={execution?.id??plan.metric} rows={rows} plan={plan} axes={axes} pick={pick} label={metricLabel}/>}
-            <section>
-              {!!execution?.reused && <small>Reused {execution.reused} readings</small>}
-              {execution?.viewsIncomplete && !warning && <small>Some sample views were not saved. Check browser storage.</small>}
-              {warning && <small>{warning}</small>}
-              {error && <p role="alert">{error}</p>}
-              {issue && <p role="alert">{issue}</p>}
-            </section>
-          </aside>
+          <StudyInspector
+            key={execution?.id}
+            plan={plan}
+            axes={axes}
+            rows={rows}
+            index={index}
+            point={point}
+            labels={shown}
+            label={metricLabel}
+            execution={execution}
+            busy={busy}
+            progress={progress}
+            warning={warning}
+            error={error}
+            issue={issue}
+            pick={pick}
+            move={move}
+            pause={() => play(false)}
+          />
         )}
         <div ref={output} className="study-output" data-focus={focus}>
           <div className="study-heading">
@@ -1954,192 +1508,9 @@ export function StudyBuilder({
             {!designing && modelView}
             {!designing && active && (
               <div className="study-results-content" hidden={focus === "model"}>
-                <div className="study-heading">
-                  <strong>
-                    {detail ? "Δ " : ""}
-                    {metricLabel(plan.metric)}
-                  </strong>
-                  <b>{valid ? numeric(plotted[index], 7) : "Unavailable"}</b>
-                  {expandButton("results")}
-                </div>
-                {valid && rows.length > 1 && rawScale.span === 0 && (
-                  <small>Constant across all {rows.length} readings</small>
-                )}
-                {valid && !rawScale.padded && rawScale.span > 0 && rows.length > 1 && (
-                  <div className="study-extrema">
-                    {(["Lowest", "Highest"] as const).map((label) => {
-                      const value = label === "Lowest" ? Math.min(...values) : Math.max(...values);
-                      const i = values.indexOf(value);
-                      return (
-                        <button
-                          key={label}
-                          onClick={() => pick(i)}
-                          title={String(value)}
-                          aria-current={index === i}
-                        >
-                          <small>
-                            {label} · #{i + 1}
-                          </small>
-                          <strong>{numeric(value, 7)}</strong>
-                          <small>
-                            {axes.map((a) => numeric(rows[i].point[a.key], 5) + " " + a.unit).join(" · ")}
-                          </small>
-                        </button>
-                      );
-                    })}
-                    <div>
-                      <small>Mean · {values.length} readings</small>
-                      <strong>{numeric(mean, 7)}</strong>
-                      <small>Span {numeric(rawScale.span, 5)}</small>
-                    </div>
-                  </div>
-                )}
-                {valid && rawScale.padded && (
-                  <div className="study-spread">
-                    <span>
-                      Peak-to-peak span · {numeric(rawScale.span, 4)}{" "}
-                      {metricLabel(plan.metric).match(/ \((.+)\)$/)?.[1]}
-                    </span>
-                    <button aria-pressed={detail} onClick={() => showDetail(detail ? "" : plan.metric)}>
-                      {detail ? "Show absolute values" : "Show changes from sample 1"}
-                    </button>
-                    <small>
-                      {detail
-                        ? "Showing differences from sample 1. The table retains absolute values."
-                        : "Small relative variation. The display scale spans 0.01% of the midpoint magnitude."}
-                    </small>
-                  </div>
-                )}
-                {valid &&
-                  rows.length > 1 &&
-                  (axes.length === 2 && !byIndex && total <= 1024 ? (
-                    <div className="study-lab study-map">
-                      <Matrix
-                        columns={points.slice(0, plan.axes[0].count).map((p) => p[axes[0].key])}
-                        rows={points.filter((_, i) => !(i % plan.axes[0].count)).map((p) => p[axes[1].key])}
-                        values={plotted}
-                        selected={index}
-                        pick={pick}
-                      />
-                    </div>
-                  ) : (
-                    <svg
-                      className="study-series"
-                      viewBox="0 0 555 198"
-                      role="img"
-                      aria-label={
-                        (detail ? "Change from sample 1 in " : "") +
-                        plan.metric +
-                        " by " +
-                        (byIndex ? "sample" : axes[0].label)
-                      }
-                    >
-                      {scale.ticks.map((tick, i) => {
-                        const y = 154 - 134 * scale.fraction(tick);
-                        return (
-                          <g key={i}>
-                            <path d={"M" + left + " " + y + "H" + right} stroke="var(--line)" />
-                            <text x={left - 10} y={y + 4} textAnchor="end">
-                              {yLabels[i]}
-                            </text>
-                          </g>
-                        );
-                      })}
-                      {plan.method === "Optimize" &&
-                        plan.goal === "Target" &&
-                        !detail &&
-                        plan.target >= Math.min(...values) &&
-                        plan.target <= Math.max(...values) && (
-                          <line
-                            x1={left}
-                            x2={right}
-                            y1={154 - 134 * scale.fraction(plan.target)}
-                            y2={154 - 134 * scale.fraction(plan.target)}
-                            stroke="var(--mute)"
-                            strokeDasharray="5 4"
-                          >
-                            <title>Target · {plan.target}</title>
-                          </line>
-                        )}
-                      {!byIndex && (
-                        <polyline
-                          points={chartPoints.map((pair) => pair.join(",")).join(" ")}
-                          fill="none"
-                          stroke="var(--blue)"
-                          strokeWidth="2"
-                        />
-                      )}
-                      {chartPoints.map(([x, y], i) => (
-                        <g key={i}>
-                          <circle
-                            cx={x}
-                            cy={y}
-                            fill={index === i ? "#ffb05c" : "var(--blue)"}
-                            r={index === i ? 6 : values.length > 40 ? 2.5 : 4}
-                            onClick={() => pick(i)}
-                          >
-                            <title>
-                              {xValues[i] + " → " + values[i] + (detail ? " · Δ " + plotted[i] : "")}
-                            </title>
-                          </circle>
-                          {xTicks.includes(i) &&
-                            (xLabels.every(
-                              (label) =>
-                                label.length * 10 + 8 < (right - left) / Math.max(1, xTicks.length - 1),
-                            ) ||
-                              i === 0 ||
-                              i === values.length - 1) && (
-                              <text x={x} y="177" textAnchor="middle">
-                                {xLabels[xTicks.indexOf(i)]}
-                              </text>
-                            )}
-                        </g>
-                      ))}
-                    </svg>
-                  ))}
-                <small>
-                  {byIndex
-                    ? "Sample order"
-                    : axes.map((a) => [a.label, a.unit].filter(Boolean).join(" · ")).join(" × ")}{" "}
-                  · {plan.axes[0].spacing === "Log" && !random ? "Log spacing · " : ""}Select a sample to
-                  inspect its model
-                </small>
-                {valid && mesh && index > 0 && (
-                  <p>
-                    Change from previous mesh ·{" "}
-                    {values[index - 1] === 0
-                      ? "Zero baseline"
-                      : numeric(100 * Math.abs((values[index] - values[index - 1]) / values[index - 1]), 5) +
-                        "%"}
-                    {active.metrics.Elements === rows[index - 1].metrics.Elements
-                      ? " · Same element count"
-                      : ""}
-                  </p>
-                )}
-                {valid && slope && rows.length === 2 && (
-                  <p>
-                    Endpoint slope ·{" "}
-                    {numeric((values[1] - values[0]) / (plan.axes[0].high - plan.axes[0].low), 6)} per{" "}
-                    {axes[0].unit || "unit"}
-                  </p>
-                )}
-                {valid && random && (
-                  <p>
-                    Sample mean · {numeric(mean, 6)}
-                    {values.length > 1 && (
-                      <>
-                        {" "}
-                        · Sample standard deviation ·{" "}
-                        {numeric(
-                          Math.sqrt(
-                            values.reduce((sum, v) => sum + (v - mean) ** 2, 0) / (values.length - 1),
-                          ),
-                          5,
-                        )}
-                      </>
-                    )}
-                  </p>
-                )}
+                <StudySeries plan={plan} rows={rows} axes={axes} index={index} pick={pick} valid={valid}
+                  values={values} points={points} byIndex={byIndex} total={total} expand={expandButton("results")}
+                  detailMetric={detailMetric} showDetail={showDetail} />
                 {valid &&
                   plan.method === "Optimize" &&
                   (ranked.length ? (

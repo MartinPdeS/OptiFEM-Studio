@@ -227,3 +227,30 @@ dialog:has(.compare-models),
   text-align: left;
   justify-content: flex-start;
 }
+.model-tree .feature-history > small {
+  display: block;
+  padding-block: 3px;
+  overflow-wrap: anywhere;
+}
+.model-tree .feature-history form {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 5px;
+  padding-block: 6px;
+}
+.model-tree .feature-history :is(strong,label) {
+  grid-column: 1 / -1;
+  overflow-wrap: anywhere;
+}
+.model-tree .feature-history label {
+  display: grid;
+  grid-template-columns: 1fr minmax(0, 1fr);
+  align-items: center;
+}
+.model-tree .feature-history input {
+  min-width: 0;
+  width: 100%;
+}
+.model-tree .feature-history form button {
+  white-space: normal;
+}

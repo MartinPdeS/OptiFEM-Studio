@@ -1,0 +1,114 @@
+name: Sliding wall
+schema_version: 2
+catalog_order: 407
+new: true
+category: Fluid flow
+description: Engineering lab · Fluid drag feeds back into the spring-supported lid
+  on the upper Z face. Motion is along X.
+kind: volume
+thumbnail: thumbnail.webp
+thumbnail_caption: Speed
+visualization:
+  default: solution
+  plots:
+    solution:
+      field: Speed
+      palette: Ocean
+      display: Slice
+      axis: 1
+      position: 0.5
+      direction:
+      - 0.5
+      - -1
+      - 0.6
+      up: z
+      zoom: 1.2
+validation:
+  finite_fields: true
+  required_fields:
+  - Speed
+  metrics:
+  - name: Wall travel (µm)
+    expected: 0.3528137759279374
+    tolerance: 0.003528137759279374
+model:
+  project_format_version: 3
+  name: Sliding wall
+  size_micrometers:
+  - 6000
+  - 3000
+  - 2000
+  grid:
+  - 6
+  - 4
+  - 4
+  physics: fluid
+  background_material:
+    refractive_index: 1
+    loss: 0
+    thermal_conductivity: 1.4
+    volumetric_heat_source: 0
+    electrical_conductivity: 1
+    relative_permittivity: 1
+  items: []
+  voltage: 2
+  electrodes: x
+  sink: z_min
+  temperature: 293.15
+  absorbing_layer: 0
+  wavelength_micrometers: 1
+  fluid:
+    inlet: z_max
+    outlet: null
+    speed: 0.5
+    density: 1000
+    viscosity: 0.001
+    model: wale
+    scale: 0.5
+    steps: 6
+    duration: 30
+    drag: 0
+  analysis:
+    kind: sliding
+    options:
+      drive: 1
+      mass: 1
+      stiffness: 100
+      damping: 0.03
+      dt: 100
+      steps: 8
+      fluidDensity: 1000
+      viscosity: 1
+studies:
+- id: physics-sliding
+  hint: Compare Wall travel (µm) across eight settings.
+  plan:
+    version: 1
+    title: Sliding wall sweep
+    method: Sweep
+    axes:
+    - key: Wall force
+      low: 0.02
+      high: 0.2
+      count: 8
+      spacing: Linear
+    metric: Wall travel (µm)
+    monitors:
+    - Wall speed (mm/s)
+    - Fluid reaction (mN)
+    goal: Minimize
+    target: 0
+    constraint: ''
+    direction: ≤
+    limit: 35000
+    seed: 42
+    draws: 12
+    plots:
+    - kind: Line
+      x: Wall force
+      y: Wall travel (µm)
+    - kind: Line
+      x: Wall force
+      y: Wall speed (mm/s)
+    layout: Grid
+  order: 407

@@ -2,7 +2,7 @@
 
 import numpy as np
 import OptiFEM as fem
-from .builder import _number
+from ._inputs import _number
 
 
 def solve_channel(*, space, labels, config, result, progress):
@@ -51,6 +51,17 @@ def solve_channel(*, space, labels, config, result, progress):
         raise ValueError("Choose heat, dye or fluid alone.")
     options = {}
     closure = config.get("closure", "newtonian")
+    measure = config.get("bodyForces", False)
+    if type(measure) is not bool:
+        raise ValueError("Choose whether to measure obstacle forces.")
+    if measure:
+        if focusing or depth or turbulent or wake or steps:
+            raise ValueError("Obstacle forces require steady planar finite-element flow with one inlet.")
+        solids = points[space.cells[~fluid]]
+        if not solids.size or np.any(solids[:, :, 1] <= points[:, 1].min()) or np.any(solids[:, :, 1] >= points[:, 1].max()):
+            raise ValueError("For drag and lift, keep solid obstacles clear of every channel wall.")
+        # Explicit Newtonian stress enables the engine's constrained momentum reactions.
+        options["closure"] = fem.FlowClosure(model="newtonian")
     if closure != "newtonian":
         if wake or turbulent or closure not in ("carreau", "mixing_length", "smagorinsky", "wale"):
             raise ValueError("Select a viscosity model for finite-element flow only.")
@@ -93,12 +104,12 @@ def solve_channel(*, space, labels, config, result, progress):
             if not len(facets):
                 raise ValueError(f"Missing fluid port on {face}.")
             nodes = domain.boundary_facets[facets]
-            measure = domain.boundary_measures[facets]
-            w = np.bincount(nodes.ravel(), weights=np.repeat(measure / 3, 3), minlength=len(domain.points))
+            facet_areas = domain.boundary_measures[facets]
+            w = np.bincount(nodes.ravel(), weights=np.repeat(facet_areas / 3, 3), minlength=len(domain.points))
             weights[face] = w
             cross = domain.points[w > 0][:, [1 - axis, 2]]
             spans = np.ptp(cross, axis=0)
-            if not np.isclose(measure.sum(), spans.prod(), rtol=1e-7, atol=0):
+            if not np.isclose(facet_areas.sum(), spans.prod(), rtol=1e-7, atol=0):
                 raise ValueError(f"Use one connected rectangular opening on {face}.")
             openings[face] = (cross.min(0)[0], cross.max(0)[0])
             if face == "x_max":
@@ -162,6 +173,22 @@ def solve_channel(*, space, labels, config, result, progress):
     # Remove solid triangles from probes and statistics as well as the plot.
     result.update(points=(mesh.points * 1e6).tolist(), cells=mesh.cells.tolist(), labels=labels[fluid].tolist(), quality=np.asarray(result["quality"])[fluid].tolist(), fields=frames[-1])
     metrics = [["Pressure drop (Pa)", solved["drop"]], ["Peak speed (mm/s)", np.linalg.norm(velocity[-1], axis=1).max()], ["Reynolds number", speed * height * density / viscosity], ["Flux mismatch (%)", 100 * solved["imbalance"]]]
+    if measure:
+        # Only internal no-slip boundaries contribute. The fluid exerts the
+        # opposite of the constraint force, per metre of out-of-plane span.
+        boundary = np.unique(mesh.boundary_facets)
+        inside = (mesh.points[boundary] > points.min(axis=0)) & (mesh.points[boundary] < points.max(axis=0))
+        body = boundary[inside.all(axis=1)]
+        if not len(body):
+            raise ValueError("Refine the mesh to resolve a closed obstacle.")
+        drag, lift = -solved["flow"].reactions[body].sum(axis=0)
+        reference = np.ptp(mesh.points[body, 1])
+        metrics[:0] = [
+            ["Drag (µN/m)", drag * 1e6],
+            ["Lift (µN/m)", lift * 1e6],
+            ["Section drag coefficient", drag / (0.5 * density * speed**2 * reference)],
+            ["Reference height (mm)", reference * 1e3],
+        ]
     if focusing:
         metrics.extend([
             ["Sample flow (nL/s)", rates[0] * 1e12],

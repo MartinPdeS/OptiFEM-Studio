@@ -1,6 +1,9 @@
+import { Propagation } from "./Propagation";
+import { FieldSolver } from "./FieldGraph";
+import { StudyOverview } from "./StudyOverview";
 import studyLimits from "../../optifem_studio/limits.json";
 import { useMemo } from "react";
-import type { Volume, VolumeResult } from "./solid";
+import { fittedDomain, type Volume, type VolumeResult } from "./solid";
 import { sphereVolumes } from "./inspection";
 import { AccuracyTarget, Check, Choice, NumberBox, Group } from "./controls";
 import { MeshQuality } from "./meshPanel";
@@ -75,12 +78,14 @@ export function VolumeMeshingStudy({ state }: { state: Props }) {
     check, go
   } = state;
   const {lab,openLab}=state.book;
-  const nonlinear = p.physics==="solid" && p.solid && !p.solid.freestanding &&
+  const domain = fittedDomain(p);
+  const nonlinear = !p.analysis && p.physics==="solid" && p.solid && !p.solid.freestanding &&
     p.solid.modalDensity===undefined && !p.topology && !p.complianceLoad;
   return <>
     {mode === "Mesh" && (
       <>
         <Sizing
+          limit={mesh?.tetrahedronLimit} limitReason={mesh?.limitReason}
           adaptiveMetric={adaptiveMetric}
           p={p}
           edit={resizeMesh}
@@ -93,7 +98,7 @@ export function VolumeMeshingStudy({ state }: { state: Props }) {
           }}
           targets={mesh?.localTargets}
         />
-        {nonlinear && <Group name="Solid elements">
+        {!domain && nonlinear && <Group name="Solid elements">
           <Choice label="Displacement basis" value={String(p.solid!.order ?? 1)}
             choices={{1:"P1 · Linear",2:"P2 · Quadratic"}}
             help="P2 adds a displacement node on each edge. Mesh counts still refer to the original tetrahedra."
@@ -111,16 +116,21 @@ export function VolumeMeshingStudy({ state }: { state: Props }) {
           {!!draft.bisections?.length && <button onClick={()=>edit(d=>{d.bisections?.pop();})}>Coarsen one level</button>}
         </Group>}
         {scattering && <ResourcePanel p={p} mesh={mesh} edit={edit} />}
+        {mesh?.limitReason && (!scattering || mesh.limitReason !== "available RAM") &&
+          <div className="metric" data-help="The mesh limit uses available memory at preview time. Solver and server limits can cap it even when you increase the RAM share.">
+            {mesh.limitReason === "available RAM" ? "RAM budget" : "Limited by"}
+            <b>{mesh.limitReason === "available RAM" ? mesh.budgetMiB?.toLocaleString("en-US") + " MiB" : mesh.limitReason}</b>
+          </div>}
         {mesh && (!scattering || mesh.planningMiB || mesh.solverPlan === "Matrix-free GMRES") && <Group name="Mesh cost">
         {(mesh?.solverPlan === "Matrix-free GMRES" || (nonlinear && mesh.solverPlan)) && <div className="metric">Solver<b>{mesh.solverPlan}</b></div>}
         {mesh?.planningMiB && <div className="metric" data-help="Planning estimate including browser data and solver arrays. Actual memory depends on sparse fill, solver and the number of saved runs.">Estimated working memory<b>{mesh.planningMiB} MiB</b></div>}
         {mesh && !scattering && <div className="metric" data-help="Work per assembly pass relative to the Medium base grid, using actual fitted tetrahedra including absorbing layers. Solver time depends on conditioning and factorization.">
-          Assembly vs. medium<b>{numeric(mesh.quality.total/(6*(wave ? 5*5*(20+p.pml) : largeScalarMesh(p) ? 24*18*16 : 16*12*10)),3)}×</b>
+          Assembly vs. medium<b>{numeric(mesh.quality.total/(domain?.levels[1].cells ?? 6*(wave ? 5*5*(20+p.pml) : largeScalarMesh(p) ? 24*18*16 : 16*12*10)),3)}×</b>
         </div>}
         </Group>}
         {mesh && <MeshQuality model={draft} result={mesh} busy={checkingSize || solving || renderedPosition !== position}
           highlighted={figure?.flaggedCells.length}
-          unavailable={wave || scattering ? "Use region sizing for wave and scattering meshes."
+          unavailable={domain ? "Choose a supplied surface resolution." : wave || scattering ? "Use region sizing for wave and scattering meshes."
             : quality !== "wire" ? "Choose Elements to see and refine poor cells."
             : !figure?.flaggedCells.length ? "Choose Full mesh to see poor cells outside this view."
             : meshBoundContacts ? "Replace triangle contacts with named boundaries before refining."
@@ -135,7 +145,7 @@ export function VolumeMeshingStudy({ state }: { state: Props }) {
             void calculate(false, {sizing: {model}});
           }} />}
         <Group name="Mesh convergence">
-          <button className="study-link" disabled={solving || blocked} data-help="Compare 60%, 80% and 100% of the current intervals. Local spacing scales with each grid."
+          <button className="study-link" disabled={solving || blocked} data-help={domain ? "Compare the three supplied meshes at the current settings." : "Compare 60%, 80% and 100% of the current intervals. Local spacing scales with each grid."}
             onClick={()=>calculate(true,{batch:true, convergence:true})}>Compare three grids</button>
           <button className="study-link" onClick={()=>openLab("mesh")} data-help="Choose an observable and stop when successive changes meet your tolerance.">Refine to target ↗</button>
         </Group>
@@ -148,6 +158,19 @@ export function VolumeMeshingStudy({ state }: { state: Props }) {
     )}
     {mode === "Study" && (
       <>
+        {!!draft.equations?.length && !draft.equations.some(row=>row.expression) && <Group name="Field coupling">
+          <FieldSolver rows={draft.equations} update={rows=>edit(d=>{d.equations=rows})}/>
+        </Group>}
+        <StudyOverview stage={stage} model={draft} preview={mesh} findings={state.findings} busy={solving || checkingSize}
+          metric={!domain && !draft.analysis && !draft.topology && !draft.complianceLoad ? adaptiveMetric : undefined}
+          target={draft.adaptiveTarget}
+          change={target=>edit(d=>{
+            if(target) d.adaptiveTarget=target;
+            else delete d.adaptiveTarget;
+          })}
+          mesh={()=>go("Mesh")} failure={error}
+          review={()=>error || mesh?.resources?.warning ? state.panel("Diagnostics") : state.inspector.current?.("Checks")}/>
+        {(wave || scattering) && !p.equations && <Propagation/>}
         {nonlinear && <Group name="Finite-strain solver">
           <Choice label="Tangent solver" value={p.solid!.tangentSolver ?? "direct"}
             choices={{direct:"Sparse LU",gmres:"Schwarz GMRES"}}
@@ -158,6 +181,13 @@ export function VolumeMeshingStudy({ state }: { state: Props }) {
           <small>GMRES and stability monitoring require SciPy. A nonpositive stiffness flags a possible instability.</small>
         </Group>}
         {p.physics!=="solid" && p.physics!=="fluid" && !p.equations && !(wave && p.guidedMode) && <Group name="Solver settings">
+          {((wave || scattering) ? (p.linearSolver ?? "auto") : p.compute) !== "auto" &&
+            <button type="button" className="solver-auto" disabled={solving} onClick={()=>edit(d=>{
+              if(wave || scattering) d.linearSolver="auto";
+              else d.compute="auto";
+            })} data-help="Use the engine’s automatic solver selection. Manual choices remain available below.">
+              Use automatic solver
+            </button>}
           {!wave && !scattering && (
             <>
               <Choice
@@ -168,7 +198,7 @@ export function VolumeMeshingStudy({ state }: { state: Props }) {
                   cpu: "CPU · CG",
                   ...(!p.transient && p.feedback === undefined ? {schwarz: "CPU · Two-level Schwarz CG"} : {}),
                   direct: "CPU · LU",
-                  auto: "Auto · CG",
+                  auto: "Automatic · CG",
                   metal: "Metal GPU",
                   cuda: "CUDA GPU",
                 }}
@@ -196,11 +226,6 @@ export function VolumeMeshingStudy({ state }: { state: Props }) {
               onChange={(v) => edit((d) => (d.linearSolver = v as Volume["linearSolver"]))}
             />
           )}
-        </Group>}
-        {mesh?.resources && <Group name="Estimated resources">
-          <div className="metric">Unknowns<b>{mesh.resources.unknowns.toLocaleString("en-US")}</b></div>
-          <div className="metric">Peak memory<b>{mesh.resources.peakMiB} MiB</b></div>
-          <div className="metric">Solve time<b>{numeric(mesh.resources.seconds,3)} s</b></div>
         </Group>}
       </>
     )}

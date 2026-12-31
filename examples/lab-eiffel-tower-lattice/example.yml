@@ -1,0 +1,1092 @@
+schema_version: 2
+catalog_order: 300
+new: true
+name: Eiffel tower lattice
+category: Mechanics
+description: Engineering showcase · Inspect the shortening of a tapered tower under
+  an axial mast load. Scaled extruded section.
+kind: volume
+thumbnail: thumbnail.webp
+thumbnail_caption: Displacement
+visualization:
+  default: solution
+  plots:
+    solution:
+      mesh: true
+      mesh_opacity: 0.08
+      field: Displacement
+      display: Deformation
+      axis: 1
+      position: 0.5
+      palette: Ocean
+      direction:
+      - 0.28
+      - -0.43
+      - 1.8
+      up: z
+      zoom: 1.09
+      deformation_scale: 3200
+validation:
+  finite_fields: true
+  required_fields:
+  - Displacement
+  - Von Mises stress
+  metrics:
+  - name: Peak displacement (nm)
+    expected: 8.170190394671408
+    tolerance: 0.08170190394671409
+model:
+  project_format_version: 3
+  name: Eiffel tower lattice
+  size_micrometers:
+  - 926.0
+  - 1398.0
+  - 66
+  grid:
+  - 37
+  - 38
+  - 3
+  physics: solid
+  background_material:
+    refractive_index: 1
+    loss: 0
+    thermal_conductivity: 1.4
+    volumetric_heat_source: 0
+    electrical_conductivity: 1
+    relative_permittivity: 1
+  items:
+  - name: Web 1
+    kind: extrusion
+    operation: layer
+    center_micrometers:
+    - -352.6277237508023
+    - -633.8484320646957
+    - 0
+    size_micrometers:
+    - 220.74455249839534
+    - 130.30313587060877
+    - 66
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 1.4
+      volumetric_heat_source: 0
+      electrical_conductivity: 1
+      relative_permittivity: 1
+    points:
+    - - -0.32539466600379097
+      - -0.11627938064629478
+    - - -0.13726683837842035
+      - 0.5
+    - - 0.14833511747611794
+      - 0.5
+    - - -0.039792710149252675
+      - -0.11627938064629478
+    - - 0.1382166742918267
+      - -0.11627938064629478
+    - - 0.30139937560223085
+      - 0.5
+    - - 0.5
+      - 0.5
+    - - 0.33681729868959576
+      - -0.11627938064629478
+    - - 0.4105547463123066
+      - -0.11627938064629478
+    - - 0.4105547463123066
+      - -0.5
+    - - -0.5
+      - -0.5
+    - - -0.5
+      - -0.11627938064629478
+    mesh_size_micrometers: 30
+  - name: Web 2
+    kind: extrusion
+    operation: layer
+    center_micrometers:
+    - 352.62772375080226
+    - -633.8484320646957
+    - 0
+    size_micrometers:
+    - 220.74455249839536
+    - 130.30313587060877
+    - 66
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 1.4
+      volumetric_heat_source: 0
+      electrical_conductivity: 1
+      relative_permittivity: 1
+    points:
+    - - 0.32539466600379097
+      - -0.11627938064629478
+    - - 0.5
+      - -0.11627938064629478
+    - - 0.5
+      - -0.5
+    - - -0.41055474631230643
+      - -0.5
+    - - -0.41055474631230643
+      - -0.11627938064629478
+    - - -0.33681729868959565
+      - -0.11627938064629478
+    - - -0.5
+      - 0.5
+    - - -0.30139937560223096
+      - 0.5
+    - - -0.13821667429182666
+      - -0.11627938064629478
+    - - 0.039792710149252675
+      - -0.11627938064629478
+    - - -0.14833511747611788
+      - 0.5
+    - - 0.13726683837842035
+      - 0.5
+    mesh_size_micrometers: 30
+  - name: Web 3
+    kind: extrusion
+    operation: layer
+    center_micrometers:
+    - -294.14580029826834
+    - -527.5746758704597
+    - 0
+    size_micrometers:
+    - 177.5656605264959
+    - 82.244376517863
+    - 66
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 1.4
+      volumetric_heat_source: 0
+      electrical_conductivity: 1
+      relative_permittivity: 1
+    points:
+    - - -0.2604711872201548
+      - 0.5
+    - - 0.5
+      - 0.5
+    - - 0.2922319137765983
+      - -0.5
+    - - 0.04533729559086097
+      - -0.5
+    - - 0.17503727401362523
+      - 0.12425361267131796
+    - - -0.015121376892715532
+      - -0.10196927426848462
+    - - -0.032911565400606524
+      - -0.03226400094950016
+    - - -0.14494781394756734
+      - -0.5
+    - - -0.5
+      - -0.5
+    mesh_size_micrometers: 30
+  - name: Web 4
+    kind: extrusion
+    operation: layer
+    center_micrometers:
+    - 294.14580029826834
+    - -527.5746758704597
+    - 0
+    size_micrometers:
+    - 177.56566052649592
+    - 82.244376517863
+    - 66
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 1.4
+      volumetric_heat_source: 0
+      electrical_conductivity: 1
+      relative_permittivity: 1
+    points:
+    - - 0.5
+      - -0.5
+    - - 0.1449478139475674
+      - -0.5
+    - - 0.03291156540060658
+      - -0.03226400094950016
+    - - 0.015121376892715643
+      - -0.10196927426848462
+    - - -0.1750372740136255
+      - 0.12425361267131829
+    - - -0.04533729559086125
+      - -0.5
+    - - -0.2922319137765984
+      - -0.5
+    - - -0.5
+      - 0.5
+    - - 0.26047118722015483
+      - 0.5
+    mesh_size_micrometers: 30
+  - name: Web 5
+    kind: extrusion
+    operation: layer
+    center_micrometers:
+    - 0.0
+    - -445.33029935259674
+    - 0
+    size_micrometers:
+    - 680.7930774102714
+    - 82.24437651786303
+    - 66
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 1.4
+      volumetric_heat_source: 0
+      electrical_conductivity: 1
+      relative_permittivity: 1
+    points:
+    - - -0.4375256693000285
+      - 0.5
+    - - -0.3449203270459633
+      - 0.5
+    - - -0.3879399397890485
+      - -0.18859661657975751
+    - - -0.3364448030129079
+      - 0.04628164210473695
+    - - -0.3118576048608632
+      - 0.5
+    - - -0.24746211170256882
+      - 0.5
+    - - -0.25090667988807247
+      - 0.436435871581609
+    - - -0.2369707647237913
+      - 0.5
+    - - 0.2369707647237913
+      - 0.5
+    - - 0.25090667988807247
+      - 0.436435871581609
+    - - 0.2474621117025687
+      - 0.5
+    - - 0.31185760486086334
+      - 0.5
+    - - 0.3364448030129078
+      - 0.04628164210473695
+    - - 0.3879399397890486
+      - -0.18859661657975785
+    - - 0.3449203270459633
+      - 0.5
+    - - 0.43752566930002845
+      - 0.5
+    - - 0.5
+      - -0.5
+    - - 0.3016525532489529
+      - -0.5
+    - - 0.3008717859212118
+      - -0.48559215785180976
+    - - 0.1961949230593616
+      - -0.008142813840382568
+    - - -0.1961949230593616
+      - -0.008142813840382568
+    - - -0.3008717859212119
+      - -0.48559215785180976
+    - - -0.3016525532489529
+      - -0.5
+    - - -0.5
+      - -0.5
+    mesh_size_micrometers: 30
+  - name: Web 6
+    kind: extrusion
+    operation: layer
+    center_micrometers:
+    - 0.0
+    - -371.76702519645323
+    - 0
+    size_micrometers:
+    - 595.7288936975102
+    - 64.88217179442387
+    - 66
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 1.4
+      volumetric_heat_source: 0
+      electrical_conductivity: 1
+      relative_permittivity: 1
+    points:
+    - - -0.4685683098120271
+      - 0.058059480628806726
+    - - -0.4834413825598932
+      - 0.058059480628806726
+    - - -0.4834413825598932
+      - 0.5
+    - - 0.4834413825598931
+      - 0.5
+    - - 0.4834413825598931
+      - 0.058059480628806726
+    - - 0.46856830981202713
+      - 0.058059480628806726
+    - - 0.5
+      - -0.5
+    - - 0.39417153237863856
+      - -0.5
+    - - 0.3627398421906656
+      - 0.058059480628806726
+    - - 0.32912382877876944
+      - 0.058059480628806726
+    - - 0.35638778104126534
+      - -0.5
+    - - 0.2827972494716353
+      - -0.5
+    - - 0.2555332972091394
+      - 0.058059480628806726
+    - - -0.25553329720913953
+      - 0.058059480628806726
+    - - -0.2827972494716354
+      - -0.5
+    - - -0.35638778104126534
+      - -0.5
+    - - -0.3291238287787695
+      - 0.058059480628806726
+    - - -0.3627398421906656
+      - 0.058059480628806726
+    - - -0.39417153237863845
+      - -0.5
+    - - -0.5
+      - -0.5
+    mesh_size_micrometers: 30
+  - name: Web 7
+    kind: extrusion
+    operation: layer
+    center_micrometers:
+    - 0.0
+    - -400.10405554683257
+    - 0
+    size_micrometers:
+    - 322.6561123451505
+    - 8.208111093665195
+    - 66
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 1.4
+      volumetric_heat_source: 0
+      electrical_conductivity: 1
+      relative_permittivity: 1
+    points:
+    - - -0.45383257578429276
+      - 0.5
+    - - 0.4538325757842928
+      - 0.5
+    - - 0.5
+      - -0.5
+    - - -0.5
+      - -0.5
+    mesh_size_micrometers: 30
+  - name: Web 8
+    kind: extrusion
+    operation: layer
+    center_micrometers:
+    - 0.0
+    - -306.88485340202936
+    - 0
+    size_micrometers:
+    - 576.0
+    - 64.88217179442393
+    - 66
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 1.4
+      volumetric_heat_source: 0
+      electrical_conductivity: 1
+      relative_permittivity: 1
+    points:
+    - - -0.5
+      - -0.202137909925786
+    - - -0.44195992282291535
+      - -0.202137909925786
+    - - -0.41688238969125146
+      - 0.5
+    - - -0.3148900508204885
+      - 0.5
+    - - -0.33996758395215243
+      - -0.20213790992578684
+    - - -0.3041247335187285
+      - -0.17435758491708314
+    - - -0.2852270114790214
+      - 0.5
+    - - -0.21366580936694213
+      - 0.5
+    - - -0.22029589675886424
+      - 0.2634080069538852
+    - - -0.17499029958072992
+      - 0.5
+    - - -0.08596249471853945
+      - 0.5
+    - - -0.22041665312446035
+      - -0.202137909925786
+    - - 0.22041665312446035
+      - -0.202137909925786
+    - - 0.08596249471853945
+      - 0.5
+    - - 0.17499029958072987
+      - 0.5
+    - - 0.22029589675886418
+      - 0.2634080069538852
+    - - 0.21366580936694213
+      - 0.5
+    - - 0.2852270114790214
+      - 0.5
+    - - 0.3041247335187285
+      - -0.17435758491708403
+    - - 0.33996758395215254
+      - -0.202137909925786
+    - - 0.3148900508204886
+      - 0.5
+    - - 0.41688238969125146
+      - 0.5
+    - - 0.4419599228229154
+      - -0.202137909925786
+    - - 0.5
+      - -0.202137909925786
+    - - 0.5
+      - -0.5
+    - - -0.5
+      - -0.5
+    mesh_size_micrometers: 30
+  - name: Web 9
+    kind: extrusion
+    operation: layer
+    center_micrometers:
+    - 0.0
+    - -196.4714048661204
+    - 0
+    size_micrometers:
+    - 480.2485129243217
+    - 155.944725277394
+    - 66
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 1.4
+      volumetric_heat_source: 0
+      electrical_conductivity: 1
+      relative_permittivity: 1
+    points:
+    - - -0.39704103777125055
+      - 0.5
+    - - -0.15237615748720762
+      - 0.5
+    - - -0.18162847159565837
+      - 0.4239276819459661
+    - - -0.19675829435462394
+      - 0.23663842591155726
+    - - 0.0
+      - -0.1197958551576615
+    - - 0.196758294354624
+      - 0.23663842591155726
+    - - 0.18162847159565843
+      - 0.4239276819459661
+    - - 0.15237615748720768
+      - 0.5
+    - - 0.39704103777125055
+      - 0.5
+    - - 0.5
+      - -0.5
+    - - 0.377672526601208
+      - -0.5
+    - - 0.3020973895759118
+      - 0.23403165095416134
+    - - 0.28633611707134843
+      - 0.19023252039979444
+    - - 0.34209529897660607
+      - -0.5
+    - - 0.2562662931446755
+      - -0.5
+    - - 0.21038953900008883
+      - 0.0678997890389409
+    - - 0.05338904152807078
+      - -0.21651190312123458
+    - - 0.20987969737739454
+      - -0.5
+    - - 0.10310161432125298
+      - -0.5
+    - - -5.551115123125783e-17
+      - -0.3132279510848074
+    - - -0.10310161432125309
+      - -0.5
+    - - -0.20987969737739465
+      - -0.5
+    - - -0.05338904152807078
+      - -0.21651190312123458
+    - - -0.21038953900008883
+      - 0.06789978903894056
+    - - -0.2562662931446754
+      - -0.5
+    - - -0.3420952989766061
+      - -0.5
+    - - -0.2863361170713485
+      - 0.19023252039979444
+    - - -0.30209738957591165
+      - 0.23403165095416134
+    - - -0.37767252660120787
+      - -0.5
+    - - -0.5
+      - -0.5
+    mesh_size_micrometers: 30
+  - name: Web 10
+    kind: extrusion
+    operation: layer
+    center_micrometers:
+    - 0.0
+    - -78.89891332645618
+    - 0
+    size_micrometers:
+    - 381.356735919145
+    - 79.20025780193441
+    - 66
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 1.4
+      volumetric_heat_source: 0
+      electrical_conductivity: 1
+      relative_permittivity: 1
+    points:
+    - - -0.4341501683364726
+      - 0.5
+    - - -0.16932183574621346
+      - 0.5
+    - - -0.2006237519199633
+      - -0.10584208094599995
+    - - -0.052836067198698766
+      - 0.49507445462645494
+    - - -0.05404744166362724
+      - 0.5
+    - - 0.05404744166362718
+      - 0.5
+    - - 0.05283606719869871
+      - 0.49507445462645494
+    - - 0.2006237519199633
+      - -0.10584208094599995
+    - - 0.1693218357462133
+      - 0.5
+    - - 0.4341501683364726
+      - 0.5
+    - - 0.5
+      - -0.5
+    - - 0.19188968266675366
+      - -0.5
+    - - -5.551115123125783e-17
+      - 0.28023878334438745
+    - - -0.1918896826667536
+      - -0.5
+    - - -0.5
+      - -0.5
+    mesh_size_micrometers: 30
+  - name: Web 11
+    kind: extrusion
+    operation: layer
+    center_micrometers:
+    - 0.0
+    - -19.800792638712437
+    - 0
+    size_micrometers:
+    - 331.13218219108904
+    - 38.99598357355296
+    - 66
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 1.4
+      volumetric_heat_source: 0
+      electrical_conductivity: 1
+      relative_permittivity: 1
+    points:
+    - - -0.4626596844932073
+      - 0.5
+    - - -0.08000439505083096
+      - 0.5
+    - - 0.0
+      - -0.07367568237292771
+    - - 0.0800043950508309
+      - 0.5
+    - - 0.46265968449320727
+      - 0.5
+    - - 0.5
+      - -0.5
+    - - 0.19500376608743653
+      - -0.5
+    - - 0.1719556343992572
+      - 0.2866850989332519
+    - - 0.062245100434626166
+      - -0.5
+    - - -0.06224510043462622
+      - -0.5
+    - - -0.17195563439925715
+      - 0.2866850989332519
+    - - -0.19500376608743664
+      - -0.5
+    - - -0.5
+      - -0.5
+    mesh_size_micrometers: 30
+  - name: Web 12
+    kind: extrusion
+    operation: layer
+    center_micrometers:
+    - 0.0
+    - 27.49564685142468
+    - 0
+    size_micrometers:
+    - 344.0
+    - 55.59689540672127
+    - 66
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 1.4
+      volumetric_heat_source: 0
+      electrical_conductivity: 1
+      relative_permittivity: 1
+    points:
+    - - -0.4321699898883982
+      - -0.24274101553147326
+    - - -0.5
+      - -0.24274101553147326
+    - - -0.5
+      - 0.5
+    - - 0.5
+      - 0.5
+    - - 0.5
+      - -0.24274101553147326
+    - - 0.43216998988839816
+      - -0.24274101553147326
+    - - 0.4453532294711525
+      - -0.5
+    - - 0.07701171487808034
+      - -0.5
+    - - 0.1262487129148857
+      - -0.24274101553147326
+    - - -0.1262487129148856
+      - -0.24274101553147326
+    - - -0.07701171487808017
+      - -0.5
+    - - -0.44535322947115263
+      - -0.5
+    mesh_size_micrometers: 30
+  - name: Web 13
+    kind: extrusion
+    operation: layer
+    center_micrometers:
+    - 0.0
+    - 83.09254225814584
+    - 0
+    size_micrometers:
+    - 344.0
+    - 55.59689540672127
+    - 66
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 1.4
+      volumetric_heat_source: 0
+      electrical_conductivity: 1
+      relative_permittivity: 1
+    points:
+    - - -0.5
+      - -0.3793834548465805
+    - - -0.38792722187932277
+      - -0.3793834548465805
+    - - -0.3677091297170989
+      - 0.015154308416769013
+    - - -0.3584038537566394
+      - 0.5
+    - - -0.1944693726507507
+      - 0.5
+    - - -0.1976782697795429
+      - 0.3328023849867787
+    - - -0.18225320693721242
+      - 0.3090585339531867
+    - - -0.15975988076764974
+      - 0.5
+    - - -0.06623178967971288
+      - 0.5
+    - - -0.10308157226909442
+      - 0.1871893708346285
+    - - -0.09233476994519346
+      - 0.17064678192757055
+    - - -0.11445017905988142
+      - -0.3793834548465805
+    - - 0.11445017905988142
+      - -0.3793834548465805
+    - - 0.09233476994519352
+      - 0.17064678192757055
+    - - 0.10308157226909453
+      - 0.1871893708346285
+    - - 0.066231789679713
+      - 0.5
+    - - 0.1597598807676498
+      - 0.5
+    - - 0.18225320693721236
+      - 0.3090585339531867
+    - - 0.19767826977954284
+      - 0.3328023849867787
+    - - 0.1944693726507507
+      - 0.5
+    - - 0.3584038537566394
+      - 0.5
+    - - 0.3677091297170989
+      - 0.015154308416769013
+    - - 0.3879272218793228
+      - -0.3793834548465805
+    - - 0.5
+      - -0.3793834548465805
+    - - 0.5
+      - -0.5
+    - - -0.5
+      - -0.5
+    mesh_size_micrometers: 30
+  - name: Web 14
+    kind: extrusion
+    operation: layer
+    center_micrometers:
+    - -91.50802925631098
+    - 141.0902799468547
+    - 0
+    size_micrometers:
+    - 63.56579287194592
+    - 60.39857997069646
+    - 66
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 1.4
+      volumetric_heat_source: 0
+      electrical_conductivity: 1
+      relative_permittivity: 1
+    points:
+    - - -0.38716680705975065
+      - 0.5
+    - - 0.5
+      - 0.5
+    - - 0.3871668070597506
+      - -0.5
+    - - -0.5
+      - -0.5
+    mesh_size_micrometers: 30
+  - name: Web 15
+    kind: extrusion
+    operation: layer
+    center_micrometers:
+    - 91.50802925631098
+    - 141.0902799468547
+    - 0
+    size_micrometers:
+    - 63.56579287194592
+    - 60.39857997069646
+    - 66
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 1.4
+      volumetric_heat_source: 0
+      electrical_conductivity: 1
+      relative_permittivity: 1
+    points:
+    - - 0.5
+      - -0.5
+    - - -0.38716680705975054
+      - -0.5
+    - - -0.5
+      - 0.5
+    - - 0.3871668070597507
+      - 0.5
+    mesh_size_micrometers: 30
+  - name: Web 16
+    kind: extrusion
+    operation: layer
+    center_micrometers:
+    - 0.0
+    - 141.0902799468547
+    - 0
+    size_micrometers:
+    - 109.914797968143
+    - 60.39857997069646
+    - 66
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 1.4
+      volumetric_heat_source: 0
+      electrical_conductivity: 1
+      relative_permittivity: 1
+    points:
+    - - 0.14635728732165476
+      - 0.38294331190383635
+    - - 0.5
+      - -0.5
+    - - 0.20728542535669092
+      - -0.5
+    - - 1.1102230246251565e-16
+      - 0.01753160297777201
+    - - -0.20728542535669064
+      - -0.5
+    - - -0.5
+      - -0.5
+    - - -0.14635728732165476
+      - 0.38294331190383635
+    - - -0.1932416616154134
+      - 0.5
+    - - 0.19324166161541356
+      - 0.5
+    mesh_size_micrometers: 30
+  - name: Web 17
+    kind: extrusion
+    operation: layer
+    center_micrometers:
+    - 0.0
+    - 237.08423803301866
+    - 0
+    size_micrometers:
+    - 232.2371886415275
+    - 131.58933620163134
+    - 66
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 1.4
+      volumetric_heat_source: 0
+      electrical_conductivity: 1
+      relative_permittivity: 1
+    points:
+    - - -0.4327143350065963
+      - 0.5
+    - - -0.16116654609504172
+      - 0.5
+    - - -0.1987834976677516
+      - 0.3677850630290399
+    - - -0.21454876858401373
+      - 0.13348150196878017
+    - - 0.0
+      - -0.3860067918897765
+    - - 0.21454876858401373
+      - 0.13348150196878017
+    - - 0.1987834976677516
+      - 0.3677850630290399
+    - - 0.16116654609504166
+      - 0.5
+    - - 0.4327143350065963
+      - 0.5
+    - - 0.5
+      - -0.5
+    - - 0.25717299270500327
+      - -0.5
+    - - 0.23395724715116328
+      - -0.15496743539480595
+    - - 0.09145872941250532
+      - -0.5
+    - - -0.09145872941250532
+      - -0.5
+    - - -0.23395724715116328
+      - -0.15496743539480595
+    - - -0.25717299270500327
+      - -0.5
+    - - -0.5
+      - -0.5
+    mesh_size_micrometers: 30
+  - name: Web 18
+    kind: extrusion
+    operation: layer
+    center_micrometers:
+    - 0.0
+    - 354.7535122607751
+    - 0
+    size_micrometers:
+    - 200.98472129364006
+    - 103.74921225388152
+    - 66
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 1.4
+      volumetric_heat_source: 0
+      electrical_conductivity: 1
+      relative_permittivity: 1
+    points:
+    - - -0.43870071876185807
+      - 0.5
+    - - -0.158114905385355
+      - 0.5
+    - - -0.18344400363439056
+      - 0.08679616241119881
+    - - -0.17948256764643006
+      - 0.08449127411728585
+    - - -0.07237780332166266
+      - 0.4977032319179633
+    - - -0.0729731268583882
+      - 0.5
+    - - 0.0729731268583882
+      - 0.5
+    - - 0.07237780332166255
+      - 0.4977032319179633
+    - - 0.18344400363439062
+      - 0.08679616241119881
+    - - 0.15811490538535522
+      - 0.5
+    - - 0.4387007187618579
+      - 0.5
+    - - 0.5
+      - -0.5
+    - - 0.18622741732439352
+      - -0.5
+    - - -5.551115123125783e-17
+      - 0.2184684658419196
+    - - -0.18622741732439357
+      - -0.5
+    - - -0.5
+      - -0.5
+    mesh_size_micrometers: 30
+  - name: Web 19
+    kind: extrusion
+    operation: layer
+    center_micrometers:
+    - 0.0
+    - 552.8140591938579
+    - 0
+    size_micrometers:
+    - 198.0
+    - 292.37188161228414
+    - 66
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 1.4
+      volumetric_heat_source: 0
+      electrical_conductivity: 1
+      relative_permittivity: 1
+    points:
+    - - -0.4049077310616812
+      - -0.2695678488616551
+    - - -0.5
+      - -0.2695678488616551
+    - - -0.5
+      - -0.10539337443783536
+    - - -0.3761198522738024
+      - -0.10539337443783536
+    - - -0.3358729324999158
+      - 0.12413089686198586
+    - - -0.10606060606060608
+      - 0.10564942629235696
+    - - -0.10606060606060608
+      - 0.5
+    - - 0.10606060606060608
+      - 0.5
+    - - 0.10606060606060608
+      - 0.10564942629235696
+    - - 0.3358729324999158
+      - 0.12413089686198586
+    - - 0.3761198522738023
+      - -0.10539337443783536
+    - - 0.5
+      - -0.10539337443783536
+    - - 0.5
+      - -0.2695678488616551
+    - - 0.4049077310616812
+      - -0.2695678488616551
+    - - 0.4453138469276343
+      - -0.5
+    - - 0.16049838480427214
+      - -0.5
+    - - 0.14396856358011723
+      - -0.4057320363271091
+    - - 0.07407314931090192
+      - -0.5
+    - - -0.07407314931090198
+      - -0.5
+    - - -0.14396856358011717
+      - -0.40573203632711063
+    - - -0.16049838480427192
+      - -0.5
+    - - -0.4453138469276344
+      - -0.5
+    mesh_size_micrometers: 30
+  voltage: 2
+  electrodes: x
+  sink: z_min
+  temperature: 293.15
+  absorbing_layer: 0
+  wavelength_micrometers: 1
+  solid:
+    young: 70
+    poisson: 0.31
+    contrast: 1
+    clamp: y_min
+    face: y_max
+    traction: -1.2
+    stop: null
+    gap: 0.3
+    penalty: 50
+    steps: 1
+    freestanding: true
+studies:
+- id: lab-eiffel-tower-lattice
+  hint: Compare stress and displacement under a distributed end load.
+  order: 300
+  plan:
+    version: 1
+    title: Eiffel tower lattice · Traction
+    method: Sweep
+    axes:
+    - key: Traction
+      low: -1.24
+      high: -0.08
+      count: 8
+      spacing: Linear
+    metric: Peak displacement (nm)
+    monitors:
+    - Peak von Mises (MPa)
+    goal: Minimize
+    target: 0
+    constraint: ''
+    direction: ≤
+    limit: 35000
+    seed: 42
+    draws: 12
+    plots:
+    - kind: Line
+      x: Traction
+      y: Peak displacement (nm)
+      widget: Model
+    - kind: Line
+      x: Traction
+      y: Peak displacement (nm)
+    - kind: Line
+      x: Traction
+      y: Peak displacement (nm)
+      widget: Model
+      view:
+        mode: Field
+        camera: iso
+        overlay: false
+        field: Displacement
+        display: Deformation
+        axis: 1
+        position: 0.5
+    - kind: Line
+      x: Traction
+      y: Peak von Mises (MPa)
+    layout: Grid
+refinement:
+  quantity: Peak displacement (nm)
+  levels:
+  - grid:
+    - 28
+    - 28
+    - 2
+    cells: 6336
+    value: 8.19815441616234
+  - grid:
+    - 37
+    - 38
+    - 3
+    cells: 12222
+    value: 8.170190394671408
+  - grid:
+    - 46
+    - 48
+    - 4
+    cells: 26340
+    value: 8.218451669532634

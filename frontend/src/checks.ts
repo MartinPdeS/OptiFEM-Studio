@@ -4,7 +4,7 @@ import type { Volume, VolumeResult } from "./solid";
 import { validate, type Issue } from "./project3";
 import { checkEquations } from "./equations";
 
-export type Finding = Issue & { severity: "Error" | "Warning" | "Tip"; boundary?: boolean; resolveGap?: boolean; refinement?: boolean };
+export type Finding = Issue & { severity: "Error" | "Warning" | "Tip"; boundary?: boolean; canFitDomain?:boolean; fitDomain?:boolean; resolveGap?: boolean; refinement?: boolean };
 export function checks(model: Project | Volume, mesh: Result | VolumeResult | null) {
   const findings: Finding[] = [];
   if (model.format === 3) {
@@ -15,7 +15,7 @@ export function checks(model: Project | Volume, mesh: Result | VolumeResult | nu
   } else {
     const { heat, optical, electric } = model.physics;
     if (!model.equations) {
-      if (!model.flow && !heat && !optical && electric === "off")
+      if (!model.analysis && !model.flow && !heat && !optical && electric === "off")
         findings.push({ mode: "Physics", message: "Add at least one field.", severity: "Error" });
       if (heat && !model.transient && !model.bc.heat.some((c) => c.type === "fixed" || (c.type === "film" && c.value > 0)))
         findings.push({
@@ -34,7 +34,7 @@ export function checks(model: Project | Volume, mesh: Result | VolumeResult | nu
     }
     model.items.forEach((s, item) => {
       if (Math.abs(s.x) + s.w / 2 > model.w / 2 + 1e-10 || Math.abs(s.y) + s.h / 2 > model.h / 2 + 1e-10)
-        findings.push({ mode: "Geometry", item, message: s.name + " extends beyond the domain.", severity: "Warning" });
+        findings.push({ mode: "Geometry", item, canFitDomain:!model.domainBindings?.w && !model.domainBindings?.h, message: s.name + " extends beyond the domain.", severity: "Warning" });
       if (
         !model.equations &&
         s.op === "layer" &&
@@ -67,7 +67,7 @@ export function checks(model: Project | Volume, mesh: Result | VolumeResult | nu
         if (gap > 1e-10*spacing && gap < spacing && gap < narrowest) {
           narrowest = gap;
           message = a.name + " and " + b.name + " have a face separation of " +
-            +(gap*1000).toPrecision(4) + " nm, below the base spacing along " + "XYZ"[axis] + ".";
+            +(gap*1000).toPrecision(4) + " nm, below the base spacing along " + "XYZ"[axis] + " (" + +(spacing*1000).toPrecision(4) + " nm).";
         }
       }
     });

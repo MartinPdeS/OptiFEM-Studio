@@ -1,0 +1,121 @@
+name: Rover motor board trace
+schema_version: 2
+catalog_order: 479
+new: true
+category: Electronics
+description: Follow Joule heating on a routed branch of the JPL Open Source Rover
+  motor supply. Drive the isolated copper between its two cut ends and cool the left
+  contact.
+kind: volume
+thumbnail: thumbnail.webp
+thumbnail_caption: Temperature · DC heating
+visualization:
+  default: solution
+  plots:
+    solution:
+      field: Temperature
+      palette: Inferno
+      display: Surface
+      axis: 1
+      position: 0.5
+      direction:
+      - 0
+      - -0.3
+      - 1
+      up: y
+      zoom: 1.51
+validation:
+  finite_fields: true
+  required_fields:
+  - Temperature
+  metrics:
+  - name: Peak temperature (K)
+    expected: 300.58592
+    tolerance: 0.01
+model:
+  project_format_version: 3
+  name: Rover motor board trace
+  size_micrometers:
+  - 46300
+  - 15800
+  - 35
+  grid:
+  - 10
+  - 10
+  - 10
+  physics: joule
+  background_material:
+    refractive_index: 1
+    loss: 0
+    thermal_conductivity: 390
+    volumetric_heat_source: 0
+    electrical_conductivity: 58000000
+    relative_permittivity: 1
+  items: []
+  voltage: 0.01
+  electrodes: x
+  sink: x_min
+  temperature: 293.15
+  absorbing_layer: 0
+  wavelength_micrometers: 1
+  hardware_design: rover
+studies:
+- id: rover-hardware
+  hint: Follow Joule heating on a routed branch of the JPL Open Source Rover motor
+    supply. Drive the isolated copper between its two cut ends and cool the left contact.
+  order: 479
+  plan:
+    version: 1
+    title: Rover motor board trace · voltage
+    method: Sweep
+    axes:
+    - key: voltage
+      low: 0.002
+      high: 0.014
+      count: 4
+      spacing: Linear
+    metric: Peak temperature (K)
+    monitors:
+    - Joule power (W)
+    goal: Minimize
+    target: 0
+    constraint: ''
+    direction: ≤
+    limit: 0
+    seed: 42
+    draws: 12
+    plots:
+    - kind: Line
+      x: voltage
+      y: Peak temperature (K)
+      widget: Model
+      view:
+        mode: Field
+        camera: iso
+        field: Temperature
+        display: Surface
+        axis: 1
+        position: 0.5
+        overlay: false
+        palette: Inferno
+    - kind: Line
+      x: voltage
+      y: Peak temperature (K)
+    - kind: Line
+      x: voltage
+      y: Joule power (W)
+      widget: Model
+      view:
+        mode: Field
+        camera: iso
+        field: Temperature
+        display: Surface
+        axis: 1
+        position: 0.5
+        overlay: false
+        palette: Inferno
+    - kind: Line
+      x: voltage
+      y: Joule power (W)
+    layout: Grid
+thumbnail_motion: rotate

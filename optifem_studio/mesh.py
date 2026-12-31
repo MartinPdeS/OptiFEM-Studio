@@ -4,11 +4,17 @@ The engine currently exposes overlap masks and exact edge numbering only
 through native bindings. Keep those calls here, outside the study builder.
 """
 
+import json
+from pathlib import Path
+
 import numpy as np
 import OptiFEM
 from OptiFEM import FunctionSpace, _native
 from OptiFEM.scattering import _scattering_dofs
-from .builder import _number
+from ._inputs import _number
+
+
+HARDWARE = json.loads(Path(__file__).with_name("hardware.json").read_text())
 
 
 def triple(*, values, low=-1e4, high=1e4):
@@ -24,12 +30,91 @@ def scattering_size(*, mesh, active, order):
     return count
 
 
+class HardwareSpace(FunctionSpace):
+    """Use physical attachment and load patches on nonplanar hardware surfaces."""
+
+    def __init__(self, *, design, stretch, heated=None, cooled=None, regions=None, **kwargs):
+        super().__init__(**kwargs)
+        self.design = design
+        self.stretch = stretch
+        self.patch_names = HARDWARE[design]["faces"]
+        self.regions = regions
+        self.heated = heated
+        self.cooled = cooled
+
+    def face_indices(self, *, name):
+        if self.cooled is not None and name == "z_max":
+            return np.flatnonzero(self.cooled[self.boundary_facets].all(axis=1))
+        # Centroids in the reference STL coordinates, shifted to the Studio origin.
+        if self.design == "ada" and name in ("y_min", "z_min"):
+            centers = self.points[self.boundary_facets].mean(axis=1) * 1000 / self.stretch
+            if name == "y_min":
+                return np.flatnonzero(centers[:, 1] < -90)
+            return np.flatnonzero((centers[:, 1] > 82) & (centers[:, 2] < -15))
+        if self.design == "webb" and name == "y_min":
+            return np.flatnonzero(self.points[self.boundary_facets, 1].mean(axis=1) < -0.030 * self.stretch[1])
+        if self.design == "violin" and name == "x_min":
+            return np.concatenate([super().face_indices(name="x_min"), super().face_indices(name="x_max")])
+        return super().face_indices(name=name)
+
+
 def fitted_mesh(*, extent, size, grid, spacing, mode, layers, order, solids, project, budget, resources, cache=None):
     """Fit the solids and return the mesh, membership masks, caps and targets.
 
     Geometry and target lengths are in micrometers on the Studio side.
     The returned FunctionSpace uses meters.
     """
+    if "hardware" in project:
+        design = project["hardware"]
+        spec = HARDWARE.get(design) if isinstance(design, str) else None
+        if not spec or spec["physics"] != mode or solids:
+            raise ValueError("Use the supplied hardware physics and topology.")
+        stretch = np.asarray(size) / spec["size"]
+        if np.any((stretch < 0.25) | (stretch > 4)):
+            raise ValueError("Keep each hardware dimension between 25% and 400% of its original size.")
+        if any(project.get(key) for key in ("wallLayers", "featureSizing", "bisections", "topology", "contacts", "equations", "windTunnel", "complianceLoad")):
+            raise ValueError("This hardware uses fitted surfaces and fixed boundary assignments.")
+        level = int(grid[0])
+        if level not in (8, 10, 13) or not np.all(grid == level):
+            raise ValueError("Select the coarse, medium or fine hardware mesh.")
+        control = project.get("solid", {})
+        if design == "ada" and (control.get("clamp") != "y_min" or control.get("face") != "z_min" or control.get("order", 1) != 1 or control.get("stop")):
+            raise ValueError("Use the fixed wrist and middle finger load with linear tetrahedra.")
+        if design == "violin" and (control.get("clamp") != "x_min" or project.get("analysis", {}).get("kind") != "modes"):
+            raise ValueError("The violin plate requires clamped neck vibration modes.")
+        if design == "webb" and (project.get("sink") != "y_min" or project.get("structural", {}).get("clamp") != "y_min"):
+            raise ValueError("Use the rear Webb mount for cooling and restraint.")
+        if design == "rover" and (project.get("sink") != "x_min" or project.get("electrodes") != "x"):
+            raise ValueError("Use the two cut ends and the left thermal anchor.")
+        path = Path(__file__).with_name("assets") / f"{design}-{level}.npz"
+        with np.load(path, allow_pickle=False) as data:
+            if len(data["cells"]) > budget:
+                raise ValueError(f"Hardware mesh needs {len(data['cells']):,} tetrahedra. Current limit is {budget:,}. Choose a coarser resolution or free memory.")
+            if "cooled" in data and (project.get("sink") != "z_max" or project.get("structural") or project.get("transient")):
+                raise ValueError("Use steady conduction with the supplied cooling patches.")
+            mesh = HardwareSpace(
+                design=design, stretch=stretch, points=data["points"] * stretch, cells=data["cells"],
+                heated=data.get("heated"), cooled=data.get("cooled"), regions=data.get("regions"),
+            )
+        return mesh, np.zeros(len(mesh.cells), dtype=np.int64), {}, []
+
+    if "windTunnel" in project:
+        if project["windTunnel"] != "motorBike" or mode != "fluid" or solids or list(size) != [10000, 4000, 4000]:
+            raise ValueError("The motorcycle requires its fixed 10 × 4 × 4 mm fluid domain with no added primitives.")
+        if project.get("wallLayers") or project.get("featureSizing") or project.get("bisections"):
+            raise ValueError("Choose a supplied motorcycle mesh instead of local sizing.")
+        facets = {(16, 6, 6): 1200, (20, 8, 8): 2400, (25, 10, 10): 4400, (32, 13, 13): 6600, (40, 17, 17): 9200}.get(tuple(grid))
+        if not facets:
+            raise ValueError("Select a supplied motorcycle mesh from Coarse through Ultra Fine.")
+        # Files contain the air only, in benchmark metres centred on the box.
+        # The same 1:500 transform is applied to the reference OBJ in Studio.
+        path = Path(__file__).with_name("assets") / f"motorBike-{facets}.npz"
+        with np.load(path, allow_pickle=False) as data:
+            mesh = FunctionSpace(points=data["points"] / 500, cells=data["cells"])
+        if len(mesh.cells) > budget:
+            raise ValueError(f"Motorcycle mesh needs {len(mesh.cells):,} tetrahedra and exceeds the limit of {budget:,}.")
+        return mesh, np.zeros(len(mesh.cells), dtype=np.int64), {}, []
+
     scattering = mode == "scattering"
     sample = _native.Sample(extent * 1e-6, -(extent if scattering else size) * 0.5e-6)
     features = project.get("featureSizing", False)

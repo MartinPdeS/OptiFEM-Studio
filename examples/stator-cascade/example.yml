@@ -1,0 +1,646 @@
+name: Turbine stator cascade
+category: Fluid flow
+description: Wind tunnel · Follow the turning passages through four staggered guide
+  vanes. Low-speed 2D air flow with fixed walls.
+kind: section
+thumbnail: thumbnail.webp
+thumbnail_caption: Speed
+model:
+  project_format_version: 2
+  name: Turbine stator cascade
+  width_micrometers: 90000
+  height_micrometers: 46000
+  background_material:
+    refractive_index: 1.44
+    thermal_conductivity: 1.4
+    thermo_optic_coefficient: 0
+    relative_permittivity: 3.9
+    electrical_conductivity: 5
+    pockels_coefficient: 0
+    volumetric_heat_source: 0
+  items:
+  - name: Guide vane 1 · Nose
+    kind: polygon
+    operation: layer
+    center_x_micrometers: -12000
+    center_y_micrometers: 18375
+    width_micrometers: 4000
+    height_micrometers: 2750
+    points:
+    - - 0.5
+      - 0.5
+    - - 0.1875
+      - 0.4090909090909091
+    - - -0.125
+      - 0.22727272727272727
+    - - -0.375
+      - -0.22727272727272727
+    - - -0.5
+      - -0.5
+    - - 0.5
+      - -0.13636363636363635
+    material:
+      refractive_index: 3.48
+      thermal_conductivity: 5
+      thermo_optic_coefficient: 0.00018
+      relative_permittivity: 12
+      electrical_conductivity: 25
+      pockels_coefficient: 0
+      volumetric_heat_source: 0
+  - name: Guide vane 1 · Midchord
+    kind: polygon
+    operation: layer
+    center_x_micrometers: -8250
+    center_y_micrometers: 18000
+    width_micrometers: 4500
+    height_micrometers: 3500
+    points:
+    - - -0.05555555555555555
+      - 0.5
+    - - -0.5
+      - 0.5
+    - - -0.5
+      - 0.0
+    - - 0.5
+      - -0.5
+    - - 0.5
+      - 0.0
+    - - 0.2777777777777778
+      - 0.21428571428571427
+    material:
+      refractive_index: 3.48
+      thermal_conductivity: 5
+      thermo_optic_coefficient: 0.00018
+      relative_permittivity: 12
+      electrical_conductivity: 25
+      pockels_coefficient: 0
+      volumetric_heat_source: 0
+  - name: Guide vane 1 · Aft
+    kind: polygon
+    operation: layer
+    center_x_micrometers: -4875
+    center_y_micrometers: 15375
+    width_micrometers: 3250
+    height_micrometers: 6250
+    points:
+    - - 0.5
+      - -0.5
+    - - 0.5
+      - -0.34
+    - - -0.11538461538461539
+      - 0.26
+    - - -0.5
+      - 0.5
+    - - -0.5
+      - 0.18
+    material:
+      refractive_index: 3.48
+      thermal_conductivity: 5
+      thermo_optic_coefficient: 0.00018
+      relative_permittivity: 12
+      electrical_conductivity: 25
+      pockels_coefficient: 0
+      volumetric_heat_source: 0
+  - name: Guide vane 1 · Tail
+    kind: polygon
+    operation: layer
+    center_x_micrometers: -3500
+    center_y_micrometers: 13250
+    width_micrometers: 3500
+    height_micrometers: 6500
+    points:
+    - - 0.2857142857142857
+      - -0.5
+    - - 0.5
+      - -0.5
+    - - 0.5
+      - -0.38461538461538464
+    - - 0.2857142857142857
+      - -0.11538461538461539
+    - - -0.2857142857142857
+      - 0.5
+    - - -0.5
+      - 0.5
+    - - -0.5
+      - 0.2692307692307692
+    material:
+      refractive_index: 3.48
+      thermal_conductivity: 5
+      thermo_optic_coefficient: 0.00018
+      relative_permittivity: 12
+      electrical_conductivity: 25
+      pockels_coefficient: 0
+      volumetric_heat_source: 0
+  - name: Guide vane 2 · Nose
+    kind: polygon
+    operation: layer
+    center_x_micrometers: -12000
+    center_y_micrometers: 8375
+    width_micrometers: 4000
+    height_micrometers: 2750
+    points:
+    - - 0.5
+      - 0.5
+    - - 0.1875
+      - 0.4090909090909091
+    - - -0.125
+      - 0.22727272727272727
+    - - -0.375
+      - -0.22727272727272727
+    - - -0.5
+      - -0.5
+    - - 0.5
+      - -0.13636363636363635
+    material:
+      refractive_index: 3.48
+      thermal_conductivity: 5
+      thermo_optic_coefficient: 0.00018
+      relative_permittivity: 12
+      electrical_conductivity: 25
+      pockels_coefficient: 0
+      volumetric_heat_source: 0
+  - name: Guide vane 2 · Midchord
+    kind: polygon
+    operation: layer
+    center_x_micrometers: -8250
+    center_y_micrometers: 8000
+    width_micrometers: 4500
+    height_micrometers: 3500
+    points:
+    - - -0.05555555555555555
+      - 0.5
+    - - -0.5
+      - 0.5
+    - - -0.5
+      - 0.0
+    - - 0.5
+      - -0.5
+    - - 0.5
+      - 0.0
+    - - 0.2777777777777778
+      - 0.21428571428571427
+    material:
+      refractive_index: 3.48
+      thermal_conductivity: 5
+      thermo_optic_coefficient: 0.00018
+      relative_permittivity: 12
+      electrical_conductivity: 25
+      pockels_coefficient: 0
+      volumetric_heat_source: 0
+  - name: Guide vane 2 · Aft
+    kind: polygon
+    operation: layer
+    center_x_micrometers: -4875
+    center_y_micrometers: 5375
+    width_micrometers: 3250
+    height_micrometers: 6250
+    points:
+    - - 0.5
+      - -0.5
+    - - 0.5
+      - -0.34
+    - - -0.11538461538461539
+      - 0.26
+    - - -0.5
+      - 0.5
+    - - -0.5
+      - 0.18
+    material:
+      refractive_index: 3.48
+      thermal_conductivity: 5
+      thermo_optic_coefficient: 0.00018
+      relative_permittivity: 12
+      electrical_conductivity: 25
+      pockels_coefficient: 0
+      volumetric_heat_source: 0
+  - name: Guide vane 2 · Tail
+    kind: polygon
+    operation: layer
+    center_x_micrometers: -3500
+    center_y_micrometers: 3250
+    width_micrometers: 3500
+    height_micrometers: 6500
+    points:
+    - - 0.2857142857142857
+      - -0.5
+    - - 0.5
+      - -0.5
+    - - 0.5
+      - -0.38461538461538464
+    - - 0.2857142857142857
+      - -0.11538461538461539
+    - - -0.2857142857142857
+      - 0.5
+    - - -0.5
+      - 0.5
+    - - -0.5
+      - 0.2692307692307692
+    material:
+      refractive_index: 3.48
+      thermal_conductivity: 5
+      thermo_optic_coefficient: 0.00018
+      relative_permittivity: 12
+      electrical_conductivity: 25
+      pockels_coefficient: 0
+      volumetric_heat_source: 0
+  - name: Guide vane 3 · Nose
+    kind: polygon
+    operation: layer
+    center_x_micrometers: -12000
+    center_y_micrometers: -1625
+    width_micrometers: 4000
+    height_micrometers: 2750
+    points:
+    - - 0.5
+      - 0.5
+    - - 0.1875
+      - 0.4090909090909091
+    - - -0.125
+      - 0.22727272727272727
+    - - -0.375
+      - -0.22727272727272727
+    - - -0.5
+      - -0.5
+    - - 0.5
+      - -0.13636363636363635
+    material:
+      refractive_index: 3.48
+      thermal_conductivity: 5
+      thermo_optic_coefficient: 0.00018
+      relative_permittivity: 12
+      electrical_conductivity: 25
+      pockels_coefficient: 0
+      volumetric_heat_source: 0
+  - name: Guide vane 3 · Midchord
+    kind: polygon
+    operation: layer
+    center_x_micrometers: -8250
+    center_y_micrometers: -2000
+    width_micrometers: 4500
+    height_micrometers: 3500
+    points:
+    - - -0.05555555555555555
+      - 0.5
+    - - -0.5
+      - 0.5
+    - - -0.5
+      - 0.0
+    - - 0.5
+      - -0.5
+    - - 0.5
+      - 0.0
+    - - 0.2777777777777778
+      - 0.21428571428571427
+    material:
+      refractive_index: 3.48
+      thermal_conductivity: 5
+      thermo_optic_coefficient: 0.00018
+      relative_permittivity: 12
+      electrical_conductivity: 25
+      pockels_coefficient: 0
+      volumetric_heat_source: 0
+  - name: Guide vane 3 · Aft
+    kind: polygon
+    operation: layer
+    center_x_micrometers: -4875
+    center_y_micrometers: -4625
+    width_micrometers: 3250
+    height_micrometers: 6250
+    points:
+    - - 0.5
+      - -0.5
+    - - 0.5
+      - -0.34
+    - - -0.11538461538461539
+      - 0.26
+    - - -0.5
+      - 0.5
+    - - -0.5
+      - 0.18
+    material:
+      refractive_index: 3.48
+      thermal_conductivity: 5
+      thermo_optic_coefficient: 0.00018
+      relative_permittivity: 12
+      electrical_conductivity: 25
+      pockels_coefficient: 0
+      volumetric_heat_source: 0
+  - name: Guide vane 3 · Tail
+    kind: polygon
+    operation: layer
+    center_x_micrometers: -3500
+    center_y_micrometers: -6750
+    width_micrometers: 3500
+    height_micrometers: 6500
+    points:
+    - - 0.2857142857142857
+      - -0.5
+    - - 0.5
+      - -0.5
+    - - 0.5
+      - -0.38461538461538464
+    - - 0.2857142857142857
+      - -0.11538461538461539
+    - - -0.2857142857142857
+      - 0.5
+    - - -0.5
+      - 0.5
+    - - -0.5
+      - 0.2692307692307692
+    material:
+      refractive_index: 3.48
+      thermal_conductivity: 5
+      thermo_optic_coefficient: 0.00018
+      relative_permittivity: 12
+      electrical_conductivity: 25
+      pockels_coefficient: 0
+      volumetric_heat_source: 0
+  - name: Guide vane 4 · Nose
+    kind: polygon
+    operation: layer
+    center_x_micrometers: -12000
+    center_y_micrometers: -11625
+    width_micrometers: 4000
+    height_micrometers: 2750
+    points:
+    - - 0.5
+      - 0.5
+    - - 0.1875
+      - 0.4090909090909091
+    - - -0.125
+      - 0.22727272727272727
+    - - -0.375
+      - -0.22727272727272727
+    - - -0.5
+      - -0.5
+    - - 0.5
+      - -0.13636363636363635
+    material:
+      refractive_index: 3.48
+      thermal_conductivity: 5
+      thermo_optic_coefficient: 0.00018
+      relative_permittivity: 12
+      electrical_conductivity: 25
+      pockels_coefficient: 0
+      volumetric_heat_source: 0
+  - name: Guide vane 4 · Midchord
+    kind: polygon
+    operation: layer
+    center_x_micrometers: -8250
+    center_y_micrometers: -12000
+    width_micrometers: 4500
+    height_micrometers: 3500
+    points:
+    - - -0.05555555555555555
+      - 0.5
+    - - -0.5
+      - 0.5
+    - - -0.5
+      - 0.0
+    - - 0.5
+      - -0.5
+    - - 0.5
+      - 0.0
+    - - 0.2777777777777778
+      - 0.21428571428571427
+    material:
+      refractive_index: 3.48
+      thermal_conductivity: 5
+      thermo_optic_coefficient: 0.00018
+      relative_permittivity: 12
+      electrical_conductivity: 25
+      pockels_coefficient: 0
+      volumetric_heat_source: 0
+  - name: Guide vane 4 · Aft
+    kind: polygon
+    operation: layer
+    center_x_micrometers: -4875
+    center_y_micrometers: -14625
+    width_micrometers: 3250
+    height_micrometers: 6250
+    points:
+    - - 0.5
+      - -0.5
+    - - 0.5
+      - -0.34
+    - - -0.11538461538461539
+      - 0.26
+    - - -0.5
+      - 0.5
+    - - -0.5
+      - 0.18
+    material:
+      refractive_index: 3.48
+      thermal_conductivity: 5
+      thermo_optic_coefficient: 0.00018
+      relative_permittivity: 12
+      electrical_conductivity: 25
+      pockels_coefficient: 0
+      volumetric_heat_source: 0
+  - name: Guide vane 4 · Tail
+    kind: polygon
+    operation: layer
+    center_x_micrometers: -3500
+    center_y_micrometers: -16750
+    width_micrometers: 3500
+    height_micrometers: 6500
+    points:
+    - - 0.2857142857142857
+      - -0.5
+    - - 0.5
+      - -0.5
+    - - 0.5
+      - -0.38461538461538464
+    - - 0.2857142857142857
+      - -0.11538461538461539
+    - - -0.2857142857142857
+      - 0.5
+    - - -0.5
+      - 0.5
+    - - -0.5
+      - 0.2692307692307692
+    material:
+      refractive_index: 3.48
+      thermal_conductivity: 5
+      thermo_optic_coefficient: 0.00018
+      relative_permittivity: 12
+      electrical_conductivity: 25
+      pockels_coefficient: 0
+      volumetric_heat_source: 0
+  physics:
+    heat: false
+    optical: false
+    electric: 'off'
+  boundary_conditions:
+    electric:
+    - type: fixed
+      value: 2
+      ambient: 293.15
+    - type: fixed
+      value: 0
+      ambient: 293.15
+    - type: free
+      value: 0
+      ambient: 293.15
+    - type: free
+      value: 0
+      ambient: 293.15
+    heat:
+    - type: free
+      value: 0
+      ambient: 293.15
+    - type: free
+      value: 0
+      ambient: 293.15
+    - type: fixed
+      value: 293.15
+      ambient: 293.15
+    - type: free
+      value: 0
+      ambient: 293.15
+    left: null
+    bottom: null
+  study:
+    resolution: 58
+    order: 1
+    count: 1
+    target: 0
+    wavelength_nanometers: 1550
+  flow:
+    turbulence: cess
+    depth_spread: 0
+    diameter_coefficient_of_variation: 0
+    forcing: none
+    frequency: 1
+    sound: 1500
+    drive_pressure: 50
+    compressibility: 0.4
+    drive_voltage: 1
+    contrast: 0.15
+    energy: 1
+    gradient: 100000000000000
+    factor: 0.3
+    fluid_relative_permittivity: 78
+    closure: newtonian
+    relaxation: 10
+    index: 0.5
+    mix_length: 2
+    smagorinsky: 0.15
+    wake: false
+    turbulent: false
+    friction_reynolds_number: 550
+    depth: 0
+    layers: 4
+    diameter: 0
+    particle_density: 1050
+    brownian: false
+    release: 0
+    detector: 75
+    speed: 40
+    density: 1.2
+    viscosity: 0.0182
+    particles: 35
+    spread: 90
+    offset: 0
+    steps: 0
+    duration: 5600
+    transport: none
+    diffusivity: 0.143
+    inlet: 295
+    wall: 315
+    body_forces: true
+schema_version: 2
+catalog_order: 288
+new: true
+visualization:
+  default: solution
+  plots:
+    solution:
+      field: Speed
+      display: Map
+      palette: Inferno
+validation:
+  finite_fields: true
+  required_fields:
+  - Speed
+  - Pressure
+  metrics:
+  - name: Flux mismatch (%)
+    expected: 0
+    tolerance: 0.01
+  - name: Drag (µN/m)
+    expected: 390.6561933
+    tolerance: 3.90656
+studies:
+- id: stator-cascade-drag
+  hint: Compare the two inner passages with the wall passages. End walls affect the
+    outer two vanes. Compare drag and signed lift per metre of span over eight peak
+    inlet speeds. Check mesh sensitivity before interpreting lift.
+  order: 86
+  plan:
+    version: 1
+    title: Turbine stator cascade · air loads
+    method: Sweep
+    axes:
+    - key: Inlet speed
+      low: 15
+      high: 50
+      count: 8
+      spacing: Linear
+    metric: Drag (µN/m)
+    monitors:
+    - Lift (µN/m)
+    - Section drag coefficient
+    - Pressure drop (Pa)
+    goal: Minimize
+    target: 0
+    constraint: ''
+    direction: ≤
+    limit: 0
+    seed: 42
+    draws: 12
+    plots:
+    - kind: Line
+      x: Inlet speed
+      y: Drag (µN/m)
+      widget: Model
+      view:
+        mode: Field
+        camera: iso
+        field: Speed
+        display: Slice
+        axis: 2
+        position: 0.5
+        overlay: false
+    - kind: Line
+      x: Inlet speed
+      y: Drag (µN/m)
+    - kind: Line
+      x: Inlet speed
+      y: Lift (µN/m)
+      widget: Model
+      view:
+        mode: Field
+        camera: iso
+        field: Pressure
+        display: Slice
+        axis: 2
+        position: 0.5
+        overlay: false
+    - kind: Line
+      x: Inlet speed
+      y: Lift (µN/m)
+    layout: Grid
+mesh_reference:
+- resolution: 54
+  triangles: 10764
+  drag: 394.4553943
+  lift: 153.2145725
+- resolution: 58
+  triangles: 11400
+  drag: 390.6561933
+  lift: 155.0092937
+- resolution: 64
+  triangles: 13284
+  drag: 387.8019899
+  lift: 152.8784022

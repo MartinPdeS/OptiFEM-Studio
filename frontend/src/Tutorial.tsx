@@ -60,12 +60,12 @@ export function Tutorial({name, open}: {name:string; open:(entry:VerifiedRun)=>v
           </g>;
         })}
       </svg>
-      <small>● Reference {reference}　{measured!==undefined && <span>◯ Your solve {+measured.toPrecision(9)}</span>}</small>
+      <small>● Reference {+reference.toPrecision(8)}　{measured!==undefined && <span>◯ Your solve {+measured.toPrecision(9)}</span>}</small>
     </div>
     <label>{axis}</label>
     <div className="lesson-options">{points.map(([v],i)=>
       <button disabled={!!stage} key={v} aria-pressed={point===i} onClick={()=>change(lesson,i)}>{labels?.[i]??v}</button>)}</div>
-    {measured!==undefined && <output>Difference from rounded reference {+((measured-reference)/Math.abs(reference)*100).toPrecision(3)}%</output>}
+    {measured!==undefined && <output>Difference from reference {+((measured-reference)/Math.abs(reference)*100).toPrecision(3)}%</output>}
     {error && <p role="alert">{error}</p>}
     {stage ? <button onClick={()=>active.current?.abort()}>Cancel · {stage}</button>
       : result ? <button className="primary" onClick={()=>open(result)}>Open in Results</button>

@@ -1,3 +1,4 @@
+import { planarVectors } from "../../optifem_studio/study_preview.json";
 import { triangleArea, type Result } from "./model";
 
 import { palettes as sharedPalettes, type Palette } from "../vendor/scientific-studio";
@@ -71,14 +72,7 @@ export function phaseSamples(real: number[], imaginary: number[], degrees: numbe
 }
 
 export function companionVector<T extends { name: string }>(fields: T[], name: string) {
-  const preferred =
-    name === "Temperature"
-      ? "Heat flux"
-      : name === "Potential"
-        ? "Electric field"
-        : name === "Joule heating"
-          ? "Current density"
-          : name;
+  const preferred = Object.hasOwn(planarVectors, name) ? planarVectors[name as keyof typeof planarVectors] : name;
   return fields.find((f) => f.name === preferred);
 }
 

@@ -2,11 +2,14 @@
 
 from hashlib import sha256
 import json
+from pathlib import Path
 from time import perf_counter
 
 import numpy as np
 
 from .automation import study_readings
+
+_PREVIEW = json.loads(Path(__file__).with_name("study_preview.json").read_text(encoding="utf-8"))
 
 
 def project_result(run, mode, fields):
@@ -27,33 +30,9 @@ def project_result(run, mode, fields):
     names = [f["name"] for f in data["fields"]]
     primary = names[0] if names else None
     wanted = {name or primary for name in fields}
-    companions = {"Temperature": "Heat flux", "Potential": "Electric field", "Joule heating": "Current density"}
+    companions = _PREVIEW["planarVectors"]
     vectors = {companions.get(name) for name in wanted}
-    keys = (
-        "points",
-        "cells",
-        "labels",
-        "quality",
-        "meshId",
-        "volumes",
-        "ratios",
-        "primitiveBits",
-        "sampleIds",
-        "metrics",
-        "physicalChecks",
-        "observables",
-        "linearSolve",
-        "diagnostics",
-        "seconds",
-        "peakBytes",
-        "displacementNm",
-        "scaledResidual",
-        "currentImbalance",
-        "heatImbalance",
-        "chargeImbalance",
-        "boundaryError",
-    )
-    view = {key: data[key] for key in keys if key in data}
+    view = {key: data[key] for key in _PREVIEW["resultKeys"] if key in data}
     view.update(
         primaryField=primary,
         fieldNames=names,
@@ -62,7 +41,7 @@ def project_result(run, mode, fields):
     return {"readings": readings, "verification": report, "view": view}
 
 
-def write_frame(stream, result, profile, previous_mesh=None):
+def write_frame(stream, result, profile, previous_mesh=None, *, compact=False):
     """Write length, padded UTF-8 envelope and consecutive little-endian arrays."""
     started = perf_counter()
     buffers = []
@@ -124,9 +103,15 @@ def write_frame(stream, result, profile, previous_mesh=None):
                 continue
             if not np.isfinite(array).all():
                 raise ValueError("Non-finite result array.")
-            array = np.ascontiguousarray(array, dtype="<f8")
+            # Geometry IDs are integral even after the floating-point mesh fingerprint.
+            indices = compact and not path and key in ("cells", "labels", "primitiveBits")
+            if indices and (array.min() < 0 or array.max() > 0xffffffff or not np.equal(array, np.floor(array)).all()):
+                indices = False
+            array = np.ascontiguousarray(array, dtype="<u4" if indices else "<f8")
             buffers.append(memoryview(array).cast("B"))
-            arrays.append([path, key, array.shape])
+            if array.nbytes % 8:
+                buffers.append(bytes(-array.nbytes % 8))
+            arrays.append([path, key, array.shape, "u32"] if indices else [path, key, array.shape])
             source[key] = None
     meta = json.dumps(dict(result=result, arrays=arrays), allow_nan=False, separators=(",", ":")).encode()
     meta += b" " * (-len(meta) % 8)

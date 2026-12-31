@@ -1,0 +1,573 @@
+name: Cooled induction drive
+schema_version: 2
+catalog_order: 464
+new: true
+category: Magnetics
+description: Two-pole induction heats an aluminium rotor cooled on its end faces.
+  Conductivity feeds back into the field. The rear support carries thermal, centrifugal
+  and magnetic loads. Modes use the unstressed stiffness.
+kind: section
+thumbnail: thumbnail.webp
+thumbnail_caption: Rotor stress
+visualization:
+  default: solution
+  plots:
+    solution:
+      field: Rotor stress
+      palette: Thermal
+      display: Map
+validation:
+  finite_fields: true
+  required_fields:
+  - Rotor stress
+  metrics:
+  - name: Shaft power (W)
+    expected: 3.0955194271410864
+    tolerance: 0.030955194271410864
+model:
+  project_format_version: 2
+  name: Cooled induction drive
+  width_micrometers: 36000
+  height_micrometers: 36000
+  background_material:
+    refractive_index: 1.444
+    thermal_conductivity: 1.4
+    thermo_optic_coefficient: 0
+    relative_permittivity: 3.9
+    electrical_conductivity: 5
+    pockels_coefficient: 0
+    volumetric_heat_source: 0
+  items:
+  - kind: circle
+    center_x_micrometers: 0
+    center_y_micrometers: 0
+    width_micrometers: 25400
+    height_micrometers: 25400
+    points: []
+    operation: layer
+    name: Aluminium rotor 1
+    material:
+      refractive_index: 1.4507
+      thermal_conductivity: 5
+      thermo_optic_coefficient: 0.00018
+      relative_permittivity: 12
+      electrical_conductivity: 25
+      pockels_coefficient: 0
+      volumetric_heat_source: 0
+  - kind: polygon
+    center_x_micrometers: 0
+    center_y_micrometers: 0
+    width_micrometers: 4900
+    height_micrometers: 4900
+    points:
+    - - 0.5
+      - 0
+    - - 0.46193977
+      - 0.19134172
+    - - 0.35355339
+      - 0.35355339
+    - - 0.19134172
+      - 0.46193977
+    - - 0
+      - 0.5
+    - - -0.19134172
+      - 0.46193977
+    - - -0.35355339
+      - 0.35355339
+    - - -0.46193977
+      - 0.19134172
+    - - -0.5
+      - 0
+    - - -0.46193977
+      - -0.19134172
+    - - -0.35355339
+      - -0.35355339
+    - - -0.19134172
+      - -0.46193977
+    - - 0
+      - -0.5
+    - - 0.19134172
+      - -0.46193977
+    - - 0.35355339
+      - -0.35355339
+    - - 0.46193977
+      - -0.19134172
+    operation: subtract
+    name: Axle bore 2
+    material:
+      refractive_index: 1.4507
+      thermal_conductivity: 5
+      thermo_optic_coefficient: 0.00018
+      relative_permittivity: 12
+      electrical_conductivity: 25
+      pockels_coefficient: 0
+      volumetric_heat_source: 0
+  - kind: polygon
+    center_x_micrometers: 7575.81217
+    center_y_micrometers: 3138.00415
+    width_micrometers: 3850
+    height_micrometers: 3850
+    points:
+    - - 0.5
+      - 0
+    - - 0.46193977
+      - 0.19134172
+    - - 0.35355339
+      - 0.35355339
+    - - 0.19134172
+      - 0.46193977
+    - - 0
+      - 0.5
+    - - -0.19134172
+      - 0.46193977
+    - - -0.35355339
+      - 0.35355339
+    - - -0.46193977
+      - 0.19134172
+    - - -0.5
+      - 0
+    - - -0.46193977
+      - -0.19134172
+    - - -0.35355339
+      - -0.35355339
+    - - -0.19134172
+      - -0.46193977
+    - - 0
+      - -0.5
+    - - 0.19134172
+      - -0.46193977
+    - - 0.35355339
+      - -0.35355339
+    - - 0.46193977
+      - -0.19134172
+    operation: subtract
+    name: Cooling passage 3
+    material:
+      refractive_index: 1.4507
+      thermal_conductivity: 5
+      thermo_optic_coefficient: 0.00018
+      relative_permittivity: 12
+      electrical_conductivity: 25
+      pockels_coefficient: 0
+      volumetric_heat_source: 0
+  - kind: polygon
+    center_x_micrometers: 3138.00415
+    center_y_micrometers: 7575.81217
+    width_micrometers: 3850
+    height_micrometers: 3850
+    points:
+    - - 0.5
+      - 0
+    - - 0.46193977
+      - 0.19134172
+    - - 0.35355339
+      - 0.35355339
+    - - 0.19134172
+      - 0.46193977
+    - - 0
+      - 0.5
+    - - -0.19134172
+      - 0.46193977
+    - - -0.35355339
+      - 0.35355339
+    - - -0.46193977
+      - 0.19134172
+    - - -0.5
+      - 0
+    - - -0.46193977
+      - -0.19134172
+    - - -0.35355339
+      - -0.35355339
+    - - -0.19134172
+      - -0.46193977
+    - - 0
+      - -0.5
+    - - 0.19134172
+      - -0.46193977
+    - - 0.35355339
+      - -0.35355339
+    - - 0.46193977
+      - -0.19134172
+    operation: subtract
+    name: Cooling passage 4
+    material:
+      refractive_index: 1.4507
+      thermal_conductivity: 5
+      thermo_optic_coefficient: 0.00018
+      relative_permittivity: 12
+      electrical_conductivity: 25
+      pockels_coefficient: 0
+      volumetric_heat_source: 0
+  - kind: polygon
+    center_x_micrometers: -3138.00415
+    center_y_micrometers: 7575.81217
+    width_micrometers: 3850
+    height_micrometers: 3850
+    points:
+    - - 0.5
+      - 0
+    - - 0.46193977
+      - 0.19134172
+    - - 0.35355339
+      - 0.35355339
+    - - 0.19134172
+      - 0.46193977
+    - - 0
+      - 0.5
+    - - -0.19134172
+      - 0.46193977
+    - - -0.35355339
+      - 0.35355339
+    - - -0.46193977
+      - 0.19134172
+    - - -0.5
+      - 0
+    - - -0.46193977
+      - -0.19134172
+    - - -0.35355339
+      - -0.35355339
+    - - -0.19134172
+      - -0.46193977
+    - - 0
+      - -0.5
+    - - 0.19134172
+      - -0.46193977
+    - - 0.35355339
+      - -0.35355339
+    - - 0.46193977
+      - -0.19134172
+    operation: subtract
+    name: Cooling passage 5
+    material:
+      refractive_index: 1.4507
+      thermal_conductivity: 5
+      thermo_optic_coefficient: 0.00018
+      relative_permittivity: 12
+      electrical_conductivity: 25
+      pockels_coefficient: 0
+      volumetric_heat_source: 0
+  - kind: polygon
+    center_x_micrometers: -7575.81217
+    center_y_micrometers: 3138.00415
+    width_micrometers: 3850
+    height_micrometers: 3850
+    points:
+    - - 0.5
+      - 0
+    - - 0.46193977
+      - 0.19134172
+    - - 0.35355339
+      - 0.35355339
+    - - 0.19134172
+      - 0.46193977
+    - - 0
+      - 0.5
+    - - -0.19134172
+      - 0.46193977
+    - - -0.35355339
+      - 0.35355339
+    - - -0.46193977
+      - 0.19134172
+    - - -0.5
+      - 0
+    - - -0.46193977
+      - -0.19134172
+    - - -0.35355339
+      - -0.35355339
+    - - -0.19134172
+      - -0.46193977
+    - - 0
+      - -0.5
+    - - 0.19134172
+      - -0.46193977
+    - - 0.35355339
+      - -0.35355339
+    - - 0.46193977
+      - -0.19134172
+    operation: subtract
+    name: Cooling passage 6
+    material:
+      refractive_index: 1.4507
+      thermal_conductivity: 5
+      thermo_optic_coefficient: 0.00018
+      relative_permittivity: 12
+      electrical_conductivity: 25
+      pockels_coefficient: 0
+      volumetric_heat_source: 0
+  - kind: polygon
+    center_x_micrometers: -7575.81217
+    center_y_micrometers: -3138.00415
+    width_micrometers: 3850
+    height_micrometers: 3850
+    points:
+    - - 0.5
+      - 0
+    - - 0.46193977
+      - 0.19134172
+    - - 0.35355339
+      - 0.35355339
+    - - 0.19134172
+      - 0.46193977
+    - - 0
+      - 0.5
+    - - -0.19134172
+      - 0.46193977
+    - - -0.35355339
+      - 0.35355339
+    - - -0.46193977
+      - 0.19134172
+    - - -0.5
+      - 0
+    - - -0.46193977
+      - -0.19134172
+    - - -0.35355339
+      - -0.35355339
+    - - -0.19134172
+      - -0.46193977
+    - - 0
+      - -0.5
+    - - 0.19134172
+      - -0.46193977
+    - - 0.35355339
+      - -0.35355339
+    - - 0.46193977
+      - -0.19134172
+    operation: subtract
+    name: Cooling passage 7
+    material:
+      refractive_index: 1.4507
+      thermal_conductivity: 5
+      thermo_optic_coefficient: 0.00018
+      relative_permittivity: 12
+      electrical_conductivity: 25
+      pockels_coefficient: 0
+      volumetric_heat_source: 0
+  - kind: polygon
+    center_x_micrometers: -3138.00415
+    center_y_micrometers: -7575.81217
+    width_micrometers: 3850
+    height_micrometers: 3850
+    points:
+    - - 0.5
+      - 0
+    - - 0.46193977
+      - 0.19134172
+    - - 0.35355339
+      - 0.35355339
+    - - 0.19134172
+      - 0.46193977
+    - - 0
+      - 0.5
+    - - -0.19134172
+      - 0.46193977
+    - - -0.35355339
+      - 0.35355339
+    - - -0.46193977
+      - 0.19134172
+    - - -0.5
+      - 0
+    - - -0.46193977
+      - -0.19134172
+    - - -0.35355339
+      - -0.35355339
+    - - -0.19134172
+      - -0.46193977
+    - - 0
+      - -0.5
+    - - 0.19134172
+      - -0.46193977
+    - - 0.35355339
+      - -0.35355339
+    - - 0.46193977
+      - -0.19134172
+    operation: subtract
+    name: Cooling passage 8
+    material:
+      refractive_index: 1.4507
+      thermal_conductivity: 5
+      thermo_optic_coefficient: 0.00018
+      relative_permittivity: 12
+      electrical_conductivity: 25
+      pockels_coefficient: 0
+      volumetric_heat_source: 0
+  - kind: polygon
+    center_x_micrometers: 3138.00415
+    center_y_micrometers: -7575.81217
+    width_micrometers: 3850
+    height_micrometers: 3850
+    points:
+    - - 0.5
+      - 0
+    - - 0.46193977
+      - 0.19134172
+    - - 0.35355339
+      - 0.35355339
+    - - 0.19134172
+      - 0.46193977
+    - - 0
+      - 0.5
+    - - -0.19134172
+      - 0.46193977
+    - - -0.35355339
+      - 0.35355339
+    - - -0.46193977
+      - 0.19134172
+    - - -0.5
+      - 0
+    - - -0.46193977
+      - -0.19134172
+    - - -0.35355339
+      - -0.35355339
+    - - -0.19134172
+      - -0.46193977
+    - - 0
+      - -0.5
+    - - 0.19134172
+      - -0.46193977
+    - - 0.35355339
+      - -0.35355339
+    - - 0.46193977
+      - -0.19134172
+    operation: subtract
+    name: Cooling passage 9
+    material:
+      refractive_index: 1.4507
+      thermal_conductivity: 5
+      thermo_optic_coefficient: 0.00018
+      relative_permittivity: 12
+      electrical_conductivity: 25
+      pockels_coefficient: 0
+      volumetric_heat_source: 0
+  - kind: polygon
+    center_x_micrometers: 7575.81217
+    center_y_micrometers: -3138.00415
+    width_micrometers: 3850
+    height_micrometers: 3850
+    points:
+    - - 0.5
+      - 0
+    - - 0.46193977
+      - 0.19134172
+    - - 0.35355339
+      - 0.35355339
+    - - 0.19134172
+      - 0.46193977
+    - - 0
+      - 0.5
+    - - -0.19134172
+      - 0.46193977
+    - - -0.35355339
+      - 0.35355339
+    - - -0.46193977
+      - 0.19134172
+    - - -0.5
+      - 0
+    - - -0.46193977
+      - -0.19134172
+    - - -0.35355339
+      - -0.35355339
+    - - -0.19134172
+      - -0.46193977
+    - - 0
+      - -0.5
+    - - 0.19134172
+      - -0.46193977
+    - - 0.35355339
+      - -0.35355339
+    - - 0.46193977
+      - -0.19134172
+    operation: subtract
+    name: Cooling passage 10
+    material:
+      refractive_index: 1.4507
+      thermal_conductivity: 5
+      thermo_optic_coefficient: 0.00018
+      relative_permittivity: 12
+      electrical_conductivity: 25
+      pockels_coefficient: 0
+      volumetric_heat_source: 0
+  physics:
+    optical: false
+    heat: false
+    electric: 'off'
+  boundary_conditions:
+    electric:
+    - type: fixed
+      value: 2
+      ambient: 293.15
+    - type: fixed
+      value: 0
+      ambient: 293.15
+    - type: free
+      value: 0
+      ambient: 293.15
+    - type: free
+      value: 0
+      ambient: 293.15
+    heat:
+    - type: free
+      value: 0
+      ambient: 293.15
+    - type: free
+      value: 0
+      ambient: 293.15
+    - type: fixed
+      value: 293.15
+      ambient: 293.15
+    - type: free
+      value: 0
+      ambient: 293.15
+    left: null
+    bottom: null
+  study:
+    resolution: 24
+    order: 1
+    count: 1
+    target: 0
+    wavelength_micrometers: 1550
+  analysis:
+    kind: driveTrain
+    options:
+      rotorRate: 2400
+      supplyHz: 50
+      appliedFlux: 0.18
+      rotorSigma: 30
+      length: 12
+      jacket: 150
+      ambient: 293.15
+studies:
+- id: physics-drive-train
+  hint: Compare Shaft power (W) across eleven settings.
+  plan:
+    version: 1
+    title: Cooled induction drive sweep
+    method: Sweep
+    axes:
+    - key: Rotor speed
+      low: 1500
+      high: 3000
+      count: 11
+      spacing: Linear
+    metric: Shaft power (W)
+    monitors:
+    - Torque (N·m)
+    - Rotor loss (W)
+    - Peak temperature (K)
+    - Peak stress (MPa)
+    - First frequency (Hz)
+    goal: Minimize
+    target: 0
+    constraint: ''
+    direction: ≤
+    limit: 35000
+    seed: 42
+    draws: 12
+    plots:
+    - kind: Line
+      x: Rotor speed
+      y: Shaft power (W)
+    - kind: Line
+      x: Rotor speed
+      y: Torque (N·m)
+    layout: Grid
+  order: 464

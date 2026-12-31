@@ -1,3 +1,4 @@
+import { validateAnalysis, type Analysis } from "./physicsRegistry";
 import studyLimits from "../../optifem_studio/limits.json";
 import { resolve } from "./parameters";
 export type Point = [number, number];
@@ -38,7 +39,7 @@ export type Shape = {
   op: "layer" | "union" | "subtract" | "intersect";
 };
 type Condition = { type: "fixed" | "flux" | "free" | "film"; value: number; ambient: number };
-export const channelDefaults = {focusing:false,sampleRate:2,lowerSheath:3,upperSheath:3,wallHeating:false,wallFlux:10000,specificHeat:4180,fluidK:.6,eddyPr:.85,turbulence:"cess",depthSpread:0,diameterCV:0,forcing:"none",frequency:1,sound:1500,drivePressure:50,compressibility:.4,driveVoltage:1,contrast:.15,energy:1,gradient:1e14,factor:.3,relativeEps:78,closure:"newtonian",relaxation:10,index:.5,mixLength:2,wale:.5,smagorinsky:.15,wake:false,turbulent:false,frictionRe:550,depth:0,layers:4,diameter:0,particleDensity:1050,brownian:false,release:0,detector:75,speed:2,density:1000,viscosity:1,particles:13,spread:72,offset:0,steps:0,duration:320,transport:"none",diffusivity:0.143,inlet:295,wall:315};
+export const channelDefaults = {bodyForces:false,focusing:false,sampleRate:2,lowerSheath:3,upperSheath:3,wallHeating:false,wallFlux:10000,specificHeat:4180,fluidK:.6,eddyPr:.85,turbulence:"cess",depthSpread:0,diameterCV:0,forcing:"none",frequency:1,sound:1500,drivePressure:50,compressibility:.4,driveVoltage:1,contrast:.15,energy:1,gradient:1e14,factor:.3,relativeEps:78,closure:"newtonian",relaxation:10,index:.5,mixLength:2,wale:.5,smagorinsky:.15,wake:false,turbulent:false,frictionRe:550,depth:0,layers:4,diameter:0,particleDensity:1050,brownian:false,release:0,detector:75,speed:2,density:1000,viscosity:1,particles:13,spread:72,offset:0,steps:0,duration:320,transport:"none",diffusivity:0.143,inlet:295,wall:315};
 export const studyDefaults = {
   kind: "measure", region: "", incident: 1, modeA: 1, modeB: 2,
   steps: 10, samples: 1, end: 1100, first: 70, last: 30, radius: 130,
@@ -49,6 +50,7 @@ export const studyDefaults = {
 };
 export type Recipe = typeof studyDefaults & {dualGrid?:boolean};
 export type Project = {
+  analysis?: Analysis;
   workbench?: Recipe;
   flow?: typeof channelDefaults;
   name: string;
@@ -110,9 +112,10 @@ export type Result = {
   currentImbalance?: number;
   chargeImbalance?: number;
   heatImbalance?: number;
+  temperatureDefects?: number[];
   boundaryError?: Record<string,number>;
   scaledResidual?: Record<string,number>;
-  timeline?: { duration: number; samples: number[][][]; ranges: [number, number][] };
+  timeline?: { harmonic?: boolean; duration: number; samples: number[][][]; ranges: [number, number][] };
   diagnostics?: { unknowns: number; residuals: number[] };
   phasors?: number[][][];
   seconds: number;
@@ -120,6 +123,8 @@ export type Result = {
 export type Curve = { field: string; caption: string; segments: number[][]; length: number; vertical: boolean };
 export const faces = ["Left", "Right", "Bottom", "Top"];
 export const color = (i: number) => ["#539fe4", "#f1a969", "#56cbb1", "#b195ed", "#e6798b", "#9ace7a"][i % 6];
+export const materialColor = (index: number) =>
+  index < 6 ? color(index) : `hsl(${Math.round(index * 137.508) % 360}, 64%, 63%)`;
 
 // A region's heat source is a load. Imported properties can arrive in any key order.
 export function materialKey(material: Material | import("./solid").Medium) {
@@ -133,11 +138,29 @@ export function materialKey(material: Material | import("./solid").Medium) {
 // Material equality is visual only. Keep the original regions and editable records independent.
 export function geometryColors(project: Project | import("./solid").Volume) {
   const media = new Map(project.format === 3 ? project.media?.map(m => [m.id, m]) : []);
+  // Magnetic models assign permeability and conductors separately from the
+  // generic optical material. Match the editor's region-by-name lookup.
+  const regions = new Map(project.analysis?.regions?.map(region => [region.name, region]));
+  const cores = new Map<string, string>();
   const groups = new Map<string, string>();
   let tint = color(0);
   return project.items.map(item => {
     // Boolean tools contribute to the preceding solid.
     if (item.op !== "layer") return tint;
+    const region = regions.get(item.name);
+    if (region) {
+      // Copper shades distinguish stationary and moving windings. The sign
+      // of the current is a load and must not change the conductor color.
+      const key = JSON.stringify([region.mu, region.thermal, region.stator]);
+      const steel = ["#527ca6", "#689eca", "#8292a8", "#488992", "#717fa0"];
+      if (region.winding) tint = region.stator ? "#ffae58" : "#df8049";
+      else if (region.mu === 1) tint = "#c4deed";
+      else {
+        if (!cores.has(key)) cores.set(key, steel[cores.size % steel.length]);
+        tint = cores.get(key)!;
+      }
+      return tint;
+    }
     const record = "medium" in item && item.medium ? media.get(item.medium) : undefined;
     const material = record ? { ...record.mat, model: record.model, spectrum: record.spectrum } : item.mat;
     const key = materialKey(material);
@@ -298,7 +321,8 @@ export function parse(doc: Project) {
         !Number.isInteger(plan.count) || plan.count < 2 || plan.count > 25)
       throw Error("Invalid workbench study.");
   }
-  const { workbench, ramPercent, parameters, domainBindings, guides, equations, feedback, coupling, bend, qualityPasses, adaptiveMesh, adaptiveLevels, adaptiveTarget, adaptiveStrips, featureResolution, layerGrading, transient, flow, ...base } = doc;
+  validateAnalysis(doc.analysis, 2);
+  const { analysis, workbench, ramPercent, parameters, domainBindings, guides, equations, feedback, coupling, bend, qualityPasses, adaptiveMesh, adaptiveLevels, adaptiveTarget, adaptiveStrips, featureResolution, layerGrading, transient, flow, ...base } = doc;
   if (layerGrading !== undefined) {
     validate(layerGrading, {growth: 1, layers: 1});
     if (layerGrading.growth < 1 || layerGrading.growth > 2 || !Number.isInteger(layerGrading.layers) ||
@@ -502,7 +526,7 @@ export function referenceSamples(mesh: Result, reference: Result, values: number
 export function adaptiveQuantity(p: Project) {
   if(p.workbench?.kind==="ports")return "";
   if (p.equations?.length) return "Mean " + p.equations[0].name + " (" + p.equations[0].unit + ")";
-  if (p.flow) return "Pressure drop (Pa)";
+  if (p.flow) return p.flow.bodyForces ? "Drag (µN/m)" : "Pressure drop (Pa)";
   if (p.transient) return "Final peak temperature (K)";
   if (p.physics.optical) return "Mode 1 Re(neff)";
   if (p.physics.electric === "static") return "Stored energy (J/m)";

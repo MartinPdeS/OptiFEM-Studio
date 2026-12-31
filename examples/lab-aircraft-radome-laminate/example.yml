@@ -1,0 +1,396 @@
+schema_version: 2
+catalog_order: 323
+new: true
+name: Aircraft radome laminate
+category: Maxwell
+description: Engineering showcase · Compare the transmission of a stepped sandwich
+  arch. Matched guide test, without free-space radiation.
+kind: volume
+thumbnail: thumbnail.webp
+thumbnail_caption: '|E|'
+visualization:
+  default: solution
+  plots:
+    solution:
+      display: Slice
+      field: '|E|'
+      palette: Inferno
+      axis: 1
+      position: 0.5
+      direction:
+      - 0.32
+      - -1
+      - 0.4
+      up: x
+      zoom: 1.38
+      opacity: 0.32
+validation:
+  finite_fields: true
+  required_fields:
+  - '|E|'
+  metrics:
+  - name: Transmission
+    expected: 0.9921129633267487
+    tolerance: 0.009921129633267488
+model:
+  project_format_version: 3
+  name: Aircraft radome laminate
+  size_micrometers:
+  - 600
+  - 240
+  - 1800
+  grid:
+  - 14
+  - 3
+  - 24
+  physics: wave
+  background_material:
+    refractive_index: 1
+    loss: 0
+    thermal_conductivity: 1.4
+    volumetric_heat_source: 0
+    electrical_conductivity: 1
+    relative_permittivity: 1
+  items:
+  - name: Facet -3
+    kind: box
+    operation: layer
+    center_micrometers:
+    - -252
+    - 0
+    - 180
+    size_micrometers:
+    - 84
+    - 240
+    - 96
+    material:
+      refractive_index: 1.8
+      loss: 0
+      thermal_conductivity: 1.4
+      volumetric_heat_source: 0
+      electrical_conductivity: 1
+      relative_permittivity: 1
+    points: []
+  - name: Liner -3
+    kind: box
+    operation: layer
+    center_micrometers:
+    - -252
+    - 0
+    - 15
+    size_micrometers:
+    - 84
+    - 240
+    - 44
+    material:
+      refractive_index: 1.52
+      loss: 0
+      thermal_conductivity: 1.4
+      volumetric_heat_source: 0
+      electrical_conductivity: 1
+      relative_permittivity: 1
+    points: []
+  - name: Facet -2
+    kind: box
+    operation: layer
+    center_micrometers:
+    - -168
+    - 0
+    - -45
+    size_micrometers:
+    - 84
+    - 240
+    - 96
+    material:
+      refractive_index: 1.8
+      loss: 0
+      thermal_conductivity: 1.4
+      volumetric_heat_source: 0
+      electrical_conductivity: 1
+      relative_permittivity: 1
+    points: []
+  - name: Liner -2
+    kind: box
+    operation: layer
+    center_micrometers:
+    - -168
+    - 0
+    - -210
+    size_micrometers:
+    - 84
+    - 240
+    - 44
+    material:
+      refractive_index: 1.52
+      loss: 0
+      thermal_conductivity: 1.4
+      volumetric_heat_source: 0
+      electrical_conductivity: 1
+      relative_permittivity: 1
+    points: []
+  - name: Facet -1
+    kind: box
+    operation: layer
+    center_micrometers:
+    - -84
+    - 0
+    - -180
+    size_micrometers:
+    - 84
+    - 240
+    - 96
+    material:
+      refractive_index: 1.8
+      loss: 0
+      thermal_conductivity: 1.4
+      volumetric_heat_source: 0
+      electrical_conductivity: 1
+      relative_permittivity: 1
+    points: []
+  - name: Liner -1
+    kind: box
+    operation: layer
+    center_micrometers:
+    - -84
+    - 0
+    - -345
+    size_micrometers:
+    - 84
+    - 240
+    - 44
+    material:
+      refractive_index: 1.52
+      loss: 0
+      thermal_conductivity: 1.4
+      volumetric_heat_source: 0
+      electrical_conductivity: 1
+      relative_permittivity: 1
+    points: []
+  - name: Facet 0
+    kind: box
+    operation: layer
+    center_micrometers:
+    - 0
+    - 0
+    - -225
+    size_micrometers:
+    - 84
+    - 240
+    - 96
+    material:
+      refractive_index: 1.8
+      loss: 0
+      thermal_conductivity: 1.4
+      volumetric_heat_source: 0
+      electrical_conductivity: 1
+      relative_permittivity: 1
+    points: []
+  - name: Liner 0
+    kind: box
+    operation: layer
+    center_micrometers:
+    - 0
+    - 0
+    - -390
+    size_micrometers:
+    - 84
+    - 240
+    - 44
+    material:
+      refractive_index: 1.52
+      loss: 0
+      thermal_conductivity: 1.4
+      volumetric_heat_source: 0
+      electrical_conductivity: 1
+      relative_permittivity: 1
+    points: []
+  - name: Facet 1
+    kind: box
+    operation: layer
+    center_micrometers:
+    - 84
+    - 0
+    - -180
+    size_micrometers:
+    - 84
+    - 240
+    - 96
+    material:
+      refractive_index: 1.8
+      loss: 0
+      thermal_conductivity: 1.4
+      volumetric_heat_source: 0
+      electrical_conductivity: 1
+      relative_permittivity: 1
+    points: []
+  - name: Liner 1
+    kind: box
+    operation: layer
+    center_micrometers:
+    - 84
+    - 0
+    - -345
+    size_micrometers:
+    - 84
+    - 240
+    - 44
+    material:
+      refractive_index: 1.52
+      loss: 0
+      thermal_conductivity: 1.4
+      volumetric_heat_source: 0
+      electrical_conductivity: 1
+      relative_permittivity: 1
+    points: []
+  - name: Facet 2
+    kind: box
+    operation: layer
+    center_micrometers:
+    - 168
+    - 0
+    - -45
+    size_micrometers:
+    - 84
+    - 240
+    - 96
+    material:
+      refractive_index: 1.8
+      loss: 0
+      thermal_conductivity: 1.4
+      volumetric_heat_source: 0
+      electrical_conductivity: 1
+      relative_permittivity: 1
+    points: []
+  - name: Liner 2
+    kind: box
+    operation: layer
+    center_micrometers:
+    - 168
+    - 0
+    - -210
+    size_micrometers:
+    - 84
+    - 240
+    - 44
+    material:
+      refractive_index: 1.52
+      loss: 0
+      thermal_conductivity: 1.4
+      volumetric_heat_source: 0
+      electrical_conductivity: 1
+      relative_permittivity: 1
+    points: []
+  - name: Facet 3
+    kind: box
+    operation: layer
+    center_micrometers:
+    - 252
+    - 0
+    - 180
+    size_micrometers:
+    - 84
+    - 240
+    - 96
+    material:
+      refractive_index: 1.8
+      loss: 0
+      thermal_conductivity: 1.4
+      volumetric_heat_source: 0
+      electrical_conductivity: 1
+      relative_permittivity: 1
+    points: []
+  - name: Liner 3
+    kind: box
+    operation: layer
+    center_micrometers:
+    - 252
+    - 0
+    - 15
+    size_micrometers:
+    - 84
+    - 240
+    - 44
+    material:
+      refractive_index: 1.52
+      loss: 0
+      thermal_conductivity: 1.4
+      volumetric_heat_source: 0
+      electrical_conductivity: 1
+      relative_permittivity: 1
+    points: []
+  voltage: 2
+  electrodes: x
+  sink: z_min
+  temperature: 293.15
+  absorbing_layer: 0
+  wavelength_micrometers: 1550
+  linear_solver: direct
+studies:
+- id: lab-aircraft-radome-laminate
+  hint: Compare transmitted and reflected power at the two guide ports.
+  order: 323
+  plan:
+    version: 1
+    title: Aircraft radome laminate · wavelength
+    method: Sweep
+    axes:
+    - key: wavelength
+      low: 1380
+      high: 1720
+      count: 8
+      spacing: Linear
+    metric: Transmission
+    monitors:
+    - Reflection
+    goal: Minimize
+    target: 0
+    constraint: ''
+    direction: ≤
+    limit: 35000
+    seed: 42
+    draws: 12
+    plots:
+    - kind: Line
+      x: wavelength
+      y: Transmission
+      widget: Model
+    - kind: Line
+      x: wavelength
+      y: Transmission
+    - kind: Line
+      x: wavelength
+      y: Transmission
+      widget: Model
+      view:
+        mode: Field
+        camera: iso
+        overlay: false
+        display: Slice
+        field: '|E|'
+        axis: 1
+        position: 0.5
+    - kind: Line
+      x: wavelength
+      y: Reflection
+    layout: Grid
+refinement:
+  quantity: Transmission
+  levels:
+  - grid:
+    - 10
+    - 2
+    - 18
+    cells: 5184
+    value: 0.9911710674151653
+  - grid:
+    - 14
+    - 3
+    - 24
+    cells: 9792
+    value: 0.9921129633267487
+  - grid:
+    - 15
+    - 3
+    - 26
+    cells: 14904
+    value: 0.9921213813360096

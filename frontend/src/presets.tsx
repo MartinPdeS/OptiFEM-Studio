@@ -1,7 +1,12 @@
+import { createPortal } from "react-dom";
+import { Modes, SolveAction, type Mode } from "./modes";
+import { StudioInspector, usePanelState } from "./StudioInspector";
+import { InspectorCard } from "./InspectorCard";
+import { MeshPresets } from "./meshPanel";
 import {FieldMap,Profile,type FieldMapData,type ProfileData,type Curve} from "./FieldPlots";
 import { Options } from "./options";
 import { useEffect, useRef, useState } from "react";
-import { Play, Download, Pin } from "lucide-react";
+import { Download, Pin } from "lucide-react";
 import { NumberBox, Group, Choice, Check } from "./controls";
 import { download } from "./model";
 type Settings = { preset: string; [key: string]: string | number };
@@ -31,6 +36,7 @@ export type GuidedState = {
   };
 };
 export function Preset({
+  actions,
   session,
   register,
   doc,
@@ -38,6 +44,7 @@ export function Preset({
   light,
   change,
 }: {
+  actions: HTMLDivElement | null;
   doc: Study;
   session?: GuidedState;
   register: (snapshot?: () => GuidedState) => void;
@@ -45,7 +52,13 @@ export function Preset({
   light: boolean;
   change: (doc: Study, dirty: boolean) => void;
 }) {
-  const [library, set] = useState<Record<string, { settings: Settings; symmetries: string[] }>>({});
+  const [mode, go] = useState<Mode>(session?.output ? "Results" : "Geometry");
+  const [open, show] = usePanelState("2d", mode);
+  const left = localStorage.getItem("layout") === "left";
+  const [library, set] = useState<Record<string, {
+    settings: Settings; symmetries: string[];
+    geometry: string; coupling: string; resolutions: number[];
+  }>>({});
   const [out, result] = useState<Output | undefined>(session?.output),
     [busy, wait] = useState(false),
     [error, warn] = useState("");
@@ -66,12 +79,14 @@ export function Preset({
     return () => register();
   });
   const restored = useRef(!!session?.output);
-  const s = doc.settings,
-    n = s.preset,
-    eme = n === "EME cavity",
-    fiber = n === "Step-index fiber",
-    heated = n === "Heated strip",
-    pockels = n === "Pockels strip";
+  const s = doc.settings;
+  const n = s.preset;
+  const model = library[n];
+  const eme = model?.geometry === "cavity";
+  const fiber = model?.geometry === "fiber";
+  const heated = model?.coupling === "thermal";
+  const pockels = model?.coupling === "electrostatic";
+  const pending = useRef(false);
   useEffect(() => {
     fetch("/api/examples")
       .then((r) => r.json())
@@ -99,7 +114,11 @@ export function Preset({
       .then((r) => r.json())
       .then((data) => {
         if (data.error) throw Error(data.error);
-        if (!controller.signal.aborted) result(data);
+        if (!controller.signal.aborted) {
+          result(data);
+          if (pending.current) go("Results");
+          pending.current = false;
+        }
       })
       .catch((e) => {
         if (!controller.signal.aborted) warn(e.message);
@@ -110,6 +129,7 @@ export function Preset({
     return () => controller.abort();
   }, [solved, options, light]);
   function edit(settings: Settings) {
+    pending.current = false;
     solve(undefined);
     result(undefined);
     wait(false);
@@ -131,94 +151,88 @@ export function Preset({
     "/",
   );
   const compare = comparison?.key === key;
+  const triangles = out?.metrics.find(([label])=>label==="Triangles")?.[1];
   return (
-    <div hidden={!active} className="workspace">
-      <div className="workflow">
-        Preset studio
-        <div className="grow" />
-        <button
-          className="primary"
-          disabled={!s.order || busy}
-          onClick={() => {
-            view({ ...options, quantity: "", mode: 0, probe: null });
-            solve({ ...doc });
-          }}
-        >
-          <Play />
-          {busy ? "Solving…" : "Run study"}
-        </button>
-      </div>
-      <main className="presets">
-        <aside className="dock">
-          {library[n] && (
-            <>
-              <Group name="Model">
-                <Options label="Preset" value={n} onPick={(nextValue) => edit(library[nextValue].settings)}>
-                  {Object.keys(library).map((k) => (
-                    <option key={k}>{k}</option>
-                  ))}
-                </Options>
-                {num("width", fiber ? "Core radius" : "Width", "µm")}
-                {num("height", fiber ? "Outer radius" : "Height", "µm")}
-                {n !== "Silicon strip" &&
-                  !fiber &&
-                  num("gap", eme ? "Length" : heated || pockels ? "Bias" : "Gap", heated || pockels ? "V" : "µm")}
-                {num("core", "Core index")}
-                {num("cladding", "Cladding index")}
-              </Group>
-              {heated && (
-                <Group name="Coupling">
-                  {num("sigma", "Core σ", "S/m")}
-                  {num("kappa", "Core k", "W/m/K")}
-                  {num("dndt", "dn/dT", "1/K")}
-                </Group>
-              )}
-              {pockels && (
-                <Group name="Coupling">
-                  {num("epsilon", "Static εᵣ")}
-                  {num("r11", "r₁₁", "pm/V")}
-                </Group>
-              )}
-              <Group name="Study">
-                {num("wavelength", "Wavelength", "nm")}
-                {num("target", "Target index")}
-                {num("count", "Modes")}
-                {num("resolution", "Resolution")}
-                <Choice
-                  label="Order"
-                  choices={{ 1: "Linear", 2: "Quadratic" }}
-                  value={String(s.order)}
-                  onChange={(v) => edit({ ...s, order: +v })}
-                />
-                <Choice
-                  label="Symmetry"
-                  value={String(s.symmetry)}
-                  choices={opts(library[n].symmetries)}
-                  onChange={(v) => edit({ ...s, symmetry: v })}
-                />
-              </Group>
-            </>
-          )}
-        </aside>
-        <div className="charts">
-          {error ? (
-            <p role="alert">{error}</p>
-          ) : out ? (
-            <>
-              <FieldMap field={out.field} click={eme ? undefined : (probe) => view({ ...options, probe })} />
-              <h3>{out.title}</h3>
-              <Profile profile={out.profile} reference={compare?comparison.curves:undefined}/>
-            </>
-          ) : (
-            <div className="placeholder">
-              <h1>{n}</h1>
-              {busy ? "Solving…" : "Set the model parameters and run the study."}
-            </div>
-          )}
+    <div hidden={!active} className={"workspace work2" + (left ? "" : " swapped")} data-physics="wave">
+      <div className="studio-body">
+        <div className="workflow">
+          <Modes mode={mode} go={go} solved={!!out} busy={busy}/>
+          {actions && active && createPortal(<SolveAction id="solve" label="Solve" busy={busy}
+            blocked={!model || !s.order}
+            action={()=>{
+              if (busy) {
+                pending.current=false;
+                solve(undefined);
+                wait(false);
+                return;
+              }
+              pending.current=true;
+              view({...options,quantity:"",mode:0,probe:null});
+              solve({...doc});
+            }}/>, actions)}
         </div>
-        <aside className="dock">
-          {out && (
-            <>
+        <main className="float-host">
+          <StudioInspector panel="section-panel" mode={mode} open={open} toggle={()=>show(!open)}
+            left={left} busy={busy} count={triangles ? Number(triangles.replaceAll(",","")) : undefined}
+            meshHint="Solve to build the mesh">
+            <div className="model2 dock inspector-scroll" id={active ? "section-panel" : undefined}>
+              {model && mode==="Geometry" && <>
+                <InspectorCard title="Regions" className="geometry-card">
+                  <Options label="Preset" caption="Preset" value={n} onPick={next=>edit(library[next].settings)}>
+                    {Object.keys(library).map(k=><option key={k}>{k}</option>)}
+                  </Options>
+                </InspectorCard>
+                <Group name="Domain dimensions">
+                  {num("width",fiber ? "Core radius" : "Width","µm")}
+                  {num("height",fiber ? "Outer radius" : "Height","µm")}
+                  {eme && num("gap","Length","µm")}
+                  {model.geometry==="coupler" && num("gap","Gap","µm")}
+                </Group>
+              </>}
+              {model && mode==="Physics" && <>
+                <InspectorCard title="Active physics" tone="field">
+                  <div className="metric">Optical modes<b>{eme ? "Eigenmode expansion" : "Maxwell"}</b></div>
+                  {num("wavelength","Wavelength","nm")}
+                  {(heated || pockels) && num("gap","Bias","V")}
+                </InspectorCard>
+                <InspectorCard title="Governing equations" className="model-equations">
+                  <section className="governing" aria-label="Governing equations">
+                    <div><small>Optical modes</small>∇×∇×E = k₀² εᵣ E</div>
+                    {heated && <div><small>Joule heating</small>−∇·(k∇T) = σ|∇V|²</div>}
+                    {pockels && <div><small>Electrostatics</small>∇·(ε∇V) = 0</div>}
+                  </section>
+                </InspectorCard>
+              </>}
+              {model && mode==="Materials" && <Group name="Material properties">
+                {num("core","Core index")}
+                {num("cladding","Cladding index")}
+                {heated && <>
+                  {num("sigma","Core σ","S/m")}
+                  {num("kappa","Core k","W/m/K")}
+                  {num("dndt","dn/dT","1/K")}
+                </>}
+                {pockels && <>
+                  {num("epsilon","Static εᵣ")}
+                  {num("r11","r₁₁","pm/V")}
+                </>}
+              </Group>}
+              {model && mode==="Mesh" && <InspectorCard title="Grid settings" className="mesh-block group">
+                <MeshPresets adaptiveUnavailable="Guided studies use a fixed resolution. Choose a starting mesh manually."
+                  active={model.resolutions.indexOf(+s.resolution)}
+                  blocked={fiber ? {4:"Step-index fiber supports resolutions up to 10 (Extra Fine)."} : undefined}
+                  hints={model.resolutions.map(value=>"Set resolution to "+value+".")}
+                  apply={i=>edit({...s,resolution:model.resolutions[i]})}/>
+                {num("resolution","Resolution")}
+                <Choice label="Order" choices={{1:"Linear",2:"Quadratic"}} value={String(s.order)}
+                  onChange={v=>edit({...s,order:+v})}/>
+              </InspectorCard>}
+              {model && mode==="Study" && <Group name="Solver settings">
+                {num("target","Target index")}
+                {num("count","Modes")}
+                <Choice label="Symmetry" value={String(s.symmetry)} choices={opts(model.symmetries)}
+                  onChange={v=>edit({...s,symmetry:v})}/>
+              </Group>}
+              {mode==="Results" && out && <>
               <Group name="Results">
                 <Choice
                   label="Mode"
@@ -281,10 +295,27 @@ export function Preset({
                   Export CSV
                 </button>
               </Group>
+              </>}
+            </div>
+          </StudioInspector>
+        <div className="charts" style={{marginLeft:left ? "var(--reserve)" : 0,marginRight:left ? 0 : "var(--reserve)"}}>
+          {error ? (
+            <p role="alert">{error}</p>
+          ) : out ? (
+            <>
+              <FieldMap field={out.field} click={eme ? undefined : (probe) => view({ ...options, probe })} />
+              <h3>{out.title}</h3>
+              <Profile profile={out.profile} reference={compare?comparison.curves:undefined}/>
             </>
+          ) : (
+            <div className="placeholder">
+              <h1>{n}</h1>
+              {busy ? "Solving…" : "Set the model parameters and choose Solve."}
+            </div>
           )}
-        </aside>
-      </main>
+        </div>
+        </main>
+      </div>
     </div>
   );
 }

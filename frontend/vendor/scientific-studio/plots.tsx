@@ -12,6 +12,7 @@ export type PlotSeries = {
 };
 export type PlotSample = { series: number; index: number; x: number; y: number };
 export type PlotProps = {
+  capturePanel?:()=>{title:string;image:string;metadata?:unknown};
   horizontal: string;
   vertical: string;
   series: PlotSeries[];
@@ -73,6 +74,7 @@ export function plotPath(
 }
 
 export function ScientificPlot({
+  capturePanel,
   horizontal,
   vertical,
   series,
@@ -88,7 +90,11 @@ export function ScientificPlot({
   const [[width, height], resize] = useState([480, 220]);
   const [hidden, hide] = useState<number[]>([]);
   const [showStats, stats] = useState(false);
-  const metrics = useMemo(() => (showStats ? series.map((s) => measureCurve(s.x, s.y)) : []), [showStats, series]);
+  const metrics = useMemo(() => (showStats ? series.map((s) => {
+    let span: number[]=[];
+    const stats=measureCurve(s.x,s.y,(left,right)=>{span=[left,right]});
+    return stats && {...stats,span};
+  }) : []), [showStats, series]);
   const [log, setLog] = useState(false);
   const [editor, editFigure] = useState(false);
   const panel = useRef<HTMLDivElement>(null);
@@ -110,6 +116,7 @@ export function ScientificPlot({
   const [fitLine, setFitLine] = useState(false);
   const [windowed, zoom] = useState<Domain>();
   const [hover, point] = useState<PlotSample | null>(null);
+  const [marks, mark]=useState<(PlotSample & {name:string})[]>([]);
   const [pins, pin] = useState<PlotSample[]>([]);
   const interval = useMemo(() => {
     if (pins.length !== 2 || pins[0].series !== pins[1].series) return null;
@@ -129,6 +136,7 @@ export function ScientificPlot({
     zoom(undefined);
     point(null);
     pin([]);
+    mark([]);
     hide([]);
     setLogX(false);
     setLog(false);
@@ -432,7 +440,7 @@ export function ScientificPlot({
         </button>
       </div>
       {editor && (
-        <FigureEditor
+        <FigureEditor capturePanel={capturePanel}
           series={series}
           horizontal={horizontal}
           vertical={vertical}
@@ -746,6 +754,16 @@ export function ScientificPlot({
                   strokeDasharray="6 3"
                 />
               )}
+              {metrics.map((m,i)=>m && !hidden.includes(i) && m.span.length===2 &&
+                [X(m.span[0]),X(m.span[1]),Y(m.maximum/2)].every(Number.isFinite) &&
+                <path key={i} stroke={series[i].color??colors[i%colors.length]} strokeWidth={2}
+                  fill="none" strokeDasharray="5 2"
+                  d={`M${X(m.span[0])},${Y(m.maximum/2)-5}v10m0,-5H${X(m.span[1])}m0,-5v10`}/>)}
+              {marks.map((m,i)=>!hidden.includes(m.series) && Number.isFinite(X(m.x)+Y(m.y)) &&
+                <g key={i} transform={`translate(${X(m.x)} ${Y(m.y)})`}>
+                  <circle r="4" fill={series[m.series].color??colors[m.series%colors.length]}/>
+                  <text x={X(m.x)>left+w/2?-6:6} textAnchor={X(m.x)>left+w/2?"end":"start"} y={Y(m.y)<top+16?15:-6}>{m.name}</text>
+                </g>)}
               {pins.map((p, i) => (
                 <g key={i}>
                   <circle cx={X(p.x)} cy={Y(p.y)} r="4" fill="none" stroke="currentColor" strokeWidth="2" />
@@ -821,6 +839,12 @@ export function ScientificPlot({
             {i ? "B" : "A"} ({label(p.x)}, {label(p.y)})
           </span>
         ))}
+        {!!pins.length && <button type="button" onClick={()=>mark([...marks,{...pins[pins.length-1],name:"P"+(marks.length+1)}])}>Keep point</button>}
+        {marks.map((m,i)=>!hidden.includes(m.series) && <span key={i}>
+          <input aria-label={"Point "+(i+1)+" name"} style={{width:78}} value={m.name} maxLength={60}
+            onChange={e=>mark(marks.map((v,j)=>i===j?{...v,name:e.target.value}:v))}/>
+          {" "}({label(m.x)}, {label(m.y)}) <button type="button" aria-label={"Remove "+m.name} onClick={()=>mark(marks.filter((_,j)=>i!==j))}>×</button>
+        </span>)}
         {pins.length === 2 && (
           <b>
             Δx {label(pins[1].x - pins[0].x)} · Δy {label(pins[1].y - pins[0].y)}

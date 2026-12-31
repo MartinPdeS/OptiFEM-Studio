@@ -1,4 +1,4 @@
-import { unpack, type Delivery, type Profile } from "./delivery";
+import { ResultStream, type Delivery } from "./delivery";
 import { appendReading } from "./measureStudy";
 import type { Volume, VolumeResult } from "./solid";
 import { resolve, parameterInputs } from "./parameters";
@@ -115,7 +115,7 @@ export function runJob<T,S=Result>(
       return;
     }
     const started = performance.now();
-    const request = JSON.stringify({ action, project, ...(action === "solve" ? output ?? {delivery:"full"} : {}) });
+    const request = JSON.stringify({ action, project, ...(action === "solve" ? {stream:true,...(output ?? {delivery:"full"})} : {}) });
     const cached = previews.get(request);
     if (cached) {
       previews.delete(request);
@@ -127,7 +127,8 @@ export function runJob<T,S=Result>(
     url.protocol = location.protocol === "https:" ? "wss:" : "ws:";
     const socket = new WebSocket(url);
     socket.binaryType = "arraybuffer";
-    let header: {binary:number;profile:Profile} | undefined;
+    let stream: ResultStream | undefined;
+    let decodeMs = 0;
     const cancel = () => {
       socket.close();
       reject(new Error("Cancelled"));
@@ -138,18 +139,21 @@ export function runJob<T,S=Result>(
       if (signal.aborted) return;
       let msg: JobMessage<T,S>;
       try {
-        if (header) {
+        if (stream) {
           const begin = performance.now();
-          if (!(event.data instanceof ArrayBuffer) || event.data.byteLength !== header.binary)
-            throw Error("Incomplete solver result.");
-          const result = unpack(event.data);
+          const result = stream.receive(event.data);
           const finish = performance.now();
-          result.profile = {...header.profile, bytes:header.binary, decodeMs:finish-begin, elapsedMs:finish-started};
+          decodeMs += finish-begin;
+          if (!result) {
+            progress("Receiving results · "+Math.floor(100*stream.received/stream.size)+"%");
+            return;
+          }
+          result.profile = {...stream.profile, bytes:stream.size, decodeMs, elapsedMs:finish-started};
           resolve(result);
           return;
         }
         if (typeof event.data === "string" && event.data.startsWith('{"binary":')) {
-          header = JSON.parse(event.data);
+          stream = new ResultStream(JSON.parse(event.data));
           return;
         }
         msg = decodeMessage<T,S>(event.data);

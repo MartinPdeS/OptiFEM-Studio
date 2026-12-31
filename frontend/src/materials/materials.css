@@ -6,7 +6,7 @@
   padding-inline: 14px;
 }
 .material-columns,
-.material-regions .material-list button {
+:is(.material-regions .material-list, .assignment-list) button {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
   align-items: center;
@@ -65,10 +65,10 @@
   width: 12px;
   flex: none;
 }
-.material-regions .material-list button:hover {
+:is(.material-regions .material-list, .assignment-list) button:hover {
   background: var(--raised);
 }
-.material-regions .material-list button[aria-pressed="true"] {
+:is(.material-regions .material-list, .assignment-list) button[aria-pressed="true"] {
   background: var(--tint);
   box-shadow: none;
   color: var(--accent, var(--blue));
@@ -231,7 +231,7 @@
   color: var(--ink);
   overflow-wrap: anywhere;
 }
-.material-regions .material-list button > svg {
+:is(.material-regions .material-list, .assignment-list) button > svg {
   justify-self: end;
   width: 15px;
   height: 15px;
@@ -263,3 +263,25 @@
 .region-editor .direct-options {
   width: 100%;
 }
+
+.work3 .single-region h3 i,
+.work3 .material-list button span i {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  border: 1px solid rgba(255,255,255,.25);
+}
+.work3 .material-list.assignment-list {
+  display: grid;
+  gap: 2px;
+  padding: 0;
+  margin-bottom: 8px;
+}
+.work3 .material-list.assignment-list button {
+  grid-template-columns: minmax(0,1fr) auto;
+  padding-block: 6px;
+  min-height: 32px;
+}
+.work3 .assignment-list small { font-variant-numeric: tabular-nums; }
+.work3 .material-columns span { font-size: 11px; text-transform: none; letter-spacing: normal; }

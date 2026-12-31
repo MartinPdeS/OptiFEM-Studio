@@ -1,0 +1,133 @@
+name: Ada robotic hand
+schema_version: 2
+catalog_order: 476
+new: true
+category: Mechanics
+description: Bend the middle finger of the Open Bionics right hand. A transverse traction
+  acts on the fingertip with the wrist fixed. The sealed envelope uses an illustrative
+  uniform polymer.
+kind: volume
+thumbnail: thumbnail.webp
+thumbnail_caption: Displacement
+visualization:
+  default: solution
+  plots:
+    solution:
+      field: Displacement
+      palette: Ocean
+      display: Deformation
+      axis: 1
+      position: 0.5
+      direction:
+      - 0.24
+      - -0.56
+      - 1
+      up: y
+      zoom: 1.06
+      deformation_scale: 8
+validation:
+  finite_fields: true
+  required_fields:
+  - Displacement
+  metrics:
+  - name: Peak displacement (nm)
+    expected: 1099632
+    tolerance: 1000
+model:
+  project_format_version: 3
+  name: Ada robotic hand
+  size_micrometers:
+  - 176000
+  - 194000
+  - 44000
+  grid:
+  - 10
+  - 10
+  - 10
+  physics: solid
+  background_material:
+    refractive_index: 1
+    loss: 0
+    thermal_conductivity: 1.4
+    volumetric_heat_source: 0
+    electrical_conductivity: 1
+    relative_permittivity: 1
+  items: []
+  voltage: 2
+  electrodes: x
+  sink: z_min
+  temperature: 293.15
+  absorbing_layer: 0
+  wavelength_micrometers: 1
+  solid:
+    young: 0.03
+    poisson: 0.35
+    contrast: 1
+    clamp: y_min
+    face: z_min
+    traction: 0.001
+    stop: null
+    gap: 0.3
+    penalty: 50
+    steps: 2
+  hardware_design: ada
+studies:
+- id: ada-hardware
+  hint: Bend the middle finger of the Open Bionics right hand. A transverse traction
+    acts on the fingertip with the wrist fixed. The sealed envelope uses an illustrative
+    uniform polymer.
+  order: 476
+  plan:
+    version: 1
+    title: Ada robotic hand · Traction
+    method: Sweep
+    axes:
+    - key: Traction
+      low: 0.0002
+      high: 0.0014
+      count: 4
+      spacing: Linear
+    metric: Peak displacement (nm)
+    monitors:
+    - Clamp reaction (N)
+    goal: Minimize
+    target: 0
+    constraint: ''
+    direction: ≤
+    limit: 0
+    seed: 42
+    draws: 12
+    plots:
+    - kind: Line
+      x: Traction
+      y: Peak displacement (nm)
+      widget: Model
+      view:
+        mode: Field
+        camera: iso
+        field: Displacement
+        display: Surface
+        axis: 1
+        position: 0.5
+        overlay: false
+        palette: Ocean
+    - kind: Line
+      x: Traction
+      y: Peak displacement (nm)
+    - kind: Line
+      x: Traction
+      y: Clamp reaction (N)
+      widget: Model
+      view:
+        mode: Field
+        camera: iso
+        field: Displacement
+        display: Surface
+        axis: 1
+        position: 0.5
+        overlay: false
+        palette: Ocean
+    - kind: Line
+      x: Traction
+      y: Clamp reaction (N)
+    layout: Grid

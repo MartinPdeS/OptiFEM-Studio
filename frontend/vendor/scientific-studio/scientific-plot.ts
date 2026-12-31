@@ -3,6 +3,15 @@ export type Curve = { name: string; x: number[]; y: number[]; color?: string; da
 export const operations = [
   "Original",
   "Normalize",
+  "Remove linear baseline",
+  "Unwrap phase",
+  "Group delay",
+  "Resonance Q",
+  "Amplitude dB",
+  "Power dB",
+  "Convergence order",
+  "Pareto minimum",
+  "Pareto maximum",
   "Derivative",
   "Integral",
   "Amplitude spectrum",
@@ -16,6 +25,9 @@ export const operations = [
   "Gaussian",
   "Lorentzian",
   "Difference",
+  "Absolute error",
+  "Wrapped phase difference",
+  "Aligned phase difference",
   "Ratio",
   "Relative error",
   "Sum",
@@ -25,7 +37,7 @@ export const operations = [
 ] as const;
 export type Operation = (typeof operations)[number];
 
-export function interpolate(s: Curve, x: number) {
+export function interpolate(s: Pick<Curve,"x"|"y">, x: number) {
   let l = 0,
     r = s.x.length - 1;
   if (x < s.x[l] || x > s.x[r]) return NaN;
@@ -55,7 +67,7 @@ function solve(matrix: number[][], rhs: number[]) {
   }
   return a.map((row) => row[a.length]);
 }
-export function analyze(source: Curve, op: Operation, ref?: Curve) {
+export function analyze(source: Curve, op: Operation, ref?: Curve, floor = 0): {x:number[]; y:number[]; report:string; overlay:boolean} {
   const { x, y } = source,
     n = x.length;
   let u = x,
@@ -69,7 +81,43 @@ export function analyze(source: Curve, op: Operation, ref?: Curve) {
   if (n < 2 || !valid(source)) throw Error("Use at least two finite samples in increasing X order without gaps.");
   const m = measureCurve(x, y)!;
   const peak = Math.max(Math.abs(m.minimum), Math.abs(m.maximum));
-  if (op === "Normalize") {
+  if(op==="Amplitude dB" || op==="Power dB"){
+    if(!peak || (op==="Power dB" && m.minimum<0)) throw Error("Use nonnegative power and a nonzero peak.");
+    const factor=op==="Power dB"?10:20;
+    v=y.map(value=>value===0 ? NaN : factor*Math.log10(Math.abs(value)/peak));
+    report=factor+" log₁₀(|Y| / peak) · zero samples omitted · 0 dB = "+peak.toPrecision(5);
+  } else if(op==="Convergence order"){
+    if(x[0]<=0 || m.minimum<=0) throw Error("Use positive mesh spacing and positive error.");
+    u=x.slice(1).map((value,i)=>Math.sqrt(value*x[i]));
+    v=y.slice(1).map((value,i)=>Math.log(value/y[i])/Math.log(x[i+1]/x[i]));
+    report="Local slope Δlog(error) / Δlog(spacing) at geometric midpoints";
+  } else if(op==="Pareto minimum" || op==="Pareto maximum"){
+    u=[];v=[];
+    const direction=op==="Pareto minimum"?1:-1;
+    let best=Infinity;
+    for(let i=0;i<n;i++){
+      if(y[i]*direction>=best)continue;
+      best=y[i]*direction;u.push(x[i]);v.push(y[i]);
+    }
+    report=u.length+" nondominated designs · minimize X and "+(direction===1?"minimize":"maximize")+" Y";
+  } else if (op === "Remove linear baseline") {
+    v=y.map((a,i)=>a-y[0]-(y[n-1]-y[0])*(x[i]-x[0])/(x[n-1]-x[0]));
+    report="Linear baseline through selected endpoints";
+  } else if (op==="Unwrap phase" || op==="Group delay"){
+    v=[y[0]];
+    for(let i=1;i<n;i++){
+      const delta=y[i]-y[i-1];
+      v.push(v[i-1]+Math.atan2(Math.sin(delta),Math.cos(delta)));
+    }
+    report="Input radians · adjacent phase changes must be smaller than π";
+    if(op==="Group delay"){
+      v=analyze({...source,y:v},"Derivative").y.map(a=>-a/(2*Math.PI));
+      report+=" · −dφ/dω · frequency in Hz · exp(+iωt) convention";
+    }
+  } else if(op==="Resonance Q"){
+    if(!m.fwhm || m.peakX<=0 || m.minimum<0) throw Error("Select an isolated positive power peak with both half-maximum crossings.");
+    report="Q ≈ "+(m.peakX/m.fwhm).toPrecision(5)+" · peak "+m.peakX.toPrecision(5)+" · FWHM "+m.fwhm.toPrecision(5)+" · assumes power vs frequency and zero baseline";
+  } else if (op === "Normalize") {
     if (!peak) throw Error("Cannot normalize a zero curve.");
     v = y.map((value) => value / peak);
   } else if (op === "Derivative") {
@@ -245,16 +293,33 @@ export function analyze(source: Curve, op: Operation, ref?: Curve) {
       fmt(Math.sqrt(cost / n));
   } else {
     if (!ref || ref.x.length < 2 || !valid(ref)) throw Error("Select a reference with increasing coordinates.");
+    if(!Number.isFinite(floor) || floor<0) throw Error("Invalid denominator threshold.");
+    const angular=op==="Wrapped phase difference" || op==="Aligned phase difference";
+    const reference=angular ? analyze(ref,"Unwrap phase") : ref;
+    let offset=0;
+    if(op==="Aligned phase difference"){
+      let re=0, im=0, count=0;
+      x.forEach((t,i)=>{
+        const delta=y[i]-interpolate(reference,t);
+        if(Number.isFinite(delta)){re+=Math.cos(delta);im+=Math.sin(delta);count++;}
+      });
+      if(Math.hypot(re,im)<=1e-10*count) throw Error("No common phase offset resolved.");
+      offset=Math.atan2(im,re);
+      report="Removed circular mean "+offset.toPrecision(5)+" rad · "+count+" common samples · linear interpolation of unwrapped reference";
+    } else if(angular) report="Wrapped to ±π · linear interpolation of unwrapped reference";
+    else if(op==="Relative error" || op==="Ratio") report="Omitted |reference| ≤ "+floor+" and samples outside the common domain";
     let sum = 0,
       squares = 0,
       max = 0,
       count = 0;
     v = x.map((t, i) => {
       const a = y[i],
-        b = interpolate(ref, t);
+        b = interpolate(reference, t);
       if (!Number.isFinite(b)) return NaN;
       const d = a - b;
-      if (op === "Relative error" || op === "Ratio") return b ? (op === "Ratio" ? a / b : d / Math.abs(b)) : NaN;
+      if(angular) return Math.atan2(Math.sin(d-offset),Math.cos(d-offset));
+      if(op==="Absolute error") return Math.abs(d);
+      if (op === "Relative error" || op === "Ratio") return Math.abs(b)>floor ? (op === "Ratio" ? a / b : d / Math.abs(b)) : NaN;
       sum += Math.abs(d);
       squares += d * d;
       max = Math.max(max, Math.abs(d));

@@ -1,9 +1,9 @@
-import { ViewMenu, ViewDivider, type ViewLayer } from "../vendor/scientific-studio/views";
-import { defaultMaximumMarker } from "./volumeView";
+import { assign, materialId } from "./project3";
+import { ViewDivider } from "../vendor/scientific-studio/views";
 import { Wavefield } from "./Wavefield";
-import { bindView, meshAppearance, planeDrag, shellOpacity, viewportDefaults } from "../vendor/scientific-studio";
+import { bindView, planeDrag, viewportDefaults } from "../vendor/scientific-studio";
 import { cloneElement, useEffect, useRef, useState } from "react";
-import { ViewportToolbar } from "../vendor/scientific-studio/components";
+import { ViewportToolbar } from "./StudioControls";
 import { VolumeExport } from "./VolumeExport";
 import { OrientationAxes } from "./CameraTools";
 import { formatQuantity } from "./quantities";
@@ -15,7 +15,7 @@ import { SectionMap } from "./SectionMap";
 import { FlowScene } from "./FlowScene";
 import { captureScene, StudioCamera } from "../vendor/scientific-renderer";
 import { Cad } from "./cad";
-import { SlidersHorizontal } from "lucide-react";
+import { BoxSelect, TriangleDashed, PanelsLeftRight, Ellipsis, SlidersHorizontal } from "lucide-react";
 import { SceneView } from "./SceneView";
 import { numeric } from "./model";
 import { physicsChoices, activePhysics } from "./solid";
@@ -36,6 +36,8 @@ export function VolumeCanvas({ state }: { state: Props }) {
     error, stage, run, measure,
     present, setDesignGrid, flow, fail, meshView, setMeshView
   } = state;
+  const [materialMesh, showMaterialMesh] = useState(true);
+  const [isolated, isolate] = useState(false);
   const [extra, setExtra] = useState(false);
   const [sync, setSync] = useState(false);
   const [width, setWidth] = useState(55);
@@ -50,27 +52,9 @@ export function VolumeCanvas({ state }: { state: Props }) {
   useEffect(() => {
     if (linked || otherPlot) setExtra(false);
   }, [linked, !!otherPlot]);
-  const patch = (change: Partial<typeof options>) => configure({...options, ...change});
-  const visibleLayers: ViewLayer[] = [];
-  if (viewing && ["Surface", "Slice", "Clip"].includes(view)) {
-    visibleLayers.push({label:"Mesh edges", visible:!!options.overlay, toggle:overlay=>patch({overlay}),
-      opacity:options.meshOpacity ?? meshAppearance(light).meshOpacity, fade:meshOpacity=>patch({meshOpacity})});
-  }
-  if (viewing && ["Slice","Isosurface"].includes(view) && p.items.length) {
-    visibleLayers.push({label:"Context geometry", visible:!!options.ghost, toggle:ghost=>patch({ghost}),
-      opacity:options.shellOpacity ?? shellOpacity(view), fade:shellOpacity=>patch({shellOpacity})});
-  }
-  if (view==="Slice" && state.method!=="raw") {
-    visibleLayers.push({label:"Contours",visible:!!isolines,toggle:isolines=>patch({isolines})});
-    if (isolines) visibleLayers.push({label:"Contour labels",visible:!!options.contourLabels,toggle:contourLabels=>patch({contourLabels})});
-  }
-  if (field && figure && figure.top>figure.bottom) visibleLayers.push({
-    label:"Peak marker",visible:options.showMax??defaultMaximumMarker(view,field.name),toggle:showMax=>patch({showMax})});
-  visibleLayers.push({label:"Grid",visible:gridVisible,toggle:visible=>mode==="Geometry"?setDesignGrid(visible):patch({[viewing?"resultGrid":"grid"]:visible})},
-    {label:"Frame",visible:!!options.frame,toggle:frame=>patch({frame})});
   const layout = {extra:split, sync, width};
   const deformationFactor = trueScale ? 1 : amplification;
-  const cycleFraction = state.exportIndex === null ? 1 : (1 + Math.cos(2 * Math.PI * state.exportIndex / state.exportCount)) / 2;
+  const cycleFraction = state.timeline || state.exportIndex === null ? 1 : (1 + Math.cos(2 * Math.PI * state.exportIndex / state.exportCount)) / 2;
   const activeView=()=>({
     owner:rig, scope:"optifem."+view, pose:{camera:rig.pose,perspective},
     settings:{options,position,layout:{...layout,camera:secondary.pose}}, capture:captureScene,
@@ -97,10 +81,20 @@ export function VolumeCanvas({ state }: { state: Props }) {
     if(canvas.current)return bindView(canvas.current,()=>adapter.current());
   },[canvas]);
   const primaryStyle = split ? {flex:"0 0 calc("+width+"% - 3.5px)"} : undefined;
-  const model = modelView ? <Cad perspective={perspective}
+  const model = modelView ? <Cad perspective={perspective} materialMesh={materialMesh} isolated={isolated}
+          drive={!stage && draft.solid?.drive ? force=>edit(d=>{if(d.solid?.drive)d.solid.drive.force=force}) : undefined}
           preview={(i,body)=>designListener.current?.(body ? {...draft,items:draft.items.map((s,k)=>k===i?body:s)} : undefined)}
           p={draft}
-          r={mode==="Physics" || (mode!=="Geometry" && p.items.some(s=>s.op!=="layer")) ? mesh : null}
+          dropMaterial={!state.solving && !draft.equations && !["solid","fluid"].includes(draft.physics) ? (from,to)=>{
+            const id=materialId(draft,from);
+            if(!id || id===materialId(draft,to)) return;
+            edit(d=>{
+              const previous=d.media?.find(m=>m.id===materialId(d,to));
+              if(previous) delete previous.custom;
+              assign(d,to,id);
+            },to);
+          } : undefined}
+          r={mode==="Physics" || (mode==="Materials" && p.fittedRegions) || (mode!=="Geometry" && p.items.some(s=>s.op!=="layer")) ? mesh : null}
           mode={mode}
           selected={selected}
           hidden={hidden}
@@ -118,7 +112,8 @@ export function VolumeCanvas({ state }: { state: Props }) {
           scope={boundaries && (scope > 0 || faceMode === "triangles") ? scope : -1}
           method={faceMode}
           choose={choose}
-          editContacts={key => { chooseContact(key); setPicking(null); setEditingFaces(true); }}
+          revealPhysics={() => state.toggleLeft(true, "Physics")}
+          editContacts={key => { state.toggleLeft(true, "Physics"); chooseContact(key); setPicking(null); setEditingFaces(true); }}
           insert={body => {
             delete body.selectionId;
             if (draft.items.length < 24) edit(d => d.items.push(body),draft.items.length);
@@ -139,6 +134,8 @@ export function VolumeCanvas({ state }: { state: Props }) {
               <div className="secondary-controls">
                 {!sync && ["iso","x","y","z"].map(axis=><button key={axis} type="button"
                   aria-label={"Second camera "+axis} onClick={()=>secondary.focus(axis)}>{axis.toUpperCase()}</button>)}
+                {!sync && <button type="button" title="Copy the main camera once and continue orbiting independently"
+                  onClick={()=>secondary.restore("iso",rig.pose)}>Match view</button>}
                 <button type="button" aria-pressed={sync} onClick={()=>{
                   if(sync)secondary.restore("iso",rig.pose);
                   setSync(!sync);
@@ -161,6 +158,7 @@ export function VolumeCanvas({ state }: { state: Props }) {
       }}
       data-help={
         areaTool?"Drag diagonally across the 3D slice to measure a region.":measuring?"Pick two points for distance, then a third for angle and area. Escape ends measurement.":
+        mode==="Physics"&&p.hardware?"Labels mark the boundary conditions on the fitted mesh. Drag to rotate.":
         mode==="Physics"&&p.physics==="fluid"&&p.fluid?.buoyancy?"Orange marks the hot wall. Cyan marks the cold wall.":
         mode==="Physics"&&p.physics==="fluid"?"Orange marks the drive. Set the drive and any outlet in Physics.":
         mode==="Physics"&&p.physics==="solid"?"Orange marks the loaded face. Cyan marks the fixed support.":
@@ -197,7 +195,7 @@ export function VolumeCanvas({ state }: { state: Props }) {
         <div className={otherPlot && swipe?"plots3 swiping":otherPlot || linked || split ? "plots3 twin" : "plots3"} data-probing={placingProbe||areaTool}>
           {otherPlot && swipe && <Swipe/>}
           {view==="Wavefield" && result && state.components.length>0
-            ? <Wavefield key={String(perspective)} model={run?.project ?? p} result={result} rows={state.waveRows}
+            ? <Wavefield configure={configure} key={String(perspective)} model={run?.project ?? p} result={result} rows={state.waveRows}
                 components={state.components} tem={state.tem} rig={rig} perspective={perspective}
                 grid={gridVisible} frame={options.frame} shell={figure.contextShell} settings={state.exportIndex === null ? options.wavefield :
                   {...options.wavefield, degrees: state.exportIndex * 360 / state.exportCount}}/>
@@ -214,7 +212,7 @@ export function VolumeCanvas({ state }: { state: Props }) {
                 region:point=>{
                   if(!result)return "";
                   const hit=locate(result,point);
-                  return hit?layers[result.labels[hit.cell]-1]?.name??"Background":"";
+                  return hit?(p.fittedRegions ?? layers)[result.labels[hit.cell]-1]?.name??"Background":"";
                 },
                 outline:inspectionLine,
                 clipRegion:areaTool,
@@ -322,7 +320,7 @@ export function VolumeCanvas({ state }: { state: Props }) {
             camera: !!webgl,
             choices: [
               ["Full mesh", "Inspect the complete tetrahedral mesh."],
-              ...(p.items.length ? [["Solids", "Show only the meshed solids."]] : []),
+              ...(p.windTunnel ? [["Object", "Inspect the motorcycle wall triangles."]] : p.items.length ? [["Solids", "Show only the meshed solids."]] : []),
               ["Section", "Inspect the mesh on a movable section plane."],
             ].map(([label, help]) => ({label, help, active: meshView === label, run: () => setMeshView(label)})),
           } : undefined} focus={key=>rig.focus(key)}
@@ -334,10 +332,21 @@ export function VolumeCanvas({ state }: { state: Props }) {
             help:"Orbit and export shaded geometry without handles, edges or axes. Switch off to edit.",
             run:()=>{measure(false);present(!presentation)}} : undefined}
         >
+          {mode==="Materials" && p.fittedRegions && <>
+            <button type="button" aria-label="Material mesh edges" aria-pressed={materialMesh}
+              data-help="Show triangle edges on the fitted material surfaces." onClick={()=>showMaterialMesh(!materialMesh)}><TriangleDashed/></button>
+            <button type="button" aria-label="Isolate selected region" aria-pressed={isolated}
+              data-help="Show only the selected region. Select another region in the list to inspect it." onClick={()=>isolate(!isolated)}><BoxSelect/></button>
+          </>}
           {mode==="Geometry" && presentation && <button aria-label="Assembly appearance" popoverTarget="assembly-display" data-help="Explode, isolate, fade or section the assembly."><SlidersHorizontal/></button>}
-          {canSplit && <ViewMenu added={split} change={setExtra} layers={visibleLayers}/>}
+          {canSplit && !split && <button type="button" aria-label="Add 3D view" title="Add 3D view"
+            onClick={()=>setExtra(true)}><PanelsLeftRight/></button>}
+          {canSplit && <button type="button" aria-label="Camera and annotations" title="Camera and annotations (Shift+V)"
+            onClick={event=>event.currentTarget.dispatchEvent(new CustomEvent("studio-view-options",{bubbles:true}))}>
+            <Ellipsis/>
+          </button>}
           <VolumeExport state={state} png={async () => {
-            const design = canvas.current?.querySelector<HTMLCanvasElement>(".cad canvas, .wave-plot canvas");
+            const design = canvas.current?.querySelector<HTMLCanvasElement>(".cad canvas");
             if (design) {
               const a = document.createElement("a");
               a.href = captureScene(design,appearance.paper?3000:2160).toDataURL();
@@ -362,7 +371,7 @@ export function VolumeCanvas({ state }: { state: Props }) {
                 pen.fillText(p.name + "  ·  " + (boxed ? "Clipping box" : view), 42, 48, 1650);
                 pen.font = "22px system-ui";
                 pen.fillStyle = light ? "#435972" : "#a8c6df";
-                const quantity = viewing && field ? field.name + " (" + field.unit + ")" : p.size.join(" × ") + " µm";
+                const quantity = view==="Wavefield" ? "λ₀ "+p.wavelength+" µm · "+p.size.join(" × ")+" µm" : viewing && field ? field.name + " (" + field.unit + ")" : p.size.join(" × ") + " µm";
                 const extra = view==="Deformation" ? " · Displacement ×"+numeric(trueScale?1:amplification,4)
                   : timeline ? " · "+numeric(timeline.duration*frame/lastFrame,6)+" ns"
                   : view === "Surface" && options.paths && flow ? "  ·  " + flow.name + " lines" : "";
@@ -378,7 +387,7 @@ export function VolumeCanvas({ state }: { state: Props }) {
                 pen.drawImage(plot, 0, 90, 1800, 1260);
                 const anchor = document.createElement("a");
                 anchor.href = sheet.toDataURL("image/png");
-                anchor.download = p.name + "-" + view + ".png";
+                anchor.download = p.name + "-" + (view==="Wavefield"?"wavefield":view) + ".png";
                 anchor.click();
               } catch {
                 fail("Could not export this plot.");

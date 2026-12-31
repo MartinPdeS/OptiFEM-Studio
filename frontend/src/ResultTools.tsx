@@ -1,3 +1,4 @@
+import {ResultSlot, useResultsDock} from "./ResultsPanel";
 import { AnalysisTabs } from "../vendor/scientific-studio/components";
 import { fieldRange } from "./fieldScale";
 import { formatQuantity } from "./quantities";
@@ -39,7 +40,7 @@ export function Swipe() {
   );
 }
 
-export function AnalysisDrawer({
+export function MeasurementPanel({
   panels,
   active,
   select,
@@ -49,9 +50,17 @@ export function AnalysisDrawer({
   select: (name: string) => void;
 }) {
   const visible = Object.keys(panels).filter((key) => panels[key]);
+  const docked=useResultsDock();
   return (
     <section className="results-drawer">
-      <AnalysisTabs items={visible} active={visible.includes(active)?active:""} select={select}/>
+      {docked ? <>
+        <ResultSlot name="measureTools"><div className="measure-tools" role="group" aria-label="Measurements">
+          {visible.map(name=><button type="button" key={name} aria-expanded={name===active}
+            onClick={()=>select(name===active?"":name)}>{name}</button>)}
+        </div></ResultSlot>
+        {visible.includes(active) && <div className="drawer-bar"><h3>{active}</h3>
+          <button type="button" aria-label="Collapse results" onClick={()=>select("")}>×</button></div>}
+      </> : <AnalysisTabs items={visible} active={visible.includes(active)?active:""} select={select}/>}
       {visible.includes(active) && (
         <div className="drawer-body" key={active}>
           {panels[active]}

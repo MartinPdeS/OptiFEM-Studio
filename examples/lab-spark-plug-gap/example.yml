@@ -1,0 +1,253 @@
+schema_version: 2
+catalog_order: 331
+new: true
+name: Spark plug gap
+category: Electrical
+description: Engineering showcase · Inspect field concentration between the center
+  electrode and the return strap before discharge.
+kind: volume
+thumbnail: thumbnail.webp
+thumbnail_caption: Potential
+visualization:
+  default: solution
+  plots:
+    solution:
+      mesh: true
+      mesh_opacity: 0.08
+      field: Potential
+      display: Slice
+      axis: 2
+      position: 0.52
+      palette: Viridis
+      direction:
+      - 0.27
+      - -0.55
+      - 1.55
+      up: z
+      zoom: 1.14
+      opacity: 0.36
+validation:
+  finite_fields: true
+  required_fields:
+  - Potential
+  metrics:
+  - name: Stored energy (J)
+    expected: 2.5207424024103657e-15
+    tolerance: 2.5207424024103658e-17
+model:
+  project_format_version: 3
+  name: Spark plug gap
+  size_micrometers:
+  - 900
+  - 600
+  - 120
+  grid:
+  - 22
+  - 16
+  - 4
+  physics: static
+  background_material:
+    refractive_index: 1
+    loss: 0
+    thermal_conductivity: 1.4
+    volumetric_heat_source: 0
+    electrical_conductivity: 1
+    relative_permittivity: 1
+  items:
+  - name: Plug sleeve
+    kind: box
+    operation: layer
+    center_micrometers:
+    - 0
+    - -172
+    - 0
+    size_micrometers:
+    - 208
+    - 248
+    - 120
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 1.4
+      volumetric_heat_source: 0
+      electrical_conductivity: 1
+      relative_permittivity: 9
+    points: []
+  - name: Anode
+    kind: box
+    operation: layer
+    center_micrometers:
+    - 0
+    - -169
+    - 0
+    size_micrometers:
+    - 90
+    - 262
+    - 120
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 1.4
+      volumetric_heat_source: 0
+      electrical_conductivity: 1
+      relative_permittivity: 2
+    points: []
+  - name: Cathode
+    kind: box
+    operation: layer
+    center_micrometers:
+    - 0
+    - 144
+    - 0
+    size_micrometers:
+    - 366
+    - 50
+    - 120
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 1.4
+      volumetric_heat_source: 0
+      electrical_conductivity: 1
+      relative_permittivity: 2
+    points: []
+  - name: Ceramic ridge -1
+    kind: box
+    operation: layer
+    center_micrometers:
+    - -175
+    - -214
+    - 0
+    size_micrometers:
+    - 140
+    - 110
+    - 120
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 1.4
+      volumetric_heat_source: 0
+      electrical_conductivity: 1
+      relative_permittivity: 7
+    points: []
+  - name: Ceramic ridge 1
+    kind: box
+    operation: layer
+    center_micrometers:
+    - 175
+    - -214
+    - 0
+    size_micrometers:
+    - 140
+    - 110
+    - 120
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 1.4
+      volumetric_heat_source: 0
+      electrical_conductivity: 1
+      relative_permittivity: 7
+    points: []
+  - name: Strap stem
+    kind: box
+    operation: layer
+    center_micrometers:
+    - 160
+    - 40
+    - 0
+    size_micrometers:
+    - 44
+    - 170
+    - 120
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 1.4
+      volumetric_heat_source: 0
+      electrical_conductivity: 1
+      relative_permittivity: 60
+    points: []
+  voltage: 1
+  electrodes: x
+  sink: z_min
+  temperature: 293.15
+  absorbing_layer: 0
+  contacts:
+    terminal:
+      body: Anode
+      surface: true
+    ground:
+      body: Cathode
+      surface: true
+  compute: cpu
+  wavelength_micrometers: 1
+studies:
+- id: lab-spark-plug-gap
+  hint: Compare stored energy with peak field as the applied voltage increases.
+  order: 331
+  plan:
+    version: 1
+    title: Spark plug gap · voltage
+    method: Sweep
+    axes:
+    - key: voltage
+      low: 0.25
+      high: 2
+      count: 8
+      spacing: Linear
+    metric: Stored energy (J)
+    monitors:
+    - Peak |Electric field| (V/m)
+    goal: Minimize
+    target: 0
+    constraint: ''
+    direction: ≤
+    limit: 35000
+    seed: 42
+    draws: 12
+    plots:
+    - kind: Line
+      x: voltage
+      y: Stored energy (J)
+      widget: Model
+    - kind: Line
+      x: voltage
+      y: Stored energy (J)
+    - kind: Line
+      x: voltage
+      y: Stored energy (J)
+      widget: Model
+      view:
+        mode: Field
+        camera: iso
+        overlay: false
+        field: Potential
+        display: Slice
+        axis: 2
+        position: 0.52
+    - kind: Line
+      x: voltage
+      y: Peak |Electric field| (V/m)
+    layout: Grid
+refinement:
+  quantity: Stored energy (J)
+  levels:
+  - grid:
+    - 16
+    - 12
+    - 3
+    cells: 8550
+    value: 2.5410441065105854e-15
+  - grid:
+    - 22
+    - 16
+    - 4
+    cells: 16368
+    value: 2.5207424024103657e-15
+  - grid:
+    - 28
+    - 20
+    - 5
+    cells: 27300
+    value: 2.478344428645536e-15

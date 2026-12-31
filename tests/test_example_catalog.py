@@ -138,8 +138,11 @@ def test_catalog_images():
         assert "time" in models[name]["images"]
     for item in models.values():
         if item["model"].get("physics") == "solid":
-            assert item["motion"] == "deformation"
-            assert item["thumbnail_caption"] == "Displacement"
+            kind = item["model"].get("analysis", {}).get("kind")
+            assert item["motion"] == ("timeline" if kind == "impact" else "deformation")
+            captions = {"modes": "Mode shape", "buckling": "Mode shape", "harmonic": "Displacement amplitude",
+                        "plastic": "Plastic strain", "fatigue": "Cycle damage"}
+            assert item["thumbnail_caption"] == captions.get(kind, "Displacement")
     for name in ("Blank volume", "EME cavity", "Annular heater", "Elliptical fiber"):
         assert models[name]["motion"] is None
         assert "time" not in models[name]["images"]

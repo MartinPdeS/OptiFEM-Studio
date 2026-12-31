@@ -1,3 +1,4 @@
+import { GridCrop, type GridCropOptions, LayerControl } from "./views";
 import { palettes, meshPresets, meshAppearance, fieldDefaults, shellOpacity } from "./index";
 import { createPortal } from "react-dom";
 import {displayQuantity,parseQuantity} from "./index";
@@ -1103,6 +1104,7 @@ export function SolveAction({
 const numeric = (v:number) => String(+v.toPrecision(5));
 export function ScaleRange({
   values,
+  digits = 5,
   low,
   high,
   colors, scaleFactor, logFloor = 1e-6,
@@ -1114,6 +1116,7 @@ export function ScaleRange({
   reference,
 }: {
   values: number[];
+  digits?: number;
   low: number;
   high: number;
   colors: string[]; scaleFactor?: number; logFloor?: number;
@@ -1196,7 +1199,7 @@ export function ScaleRange({
         data-help={"Enter the " + label.toLowerCase() + " color limit in " + shown + "."}
       >
         {i ? (high < max ? "≥" : "") : effectiveLow > min ? "≤" : ""}
-        {numeric(value)}
+        {String(+value.toPrecision(Math.max(1,Math.min(10,Math.trunc(digits) || 5))))}
       </button>
     );
   });
@@ -1334,6 +1337,39 @@ export function SlicePlayback({shape,size,seek}: {
     orient={next=>{select(next);seek(next,indices[next])}} />;
 }
 
+type Weights = [number,number,number];
+/** Vertical handles match the piecewise-linear opacity shader. */
+export function OpacityEditor({value,change,colors,bins=[]}:{
+  value:Weights;change:(v:Weights)=>void;colors:readonly string[];bins?:number[];
+}){
+  const active=useRef<number|null>(null);
+  const edit=(event:React.PointerEvent<SVGSVGElement>)=>{
+    const rect=event.currentTarget.getBoundingClientRect();
+    if(event.type==="pointerdown"){
+      active.current=Math.min(2,Math.max(0,Math.round(((event.clientX-rect.left)*240/rect.width-10)/110)));
+      event.currentTarget.setPointerCapture(event.pointerId);
+    }
+    if(active.current===null)return;
+    const updated:Weights=[...value];
+    updated[active.current]=Math.max(0,Math.min(1,Math.round((70-(event.clientY-rect.top)*80/rect.height)/.6)/100));
+    change(updated);
+  };
+  return <div style={{display:"grid",gap:4}}>
+    <svg aria-label="Opacity curve" viewBox="0 0 240 80" style={{width:"100%",display:"block",background:"#101724",borderRadius:6,cursor:"ns-resize",touchAction:"none"}}
+      onPointerDown={edit} onPointerMove={edit} onLostPointerCapture={()=>{active.current=null}}>
+      {[10,40,70].map(y=><path key={y} stroke="#364156" d={"M10 "+y+"h220"}/>)}
+      {bins.map((v,i)=><rect key={i} x={10+220*i/bins.length} y={70-60*v} width={218/bins.length} height={60*v} fill="#506382"/>)}
+      <path d={"M10 70 "+value.map((v,i)=>"L"+(10+110*i)+" "+(70-60*v)).join(" ")+" L230 70"} fill="#f3a44830"/>
+      <polyline stroke="#ffba69" strokeWidth="2" fill="none" points={value.map((v,i)=>(10+110*i)+","+(70-60*v)).join(" ")}/>
+      {value.map((v,i)=><circle key={i} cx={10+110*i} cy={70-60*v} r="5" fill="#fff" stroke="#fd9f42"><title>{Math.round(v*100)}%</title></circle>)}
+    </svg>
+    <div style={{height:6,margin:"0 4%",background:"linear-gradient(90deg,"+colors.join(",")+")"}}/>
+    <div style={{display:"flex",gap:4,flexWrap:"wrap"}}>
+    {Object.entries({Soft:[0,.12,.48],Core:[0,.03,1],Halo:[.08,.55,.72]}).map(([name,v])=>
+      <button key={name} type="button" onClick={()=>change(v as Weights)}>{name}</button>)}
+    </div>
+  </div>
+}
 const fieldViews = {
   Surface:"Inspect the outer surface of the field.",
   Slice:"Read the field on a plane through the model.",
@@ -1353,7 +1389,7 @@ export type FieldAppearance = {
   normal?:PlaneNormal;
   nestedLevels?: boolean;
   isolines?: boolean;
-  ghost?:boolean; shellOpacity?:number; overlay?:boolean; meshOpacity?:number; meshColor?:string;
+  ghost?:boolean; shellBehind?:boolean; shellOpacity?:number; overlay?:boolean; meshOpacity?:number; meshColor?:string;
   contourLabels?:boolean; linked?:boolean; showMax?:boolean;
   density?:number; animate?:boolean; arrows?:number; probeSeeds?:boolean;
   paths?:boolean; sliceFlow?:boolean; local?:boolean;
@@ -1384,11 +1420,13 @@ export type FieldControlsProps = {
   mobility?:{value?:number;set:(value?:number)=>void};
   nodalDifference?:boolean;
   settingsHost?:Element;
+  inline?:boolean;
+  crop?:GridCropOptions;
 };
 
 // Canvas implementations retain the native sample representation. The same
 // control tree drives both React editors and the standalone browser adapter.
-export function FieldControls({view,select,appearance,change,capabilities,actions,mobility,nodalDifference,settingsHost,objects,limits,sampling,phase,stream}: FieldControlsProps) {
+export function FieldControls({view,select,appearance,change,capabilities,actions,mobility,nodalDifference,settingsHost,inline,crop,objects,limits,sampling,phase,stream}: FieldControlsProps) {
   const choices=(Object.keys(fieldViews) as FieldView[]).filter(key=>
     key==="Streamlines" ? capabilities.vectors : key==="Deformation" ? capabilities.displacement : true);
   const scalar=view!=="Streamlines" && view!=="Deformation";
@@ -1400,7 +1438,7 @@ export function FieldControls({view,select,appearance,change,capabilities,action
     <input type="checkbox" checked={!!appearance[key]} onChange={e=>change({[key]:e.target.checked})}/>
   </label>;
   const controls=<>
-    <PlotSettingsHeading/>
+    {!inline && <PlotSettingsHeading/>}
     <div className="studio-field-settings" id="colorTools">
     <details open><summary>Appearance</summary><div className="viewport-appearance">
       <label>Palette
@@ -1435,17 +1473,20 @@ export function FieldControls({view,select,appearance,change,capabilities,action
           }}/></label>)}
       {capabilities.surfaceRange&&view==="Surface"&&toggle("local","Surface range")}
     </div></details>
-    {(mesh||solids||!!objects?.length)&&<details open><summary>Geometry</summary><div className="viewport-appearance">
-      {mesh&&toggle("overlay","Mesh overlay")}
-      {mesh&&appearance.overlay&&<>
-        <label>Mesh opacity<input type="range" min="0" max="1" step=".01" value={opacity} onChange={e=>change({meshOpacity:+e.target.value})}/></label>
+    {(mesh||solids||!!objects?.length)&&<details open><summary>Layers</summary><div className="viewport-appearance">
+      {mesh&&<LayerControl label="Mesh overlay" visible={!!appearance.overlay} toggle={overlay=>change({overlay})}
+        opacity={opacity} opacityLabel="Mesh opacity" fade={meshOpacity=>change({meshOpacity})}>
         <label>Edge color<input type="color" aria-label="Mesh edge color" value={appearance.meshColor??style.meshColor}
           onChange={e=>change({meshColor:e.target.value})}/></label>
         <button type="button" onClick={()=>change({meshColor:undefined,meshOpacity:undefined})}>Reset mesh style</button>
-      </>}
-      {solids&&toggle("ghost","Transparent solids")}
-      {solids&&appearance.ghost&&<label>Shell opacity<input type="range" min=".01" max=".95" step=".01"
-        value={appearance.shellOpacity??shellOpacity(view)} onChange={e=>change({shellOpacity:+e.target.value})}/></label>}
+      </LayerControl>}
+      {solids&&<LayerControl label="Transparent solids" visible={!!appearance.ghost} toggle={ghost=>change({ghost})}
+        opacity={appearance.shellOpacity??shellOpacity(view)} opacityLabel="Shell opacity" minimum={.01} maximum={.95}
+        fade={shellOpacity=>change({shellOpacity})}/>}
+      {mesh && solids && appearance.overlay && appearance.ghost && view==="Slice" &&
+        <label>On top<select value={appearance.shellBehind?"mesh":"shell"} onChange={event=>change({shellBehind:event.target.value==="mesh"})}>
+          <option value="shell">Solid outlines</option><option value="mesh">Mesh overlay</option>
+        </select></label>}
       {objects?.map((group,i)=><details key={i} className="field-objects"><summary>{group.title} · {group.items.filter(item=>item.visible).length}/{group.items.length}</summary>
         <label>All geometry<input type="checkbox" checked={group.items.every(item=>item.visible)}
           ref={node=>{if(node)node.indeterminate=group.items.some(item=>item.visible)&&group.items.some(item=>!item.visible)}}
@@ -1485,6 +1526,7 @@ export function FieldControls({view,select,appearance,change,capabilities,action
         onChange={e=>change({nestedLevels:e.target.checked})}/></label>}
       {view==="Volume" && <>
         <div className="spread"><strong>Opacity weights</strong><button onClick={()=>change({transfer:undefined})}>Reset</button></div>
+        <OpacityEditor value={appearance.transfer??[0,.5,1]} colors={palettes[appearance.palette as keyof typeof palettes]??palettes.Viridis} change={transfer=>change({transfer})}/>
         {["Low","Middle","High"].map((label,i)=><label key={label}>{label}
           <input type="range" min={0} max={1} step={.01} value={(appearance.transfer??[0,.5,1])[i]}
             onChange={e=>{
@@ -1517,13 +1559,14 @@ export function FieldControls({view,select,appearance,change,capabilities,action
         {view==="Slice"&&capabilities.arrows&&<label>Direction arrows<select value={appearance.arrows??0} onChange={e=>change({arrows:+e.target.value})}>
           <option value={0}>Off</option><option value={6}>Sparse</option><option value={12}>Normal</option><option value={18}>Dense</option></select></label>}
       </div></details>}
+    {crop && <GridCrop crop={crop}/>}
     </div>
   </>;
   return <>
     <FieldViews choices={choices.map(key=>({label:key,help:fieldViews[key],active:key===view,run:()=>select(key)}))}/>
     {actions}
-    <PlotSettingsButton/>
-    {settingsHost ? createPortal(controls,settingsHost) :
+    {!inline && <PlotSettingsButton/>}
+    {settingsHost ? createPortal(controls,settingsHost) : inline ? null :
       <div popover="auto" role="dialog" aria-label="Plot settings" id="plot-settings">{controls}</div>}
   </>;
 }

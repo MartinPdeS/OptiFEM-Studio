@@ -1,0 +1,399 @@
+schema_version: 2
+catalog_order: 367
+new: true
+name: Power package lead frame
+category: Coupled
+description: Engineering showcase · Inspect Joule heating and expansion around a die
+  pad and parallel leads.
+kind: volume
+thumbnail: thumbnail.webp
+thumbnail_caption: Temperature
+visualization:
+  default: solution
+  plots:
+    solution:
+      field: Temperature
+      display: Deformation
+      axis: 2
+      position: 0.96
+      palette: Thermal
+      direction:
+      - 0.32
+      - -1
+      - 1.8
+      up: z
+      zoom: 1.15
+      cross: true
+      opacity: 0.16
+      paths: false
+      deformation_scale: 42
+validation:
+  finite_fields: true
+  required_fields:
+  - Temperature
+  metrics:
+  - name: Peak displacement (nm)
+    expected: 5243.166836062916
+    tolerance: 52.43166836062917
+model:
+  project_format_version: 3
+  name: Power package lead frame
+  size_micrometers:
+  - 6000
+  - 3600
+  - 600
+  grid:
+  - 16
+  - 10
+  - 4
+  physics: joule
+  background_material:
+    refractive_index: 1
+    loss: 0
+    thermal_conductivity: 2.2
+    volumetric_heat_source: 0
+    electrical_conductivity: 0.0001
+    relative_permittivity: 1
+    capacity: 1600000
+  items:
+  - name: Bus -1
+    kind: box
+    operation: layer
+    center_micrometers:
+    - -2600
+    - 0
+    - 240
+    size_micrometers:
+    - 800
+    - 3120
+    - 120
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 215
+      volumetric_heat_source: 0
+      electrical_conductivity: 20000000.0
+      relative_permittivity: 1
+      capacity: 1600000
+    points: []
+  - name: Bus 1
+    kind: box
+    operation: layer
+    center_micrometers:
+    - 2600
+    - 0
+    - 240
+    size_micrometers:
+    - 800
+    - 3120
+    - 120
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 215
+      volumetric_heat_source: 0
+      electrical_conductivity: 20000000.0
+      relative_permittivity: 1
+      capacity: 1600000
+    points: []
+  - name: Pad
+    kind: box
+    operation: layer
+    center_micrometers:
+    - 0
+    - 0
+    - 240
+    size_micrometers:
+    - 3000
+    - 2960
+    - 120
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 95
+      volumetric_heat_source: 0
+      electrical_conductivity: 12000000.0
+      relative_permittivity: 1
+      capacity: 1600000
+    points: []
+  - name: Lead -1.0
+    kind: box
+    operation: layer
+    center_micrometers:
+    - -1850
+    - -1272
+    - 240
+    size_micrometers:
+    - 700
+    - 320
+    - 120
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 26
+      volumetric_heat_source: 0
+      electrical_conductivity: 500000.0
+      relative_permittivity: 1
+      capacity: 1600000
+    points: []
+  - name: Lead -1.1
+    kind: box
+    operation: layer
+    center_micrometers:
+    - -1850
+    - -636
+    - 240
+    size_micrometers:
+    - 700
+    - 320
+    - 120
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 26
+      volumetric_heat_source: 0
+      electrical_conductivity: 500000.0
+      relative_permittivity: 1
+      capacity: 1600000
+    points: []
+  - name: Lead -1.2
+    kind: box
+    operation: layer
+    center_micrometers:
+    - -1850
+    - 0
+    - 240
+    size_micrometers:
+    - 700
+    - 320
+    - 120
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 26
+      volumetric_heat_source: 0
+      electrical_conductivity: 500000.0
+      relative_permittivity: 1
+      capacity: 1600000
+    points: []
+  - name: Lead -1.3
+    kind: box
+    operation: layer
+    center_micrometers:
+    - -1850
+    - 636
+    - 240
+    size_micrometers:
+    - 700
+    - 320
+    - 120
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 26
+      volumetric_heat_source: 0
+      electrical_conductivity: 500000.0
+      relative_permittivity: 1
+      capacity: 1600000
+    points: []
+  - name: Lead -1.4
+    kind: box
+    operation: layer
+    center_micrometers:
+    - -1850
+    - 1272
+    - 240
+    size_micrometers:
+    - 700
+    - 320
+    - 120
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 26
+      volumetric_heat_source: 0
+      electrical_conductivity: 500000.0
+      relative_permittivity: 1
+      capacity: 1600000
+    points: []
+  - name: Lead 1.0
+    kind: box
+    operation: layer
+    center_micrometers:
+    - 1850
+    - -1272
+    - 240
+    size_micrometers:
+    - 700
+    - 320
+    - 120
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 26
+      volumetric_heat_source: 0
+      electrical_conductivity: 500000.0
+      relative_permittivity: 1
+      capacity: 1600000
+    points: []
+  - name: Lead 1.1
+    kind: box
+    operation: layer
+    center_micrometers:
+    - 1850
+    - -636
+    - 240
+    size_micrometers:
+    - 700
+    - 320
+    - 120
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 26
+      volumetric_heat_source: 0
+      electrical_conductivity: 500000.0
+      relative_permittivity: 1
+      capacity: 1600000
+    points: []
+  - name: Lead 1.2
+    kind: box
+    operation: layer
+    center_micrometers:
+    - 1850
+    - 0
+    - 240
+    size_micrometers:
+    - 700
+    - 320
+    - 120
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 26
+      volumetric_heat_source: 0
+      electrical_conductivity: 500000.0
+      relative_permittivity: 1
+      capacity: 1600000
+    points: []
+  - name: Lead 1.3
+    kind: box
+    operation: layer
+    center_micrometers:
+    - 1850
+    - 636
+    - 240
+    size_micrometers:
+    - 700
+    - 320
+    - 120
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 26
+      volumetric_heat_source: 0
+      electrical_conductivity: 500000.0
+      relative_permittivity: 1
+      capacity: 1600000
+    points: []
+  - name: Lead 1.4
+    kind: box
+    operation: layer
+    center_micrometers:
+    - 1850
+    - 1272
+    - 240
+    size_micrometers:
+    - 700
+    - 320
+    - 120
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 26
+      volumetric_heat_source: 0
+      electrical_conductivity: 500000.0
+      relative_permittivity: 1
+      capacity: 1600000
+    points: []
+  voltage: 0.12
+  electrodes: x
+  sink: z_min
+  temperature: 298.15
+  absorbing_layer: 0
+  wavelength_micrometers: 1
+  structural:
+    young: 130
+    poisson: 0.3
+    clamp: x_min
+    expansion: 12
+    region_expansion: 19
+studies:
+- id: lab-power-package-lead-frame
+  hint: Compare delivered electrical power with the response under fixed cooling.
+  order: 367
+  plan:
+    version: 1
+    title: Power package lead frame · voltage
+    method: Sweep
+    axes:
+    - key: voltage
+      low: 0.03
+      high: 0.18
+      count: 8
+      spacing: Linear
+    metric: Peak displacement (nm)
+    monitors:
+    - Joule power (W)
+    goal: Minimize
+    target: 0
+    constraint: ''
+    direction: ≤
+    limit: 35000
+    seed: 42
+    draws: 12
+    plots:
+    - kind: Line
+      x: voltage
+      y: Peak displacement (nm)
+      widget: Model
+    - kind: Line
+      x: voltage
+      y: Peak displacement (nm)
+    - kind: Line
+      x: voltage
+      y: Peak displacement (nm)
+      widget: Model
+      view:
+        mode: Field
+        camera: iso
+        overlay: false
+        field: Displacement
+        display: Deformation
+        axis: 2
+        position: 0.96
+    - kind: Line
+      x: voltage
+      y: Joule power (W)
+    layout: Grid
+refinement:
+  quantity: Peak displacement (nm)
+  levels:
+  - grid:
+    - 12
+    - 8
+    - 3
+    cells: 5040
+    value: 4707.7653972495045
+  - grid:
+    - 16
+    - 10
+    - 4
+    cells: 8100
+    value: 5243.166836062916
+  - grid:
+    - 20
+    - 12
+    - 5
+    cells: 15840
+    value: 5371.486504800574

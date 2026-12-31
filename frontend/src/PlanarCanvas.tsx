@@ -13,7 +13,7 @@ export function PlanarCanvas({ state }: { state: Props }) {
     message,
     alternate, active, current, result, representation, bounds, p, field, map, compare, swipe, runId, view,
     focus, reference, timeMs, refMs, timeline, timeNs, designListener, referenceFrame, index, cell,
-    smoothMap, contourLabels, scaleBar, contours, profile, placingProbe, path, drawPath, mode, setContext,
+    mapLayers, smoothMap, contourLabels, scaleBar, contours, profile, placingProbe, path, drawPath, mode, setContext,
     ids, pick, edge, choose, highlight, inspect, target, setRegion, measuring, read, node, setDimension, fit, tool,
     snap, light, zoom, other, low, high, useLog, grid, labels, outlines, vectors, texture, flowLines, vector,
     setMeasurement, drawer, openDrawer, zoomTo, point, vertical, overlay, busy, singleSolve, update, probe,
@@ -54,8 +54,11 @@ export function PlanarCanvas({ state }: { state: Props }) {
             preview={candidate=>designListener.current?.(candidate)}
             channelFrame={ref ? referenceFrame : index}
             meshRegion={view==="mesh" ? target : undefined}
+            integralLabel={!ref && view==="result" && drawer==="Integrals" && state.measurement.run===runId
+              ? state.measurement.label : undefined}
             selectedCell={cell}
             smoothMap={smoothMap && current?.unit!=="rad"}
+            mapLayers={mapLayers}
             contourLabels={contourLabels}
             scaleBar={scaleBar}
             contours={contours}
@@ -64,10 +67,17 @@ export function PlanarCanvas({ state }: { state: Props }) {
             path={profile ? path : null}
             drawPath={drawPath}
             materialsOnly={mode === "Materials"}
+            dropMaterial={!busy && !p.equations && !p.flow ? (from,to)=>{
+              const material = from===-1 ? p.bg : p.items[from]?.mat;
+              if(!material || !p.items[to] || p.items[to].locked) return;
+              state.edit(d=>{d.items[to].mat={...structuredClone(material),q:d.items[to].mat.q}});
+              pick([to],false);
+            } : undefined}
             context={mode === "Geometry" ? (x,y) => setContext([Math.max(0, Math.min(innerWidth-190,x)),Math.max(0, Math.min(innerHeight-210,y))]) : undefined}
             ids={ids}
             pick={pick}
             face={edge}
+            revealPhysics={() => state.setPanelOpen(true, "Physics")}
             edge={(i) => {
               if (p.equations || (!p.physics.heat && !p.physics.optical && p.physics.electric === "off")) return;
               choose("boundary");

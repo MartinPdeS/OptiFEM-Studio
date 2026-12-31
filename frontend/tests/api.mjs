@@ -1,8 +1,58 @@
 import { build } from "esbuild";
 const built = await build({
   stdin: {
-    contents:
-      'export {importStudyYaml, exportStudyYaml, readPlan} from "./src/studyPlan"; export * from "./src/evaluation"; export * from "./src/diagnostics"; export {selectionDraft} from "./src/geometry"; export {designFront} from "./src/studyAlgorithms"; export {frameVolume} from "./src/framing"; export * from "./src/results/electromagnetics"; export * from "./src/waveLayers"; export * from "./src/engineering"; export * from "./src/polygonSnap"; export * from "./src/results/playback"; export * from "./src/geometry"; export {spectrum,distribution,polarization} from "./src/statistics"; export { tutorials } from "./src/tutorials"; export { flagships } from "./src/flagships"; export {catalog as references, sample, opticalRange, unavailable, applyReference, assignVolume} from "./src/materials/library"; export * from "./src/threshold"; export * from "./src/spectra"; export * from "./src/designStudy"; export * from "./src/studyScale"; export {samples as studySamples,propose,customList,linkInputs,passes} from "./src/studyAlgorithms"; export * from "./src/layoutImport"; export * from "./src/network"; export * from "./src/designSolid"; export * from "./src/planarIndex"; export * from "./src/checks"; export * from "./src/quality"; export * from "./src/meshPreview"; export * from "./src/recovery"; export {openArchive} from "./src/archive"; export * from "./src/solver"; export * from "./src/measureStudy"; export * from "./src/inspection"; export * from "./src/stepBoxes"; export {isosurface,volumeFigure} from "./src/volumeView"; export * from "./src/fieldScale"; export * from "./src/quantities"; export * from "./src/derived"; export * from "./src/project3"; export * from "./src/parameters"; export * from "./src/model"; export * from "./src/catalog"; export * from "./src/examplePreviews"; export * from "./src/solid"; export * from "./src/surfaces"; export {boxSection, extremePoint, displayField,section, meshFaces, meshEdges} from "./src/tetra"',
+    contents: `
+      export { ResultStream } from "./src/delivery";
+      export {compareMeasurements} from "./src/validation";
+      export {importStudyYaml, exportStudyYaml, readPlan} from "./src/studyPlan";
+      export * from "./src/evaluation";
+      export * from "./src/diagnostics";
+      export {selectionDraft} from "./src/geometry";
+      export {designFront} from "./src/studyAlgorithms";
+      export {frameVolume} from "./src/framing";
+      export * from "./src/results/electromagnetics";
+      export * from "./src/waveLayers";
+      export * from "./src/engineering";
+      export * from "./src/polygonSnap";
+      export * from "./src/results/playback";
+      export * from "./src/geometry";
+      export {spectrum,distribution,polarization} from "./src/statistics";
+      export { tutorials } from "./src/tutorials";
+      export { flagships } from "./src/flagships";
+      export {catalog as references, sample, opticalRange, unavailable, applyReference, assignVolume} from "./src/materials/library";
+      export * from "./src/threshold";
+      export * from "./src/spectra";
+      export * from "./src/designStudy";
+      export * from "./src/studyScale";
+      export {samples as studySamples,propose,customList,linkInputs,passes} from "./src/studyAlgorithms";
+      export * from "./src/layoutImport";
+      export * from "./src/network";
+      export * from "./src/designSolid";
+      export * from "./src/planarIndex";
+      export * from "./src/checks";
+      export * from "./src/quality";
+      export * from "./src/meshPreview";
+      export * from "./src/recovery";
+      export {openArchive} from "./src/archive";
+      export * from "./src/solver";
+      export * from "./src/measureStudy";
+      export * from "./src/inspection";
+      export * from "./src/stepBoxes";
+      export {isosurface,volumeFigure} from "./src/volumeView";
+      export * from "./src/fieldScale";
+      export * from "./src/quantities";
+      export * from "./src/derived";
+      export * from "./src/project3";
+      export * from "./src/parameters";
+      export * from "./src/model";
+      export * from "./src/catalog";
+      export * from "./src/examplePreviews";
+      export * from "./src/solid";
+      export * from "./src/surfaces";
+      export {boxSection, extremePoint, displayField,section, meshFaces, meshEdges} from "./src/tetra";
+      export { projectView, requestedViews, resolveStudyView, viewBytes } from "./src/studyStorage";
+      export { readingLabel, splitStudyPlan } from "./src/studyPresentation";
+    `,
     resolveDir: process.cwd(),
   },
   bundle: true,
@@ -10,9 +60,10 @@ const built = await build({
   write: false,
 });
 export const {
-  describeFailure, guidanceText, SolverError, importStudyYaml, exportStudyYaml, readPlan, compareModes, auditRun, integrateField, lineReadings, selectionDraft, designFront,
+  projectView, requestedViews, resolveStudyView, viewBytes, readingLabel, splitStudyPlan,
+  compareMeasurements, ResultStream, resolveGeometry, describeFailure, guidanceText, SolverError, importStudyYaml, exportStudyYaml, readPlan, compareModes, auditRun, integrateField, lineReadings, selectionDraft, designFront,
   frameVolume, studyLabels, studyScale, gridAxis, studySamples, propose, customList, linkInputs, passes,
-  waveComponents, signedSurfaces, validWaveSettings, temReference, redistributedPower, scatteredElectric,
+  apertureArea, phaseZero, waveComponents, signedSurfaces, validWaveSettings, temReference, redistributedPower, scatteredElectric,
   energyDensity, energyMaterials, projectField, samples, modeSummary, powerFlow,
   resonance, stages, wakeReading, assessSolution, spectrum, distribution, polarization, tutorials, flagships, SweepQueue, references, sample, opticalRange, unavailable, applyReference, assignVolume,
   sampledOptimum, designCases, scoreDesign, constrainProfile, validProfile, extendEnd, nextDesign, finishVertex, cornerProfile, volumeAbove, parseSpectrum, opticalSample, rankDesigns, dispersionRows, tolerancePairs, importLayout, exportLayout, readNetwork, writeNetwork, polygonBounds,
@@ -26,7 +77,7 @@ export const {
   triangleArea,
   derive,
   parameterInputs, expressions, geometry, bindDimension, constrain, dimensionInput, EditHistory, stretchFace,
-  prepare, memorySized, geometryColors,
+  prepare, geometryColors,
   scatteringCheck,
   wavelengthGrid,
   assign,

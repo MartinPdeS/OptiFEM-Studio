@@ -4,6 +4,8 @@ from collections.abc import Callable
 from dataclasses import dataclass, replace
 from time import perf_counter
 import numpy as np
+from ._inputs import _number
+from ._feedback import solve_feedback
 from .physical_checks import HeatChecks, capacity_rate, electrical_checks
 from .storage import destination, samples as output_samples
 import OptiFEM
@@ -31,13 +33,6 @@ class _PlanarStudy:
     boundaries: dict
     progress: Callable | None
     result: dict
-
-
-def _number(*, value, low=-1e18, high=1e18):
-    """Check a finite JSON scalar within the editor's inclusive range."""
-    if type(value) not in (int, float) or not low <= value <= high:
-        raise ValueError(f"Enter a number from {low:g} to {high:g}.")
-    return value
 
 
 def _medium(*, data):
@@ -320,6 +315,22 @@ def calculate(*, project, solve, progress=None, branch=None, wavelength_sweep=Fa
     if type(passes) is not int or not 0 <= passes <= 8:
         raise ValueError("Choose zero to eight mesh quality passes.")
     labels = section.labels
+    if "analysis" in project:
+        from .physics import settings
+
+        kind, options = settings(project)
+        if kind in ("acoustic", "resonance") and options["rigid"]:
+            # The fitted interface becomes a natural (zero normal velocity) wall.
+            # Compact the air mesh so obstacle interiors leave no orphan unknowns.
+            air = labels == 0
+            if not air.any():
+                raise ValueError("Rigid inserts must leave air in the acoustic cavity.")
+            nodes, inverse = np.unique(space.cells[air].ravel(), return_inverse=True)
+            points = space.points[nodes]
+            if kind == "acoustic" and not np.isclose(points[:, 0].min(), -size[0] * 0.5e-6, rtol=1e-10, atol=1e-15):
+                raise ValueError("Leave part of the left wall open for the acoustic drive.")
+            space = OptiFEM.FunctionSpace(points=points, cells=inverse.reshape(-1, 3))
+            labels = labels[air]
     for level in range(passes + 1):
         triangles = space.points[space.cells]
         sides = np.roll(triangles, -1, axis=1) - triangles
@@ -385,6 +396,12 @@ def calculate(*, project, solve, progress=None, branch=None, wavelength_sweep=Fa
     result["seconds"] = perf_counter() - start
     if not solve:
         return result
+    if "analysis" in project:
+        from .physics import section_analysis
+
+        section_analysis(project, space, labels, result, progress)
+        result["seconds"] = perf_counter() - start
+        return result
     plan = project.get("workbench", {})
     if not isinstance(plan, dict):
         raise ValueError("Invalid workbench study.")
@@ -412,13 +429,35 @@ def calculate(*, project, solve, progress=None, branch=None, wavelength_sweep=Fa
         # Waveguide labels retain Boolean operand slots, while overrides
         # are numbered by material layers in both editors.
         layer_numbers = np.cumsum([0, *(op == "layer" for op in operations)])
+        history = []
         solved, means, residual = solve_equations(
             space=space,
             labels=layer_numbers[section.labels],
             equations=project["equations"],
             progress=progress,
             memory=memory,
+            history=history,
         )
+        if history:
+            timing = project["equations"][0]["evolution"]
+            store = destination.get()
+            if store is None and len(space.cells) * len(solved) * len(history) > HISTORY_SAMPLES:
+                raise ValueError("Reduce field count, time steps or mesh resolution to store this history.")
+            ranges, series = [], []
+            for i, (_, unit, _) in enumerate(solved):
+                frames = []
+                low, high = np.inf, -np.inf
+                for j, state in enumerate(history):
+                    frame = state[i, space.cells].mean(axis=1)
+                    low, high = min(low, frame.min()), max(high, frame.max())
+                    if store is None:
+                        frames.append(frame.tolist())
+                    else:
+                        store.append(f"history-{i}", j * timing["duration"] / timing["steps"], frame, unit=unit)
+                ranges.append([float(low), float(high)])
+                if store is None:
+                    series.append(frames)
+            result["timeline"] = dict(duration=timing["duration"] * 1e9, samples=series, ranges=ranges)
         for name, unit, values in solved:
             fields.append(dict(name=name, unit=unit, values=output_samples(values[space.cells].mean(axis=1))))
         observables.extend(means)
@@ -582,19 +621,17 @@ def _solve_electrothermal(*, context: _PlanarStudy, joule, physics, start, time)
             result["seconds"] = perf_counter() - start
             return None
     if joule and physics["heat"] and project.get("feedback") is not None:
-        from OptiFEM.feedback import electrothermal
-
         if progress:
             progress(stage="Iterating resistivity and Joule heat")
-        default_slope = _number(value=project["feedback"], low=-1, high=1)
-        slopes = np.array(
-            [_number(value=material.get("alpha", default_slope), low=-1, high=1) for material in sources]
-        )[section.labels]
-        pair = electrothermal(electrical=electrical, thermal=thermal, resistivity_slope=slopes)
-        bias, temperature = pair.current, pair.temperature
-        metrics.extend(
-            [["Feedback iterations", str(len(pair.defects))], ["Temperature defect", f"{pair.defects[-1]:.3g} K"]]
+        bias, temperature, defects = solve_feedback(
+            electrical=electrical,
+            thermal=thermal,
+            materials=sources,
+            labels=section.labels,
+            default_slope=project["feedback"],
         )
+        result["temperatureDefects"] = defects
+        metrics.extend([["Feedback iterations", str(len(defects))], ["Temperature defect", f"{defects[-1]:.3g} K"]])
     else:
         if physics["electric"] != "off":
             bias = electrical.solve()

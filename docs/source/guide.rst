@@ -13,6 +13,8 @@ existing model, start with the :doc:`biaxial guide <biaxial>` or the
    2D Workbench <workbench>
    2D geometry and physics <drawing>
    3D geometry and physics <volume>
+   Engineering studies <engineering_analyses>
+   Energy and device studies <energy_devices>
    Materials and dispersion <materials>
    Optical presets <presets>
 

@@ -1,0 +1,142 @@
+name: Raspberry Pi 5 cooler study
+schema_version: 2
+catalog_order: 481
+new: true
+category: Heat transfer
+description: Follow heat from a 15 × 16 mm processor footprint into a pin bank. This
+  reconstruction uses the published cooler envelope and illustrative internals. Fixed
+  fin-tip temperatures approximate cooling. The fan is visual only.
+kind: volume
+thumbnail: thumbnail.webp
+thumbnail_caption: Temperature
+visualization:
+  default: solution
+  plots:
+    solution:
+      field: Temperature
+      palette: Marine
+      display: Surface
+      axis: 1
+      position: 0.5
+      direction:
+      - 0.45
+      - -1
+      - 0.93
+      up: z
+      zoom: 1.07
+validation:
+  finite_fields: true
+  required_fields:
+  - Temperature
+  - Heat flux
+  metrics:
+  - name: Peak above sink (K)
+    expected: 15.41169
+    tolerance: 0.01
+model:
+  project_format_version: 3
+  name: Raspberry Pi 5 cooler study
+  size_micrometers:
+  - 63500
+  - 42500
+  - 13700
+  grid:
+  - 10
+  - 10
+  - 10
+  physics: heat
+  background_material:
+    refractive_index: 1
+    loss: 0
+    thermal_conductivity: 165
+    volumetric_heat_source: 16000000
+    electrical_conductivity: 1
+    relative_permittivity: 1
+  fitted_regions:
+  - name: Base plate
+    material_name: Aluminium plate
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 165
+      volumetric_heat_source: 0
+      electrical_conductivity: 1
+      relative_permittivity: 1
+  - name: Pin bank
+    material_name: Aluminium pins
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 165
+      volumetric_heat_source: 0
+      electrical_conductivity: 1
+      relative_permittivity: 1
+  items: []
+  voltage: 0.01
+  electrodes: x
+  sink: z_max
+  temperature: 293.15
+  absorbing_layer: 0
+  wavelength_micrometers: 1
+  hardware_design: picooler
+studies:
+- id: picooler-heating
+  hint: Follow heat from a 15 × 16 mm processor footprint into a pin bank. This reconstruction
+    uses the published cooler envelope and illustrative internals. Fixed fin-tip temperatures
+    approximate cooling. The fan is visual only.
+  order: 481
+  plan:
+    version: 1
+    title: Raspberry Pi 5 cooler study · Internal heating
+    method: Sweep
+    axes:
+    - key: Internal heating
+      low: 4000000.0
+      high: 24000000.0
+      count: 5
+      spacing: Linear
+    metric: Peak above sink (K)
+    monitors:
+    - Peak temperature (K)
+    goal: Minimize
+    target: 0
+    constraint: ''
+    direction: ≤
+    limit: 0
+    seed: 42
+    draws: 12
+    plots:
+    - kind: Line
+      x: Internal heating
+      y: Peak above sink (K)
+      widget: Model
+      view:
+        mode: Field
+        camera: iso
+        field: Temperature
+        display: Surface
+        axis: 1
+        position: 0.5
+        overlay: false
+        palette: Marine
+    - kind: Line
+      x: Internal heating
+      y: Peak above sink (K)
+    - kind: Line
+      x: Internal heating
+      y: Peak temperature (K)
+      widget: Model
+      view:
+        mode: Field
+        camera: iso
+        field: Temperature
+        display: Surface
+        axis: 1
+        position: 0.5
+        overlay: false
+        palette: Marine
+    - kind: Line
+      x: Internal heating
+      y: Peak temperature (K)
+    layout: Grid
+thumbnail_motion: rotate

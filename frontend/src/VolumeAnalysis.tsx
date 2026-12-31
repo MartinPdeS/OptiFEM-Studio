@@ -1,16 +1,16 @@
+import { ResultSlot } from "./ResultsPanel";
 import { PlaneOffset, ThresholdSlider } from "../vendor/scientific-studio/components";
 import { Evaluate } from "./EvaluationPanels";
 import { Distribution, Spectrum, Polarization } from "./Measurements";
 import { Timeline } from "./transient";
 import { Trace } from "./insights";
 import { formatIntegral, formatQuantity } from "./quantities";
-import { ConvergenceHistory, AnalysisDrawer } from "./ResultTools";
-import { Options } from "./options";
+import { ConvergenceHistory, MeasurementPanel } from "./ResultTools";
 import { ProbeInput, Integrals, Profile } from "./panels3";
-import { Play, Square } from "lucide-react";
+import { Pause, Play, Square } from "lucide-react";
 import { Group, ProbeActions } from "./controls";
 import { download, numeric } from "./model";
-import { extremePoint } from "./tetra";
+
 import { interpolate } from "./surfaces";
 import type { useVolumeWorkspace } from "./volume";
 
@@ -22,7 +22,7 @@ export function VolumeAnalysis({ state }: { state: Props }) {
     pick, range, logarithm, result, meshView, motion, cycling, cycle, amplification, trueScale,
     actual, imaginary, playingPhase, playPhase, phase, cutNormal, boxed, axes, axis, orient, configure,
     options, sample, move, level, threshold, levelMin, levelMax, above, drawer, openDrawer, probes, trace,
-    min, max, placingProbe, setPlacingProbe, selectArea, outline, traceSegment, inspect, setBounds,
+    min, max, placingProbe, setPlacingProbe, selectArea, outline, traceSegment, inspect,
     setProbes, reference, companion, triangle, sliceTotal, areaSelection, region, changeSavedRegion
   } = state;
   const selectAxis = (i:number) => {
@@ -33,37 +33,33 @@ export function VolumeAnalysis({ state }: { state: Props }) {
     }else configure({ ...options, normal: undefined });
     orient(i);
   };
+  const deformationControls = (playing: boolean, toggle: () => void) => (
+    <ResultSlot name="playback">
+      <div className="deformation-controls">
+        <button type="button" onClick={toggle}
+          data-help={timeline ? "Play the recorded displacement frames." : "Cycle between the undeformed and solved shapes. This is a static preview, not a time-dependent vibration."}>
+          {playing ? (timeline ? <Pause/> : <Square/>) : <Play/>}
+          {playing ? (timeline ? "Pause deformation" : "Stop deformation") : "Play deformation"}
+        </button>
+        {amplification > 1 && <button type="button" aria-pressed={trueScale} onClick={()=>actual(!trueScale)}
+          data-help="Toggle actual displacement and magnification. Colors always show solved values.">
+          {trueScale ? "True scale" : numeric(amplification,3)+"×"}
+        </button>}
+      </div>
+      <small>{timeline ? "Recorded displacement" : "Static displacement preview"}</small>
+    </ResultSlot>
+  );
+  const deformation = view === "Deformation" && !!motion;
   return <>
+    {deformation && !timeline && deformationControls(cycling, () => cycle(!cycling))}
     {viewing && run?.data.timeline && (timeline ?
-      <Timeline allowExport={false} key={run.id+"-"+fieldIndex} volume light={light} title={p.name+" · "+field?.name+" ("+field?.unit+")"} duration={timeline.duration} last={lastFrame} index={frame} seek={seek}/> :
+      <Timeline playbackControls={deformation ? deformationControls : undefined} allowExport={false} key={run.id+"-"+fieldIndex} volume light={light} title={p.name+" · "+field?.name+" ("+field?.unit+")"} duration={timeline.duration} last={lastFrame} index={frame} seek={seek}/> :
       <small className="time-final">Final state · {numeric(run.data.timeline.duration)} ns
         <button onClick={()=>{pick(0);range(false);logarithm(false);if(view==="Streamlines")state.show("Slice");}}>
           Show {run.data.fields[0].name} playback
         </button>
       </small>)}
-    <div className="v-controls" data-mesh={view === "Mesh" || undefined} hidden={view === "Solids" || ((view === "Surface" || view==="Streamlines") && !seedPlane && !expanded)}>
-      {expanded && viewing && (
-        <Options
-          label="3D field"
-          value={fieldIndex}
-          onPick={nextValue => pick(+nextValue)}
-        >
-          {result!.fields.map((f, i) => (
-            <option key={i} value={i}>
-              {f.name} · {f.unit}
-            </option>
-          ))}
-        </Options>
-      )}
-      {view==="Deformation" && motion && <>
-        <button aria-label={cycling?"Stop deformation":"Animate deformation"} aria-pressed={cycling} onClick={()=>cycle(!cycling)}
-          data-help="Cycle between the undeformed and solved shapes. This illustrates a static displacement, not a time-dependent vibration.">
-          {cycling?<Square/>:<Play/>} Deformation
-        </button>
-        {amplification>1 && <button aria-pressed={trueScale} onClick={()=>actual(!trueScale)} data-help="Toggle actual displacement and magnification. Colors always show solved values.">
-          {trueScale?"True scale":numeric(amplification,3)+"×"}
-        </button>}
-      </>}
+    <ResultSlot name="plane"><div className="v-controls" data-mesh={view === "Mesh" || undefined} hidden={(deformation && !imaginary) || view === "Solids" || ((view === "Surface" || view==="Streamlines") && !seedPlane && !imaginary)}>
       {imaginary && <button aria-pressed={playingPhase} aria-label={playingPhase?"Pause phase":"Play phase"}
         data-help="Rotate the complex field through one cycle at a fixed color scale. Raw exports retain both solved components."
         onClick={()=>playPhase(!playingPhase)}>{playingPhase?<Square/>:<Play/>} {phase}°</button>}
@@ -96,8 +92,8 @@ export function VolumeAnalysis({ state }: { state: Props }) {
           </output>}
         </>
       )}
-    </div>
-    {viewing && field && result && run && <AnalysisDrawer active={drawer} select={openDrawer}
+    </div></ResultSlot>
+    {viewing && field && result && run && <MeasurementPanel active={drawer} select={openDrawer}
       panels={{
         Convergence:run.data.refinement && <ConvergenceHistory study={run.data.refinement}/>,
         Evaluate:<Evaluate key={run.id+"-"+fieldIndex} model={run.project} data={state.inspectorData!} index={fieldIndex}/>,
@@ -120,18 +116,7 @@ export function VolumeAnalysis({ state }: { state: Props }) {
                   outline(null);
                   traceSegment([]);
                 }}
-                locate={value => {
-                  const at = extremePoint(run.data, field, value);
-                  if (!at) return;
-                  inspect(at);
-                  if (boxed) setBounds(undefined);
-                  if (view === "Slice" || view === "Clip") {
-                    const n = options.normal;
-                    const fraction = n ? n.reduce((sum,v,k) => sum + v*at[k],0) /
-                      n.reduce((sum,v,k) => sum + Math.abs(v)*p.size[k],0) : at[axis]/p.size[axis];
-                    move(Math.max(view === "Clip" ? 0.001 : 0, Math.min(1, fraction + 0.5)));
-                  }
-                }}
+                locate={expanded ? state.locateExtreme : undefined}
               />}
                   {field && <ProbeInput key={"probe-"+run.id} size={p.size} add={inspect} />}
                   {field &&

@@ -1,4 +1,4 @@
-import { requestedViews, projectView, type StudyData } from "./studyStorage";
+import { requestedViews, projectView, resolveStudyView, type StudyData } from "./studyStorage";
 import { derive } from "./derived";
 import { passes, propose, sequential, type Sample } from "./studyAlgorithms";
 import { studyAdapter, type Plan, type StudyAdapter, type Readings } from "./studyPlan";
@@ -21,6 +21,8 @@ export type Run = {
   imported?: boolean;
   viewsIncomplete?: boolean;
 };
+export type RunSamples = { run: Run; rows: Sample[] };
+
 type Entry = { id: string; index: number; sample: Sample; data?: StudyData };
 type Job = { run: Run; controller: AbortController };
 export type RunSnapshot = {
@@ -426,8 +428,7 @@ export function enqueue(
             let evidence = hit?.evidence;
             if (hit && views.length) {
               const stored = await savedView(hit.id,hit.index).catch(() => undefined);
-              if (!stored || views.some(v => v.mode === "Field" &&
-                  !stored.fields.some(f => f.name === (v.field || stored.primaryField || stored.fields[0]?.name)))) metrics = undefined;
+              if (!stored || !views.every(view => resolveStudyView(stored, view).ready)) metrics = undefined;
               else data = projectView(stored,views);
             }
             if (

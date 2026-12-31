@@ -165,7 +165,7 @@ How stiff should a bonded insert be?
 
 In **Overmolded dovetail joint**, a polymer transfers load between a flared
 insert and a fork. Both **Surface** and **Deformation** isolate the inserts.
-Choose **Deformation** and **Animate deformation** to see how the two
+Choose **Deformation** and **Play deformation** to see how the two
 parts move under load. The surrounding material, including the gap between
 inserts, is solid polymer and remains part of the calculation.
 Switch to **Slice** at mid-depth along Z to inspect stress in the polymer.

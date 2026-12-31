@@ -1,0 +1,274 @@
+schema_version: 2
+catalog_order: 303
+new: true
+name: Formula suspension wishbone
+category: Mechanics
+description: Engineering showcase · Follow the axial load path through two tapered
+  arms to the upright. Scaled extruded section.
+kind: volume
+thumbnail: thumbnail.webp
+thumbnail_caption: Displacement
+visualization:
+  default: solution
+  plots:
+    solution:
+      mesh: true
+      mesh_opacity: 0.08
+      field: Displacement
+      display: Deformation
+      axis: 1
+      position: 0.5
+      palette: Ocean
+      direction:
+      - 0.28
+      - -0.43
+      - 1.8
+      up: z
+      zoom: 1.09
+      deformation_scale: 6500
+validation:
+  finite_fields: true
+  required_fields:
+  - Displacement
+  - Von Mises stress
+  metrics:
+  - name: Peak displacement (nm)
+    expected: 3.3219179912305004
+    tolerance: 0.033219179912305004
+model:
+  project_format_version: 3
+  name: Formula suspension wishbone
+  size_micrometers:
+  - 1034.0
+  - 850.0
+  - 66
+  grid:
+  - 38
+  - 34
+  - 3
+  physics: solid
+  background_material:
+    refractive_index: 1
+    loss: 0
+    thermal_conductivity: 1.4
+    volumetric_heat_source: 0
+    electrical_conductivity: 1
+    relative_permittivity: 1
+  items:
+  - name: Web 1
+    kind: extrusion
+    operation: layer
+    center_micrometers:
+    - 0.0
+    - -200.03445661450138
+    - 0
+    size_micrometers:
+    - 1034.0
+    - 449.93108677099724
+    - 66
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 1.4
+      volumetric_heat_source: 0
+      electrical_conductivity: 1
+      relative_permittivity: 1
+    points:
+    - - -0.5
+      - -0.1666156120118325
+    - - -0.3697617670301881
+      - -0.1666156120118325
+    - - -0.1814332015982298
+      - 0.027591074283056405
+    - - -0.12765957446808512
+      - 0.13006166958648868
+    - - -0.12765957446808512
+      - 0.5
+    - - -0.09477756286266925
+      - 0.5
+    - - -0.09477756286266925
+      - 0.19272136884438895
+    - - 0.037395392544879
+      - 0.44458909929980794
+    - - 0.008317342355218416
+      - 0.5
+    - - 0.07336593582071982
+      - 0.5
+    - - 0.09493400251280537
+      - 0.45043378504991527
+    - - 0.09282517034790683
+      - 0.44458909929980794
+    - - 0.09493400251280537
+      - 0.4387444135497006
+    - - 0.07024149498199295
+      - 0.38199782826684114
+    - - 0.06769825918762085
+      - 0.3868441981279549
+    - - -0.043905032471196426
+      - 0.17417385497956195
+    - - -0.04289633660548986
+      - 0.17045195902569987
+    - - 0.22294340014306435
+      - 0.44458909929980794
+    - - 0.16920964031610142
+      - 0.5
+    - - 0.5
+      - 0.5
+    - - 0.5
+      - 0.3467963454899454
+    - - 0.33599553326395426
+      - 0.3467963454899454
+    - - -0.3500967117988395
+      - -0.3607102459857165
+    - - -0.3500967117988395
+      - -0.5
+    - - -0.5
+      - -0.5
+    mesh_size_micrometers: 30
+  - name: Web 2
+    kind: extrusion
+    operation: layer
+    center_micrometers:
+    - 0.0
+    - 224.96554338549862
+    - 0
+    size_micrometers:
+    - 1034.0
+    - 400.06891322900276
+    - 66
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 1.4
+      volumetric_heat_source: 0
+      electrical_conductivity: 1
+      relative_permittivity: 1
+    points:
+    - - -0.12765957446808512
+      - -0.2085887514772462
+    - - -0.18143320159822973
+      - -0.09334683994048654
+    - - -0.36976176703018804
+      - 0.12506459502356093
+    - - -0.5
+      - 0.12506459502356093
+    - - -0.5
+      - 0.5
+    - - -0.3500967117988395
+      - 0.5
+    - - -0.3500967117988395
+      - 0.3433500121419377
+    - - 0.33599553326395426
+      - -0.45233592864015526
+    - - 0.5
+      - -0.45233592864015526
+    - - 0.5
+      - -0.5
+    - - 0.16920964031610142
+      - -0.5
+    - - -0.042896336605489915
+      - -0.254013042696737
+    - - -0.04390503247119648
+      - -0.25819881328774325
+    - - 0.06769825918762085
+      - -0.4973751038033358
+    - - 0.07024149498199295
+      - -0.4919247116673765
+    - - 0.07336593582071982
+      - -0.5
+    - - 0.008317342355218416
+      - -0.5
+    - - -0.09477756286266925
+      - -0.27905797728213466
+    - - -0.09477756286266925
+      - -0.5
+    - - -0.12765957446808512
+      - -0.5
+    mesh_size_micrometers: 30
+  voltage: 2
+  electrodes: x
+  sink: z_min
+  temperature: 293.15
+  absorbing_layer: 0
+  wavelength_micrometers: 1
+  solid:
+    young: 70
+    poisson: 0.31
+    contrast: 1
+    clamp: x_min
+    face: x_max
+    traction: -0.33
+    stop: null
+    gap: 0.3
+    penalty: 50
+    steps: 1
+    freestanding: true
+studies:
+- id: lab-formula-suspension-wishbone
+  hint: Compare stress and displacement under a distributed end load.
+  order: 303
+  plan:
+    version: 1
+    title: Formula suspension wishbone · Traction
+    method: Sweep
+    axes:
+    - key: Traction
+      low: -1.24
+      high: -0.08
+      count: 8
+      spacing: Linear
+    metric: Peak displacement (nm)
+    monitors:
+    - Peak von Mises (MPa)
+    goal: Minimize
+    target: 0
+    constraint: ''
+    direction: ≤
+    limit: 35000
+    seed: 42
+    draws: 12
+    plots:
+    - kind: Line
+      x: Traction
+      y: Peak displacement (nm)
+      widget: Model
+    - kind: Line
+      x: Traction
+      y: Peak displacement (nm)
+    - kind: Line
+      x: Traction
+      y: Peak displacement (nm)
+      widget: Model
+      view:
+        mode: Field
+        camera: iso
+        overlay: false
+        field: Displacement
+        display: Deformation
+        axis: 1
+        position: 0.5
+    - kind: Line
+      x: Traction
+      y: Peak von Mises (MPa)
+    layout: Grid
+refinement:
+  quantity: Peak displacement (nm)
+  levels:
+  - grid:
+    - 28
+    - 26
+    - 2
+    cells: 4062
+    value: 3.323712302737611
+  - grid:
+    - 38
+    - 34
+    - 3
+    cells: 8109
+    value: 3.3219179912305004
+  - grid:
+    - 48
+    - 42
+    - 4
+    cells: 13896
+    value: 3.324983670460731

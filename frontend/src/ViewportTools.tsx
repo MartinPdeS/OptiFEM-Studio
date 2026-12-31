@@ -2,7 +2,7 @@ import { bindCommands } from "../vendor/scientific-studio";
 import { useEffect, useRef, useState } from "react";
 import { Choice, Modal, NumberBox } from "./controls";
 import { pattern } from "./inspection";
-import type { Body, Volume } from "./solid";
+import type { ArrayFeature, Body, Volume } from "./solid";
 
 export function PatternDialog({
   model,
@@ -12,10 +12,11 @@ export function PatternDialog({
 }: {
   model: Volume;
   index: number;
-  create: (copies: Body[]) => void;
+  create: (copies: Body[], feature?:ArrayFeature) => void;
   close: () => void;
 }) {
   const source = model.items[index];
+  const [linked,link]=useState(false);
   const [mode,setMode]=useState("grid");
   const [axis,setAxis]=useState(0);
   const [offset,setOffset]=useState(0);
@@ -92,12 +93,19 @@ export function PatternDialog({
           </>
         )}
         </>}
+        <label><input type="checkbox" checked={linked} onChange={event=>link(event.target.checked)}/> Link geometry to original</label>
+        {linked && <small>Edit the original to rebuild copies. Detach in Feature history to edit copies separately.</small>}
         {error && <p role="alert">{error}</p>}
         <button
           className="primary"
           disabled={!!error}
           onClick={() => {
-            create(copies);
+            const feature = linked ? {
+              seed:source.selectionId??crypto.randomUUID(),
+              members:copies.map(copy=>copy.selectionId=crypto.randomUUID()),
+              columns,rows,dx,dy,circular,cx,cy,mirror:mirror?{axis,offset}:undefined
+            } : undefined;
+            create(copies,feature);
             close();
           }}
         >

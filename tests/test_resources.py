@@ -93,3 +93,13 @@ def test_grid_budget(monkeypatch):
         grid(model,{"w":count()})
     monkeypatch.setenv("OPTIFEM_MAX_CASES","10001")
     assert len(grid(model,{"w":range(10001)})["cases"]) == 10001
+
+
+@pytest.mark.parametrize("scale, cost", [(16000, 131072), (40000, 65536)])
+@pytest.mark.parametrize("memory", [512, 4096, 32768])
+def test_direct_volume_budget(scale, cost, memory):
+    """Check both sides of the sparse fill transition without a large allocation."""
+    from optifem_studio._resources import VolumeBudget
+
+    plan = VolumeBudget(memory=memory, bytes_per_cell=cost, direct_scale=scale)
+    assert plan.estimate(plan.capacity) <= memory < plan.estimate(plan.capacity + 1)

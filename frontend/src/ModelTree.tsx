@@ -1,3 +1,4 @@
+import { FeatureHistory } from "./FeatureHistory";
 import { TreeHeader } from "../vendor/scientific-studio/components";
 import { SelectionEditor } from "./SelectionEditor";
 import { useState, useRef } from "react";
@@ -14,7 +15,7 @@ import {
 import type { Project } from "./model";
 import type { Volume } from "./solid";
 import type { Mode } from "./modes";
-import type { useStudyBook } from "./StudyBuilder";
+import type { useStudyBook } from "./StudyEntry";
 import { CompareModels, type Snapshot } from "./CompareModels";
 import "./modelTree.css";
 
@@ -212,6 +213,7 @@ export function ModelTree({
               );
             })}
           </details>
+          {model.format===3 && !!model.items.length && <FeatureHistory model={model} busy={busy} commit={commit}/>}
           <details open={mode === "Geometry"}>
             <summary>
               <Boxes />

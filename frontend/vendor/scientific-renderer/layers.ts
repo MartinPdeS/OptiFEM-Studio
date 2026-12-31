@@ -24,7 +24,7 @@ export type Layer =
       name?: string;
       meta?: number;
     }
-  | { type: "volume"; samples: Float32Array; dimensions: Vec; scale: Scale; threshold: number; transfer?: Vec; extinction?: number; plane?: [number,number,number,number] };
+  | { type: "volume"; quadrature?: Float32Array; samples: Float32Array; dimensions: Vec; scale: Scale; threshold: number; transfer?: Vec; extinction?: number; plane?: [number,number,number,number] };
 
 export function ramp(stops: Scale["stops"], t: number) {
   const i = stops.findIndex(([u]) => u >= t);
@@ -56,28 +56,74 @@ const rayShader = `
  uniform float threshold, extinction;
  uniform vec3 transfer;
  uniform vec4 cutPlane;
+ uniform int opticalMode, raySteps;
+ uniform float angle, decibels, gain, glow, fronts, brightness;
+ uniform sampler3D quadrature;
  varying vec3 local;
  void main(){
   vec3 direction=isOrthographic ? -vec3(viewMatrix[0][2],viewMatrix[1][2],viewMatrix[2][2]) : normalize(local-cameraPosition);
   vec3 start=local/span+.5;
   vec3 stepDir=direction/span;
   vec3 distances=(step(.0,stepDir)-start)/(stepDir+vec3(1.e-15));
+  distances=mix(vec3(1.e30),distances,greaterThan(abs(direction),vec3(1.e-7)));
   float lengthInside=min(distances.x,min(distances.y,distances.z));
   vec3 dims=vec3(textureSize(field,0));
   vec4 sum=vec4(0.);
-  for(int i=0;i<128;i++){
-    vec3 p=start+stepDir*lengthInside*((float(i)+.5)/128.);
-    if(dot(cutPlane,vec4((p-.5)*span,1.))<0.)continue;
-    float v=texture(field,(p*(dims-1.)+.5)/dims).r;
-    if(v<threshold) continue;
-    // Physical mode consumes nonnegative concentrations and an extinction
-    // coefficient per concentration per world unit. Display mode uses a normalized transfer.
-    float fraction=clamp((v-threshold)/max(high-threshold,1.e-30),0.,1.);
+  float stride=lengthInside/float(raySteps);
+  float distanceAlong=0.;
+  float previous=0.;
+  for(int i=0;i<raySteps*2;i++){
+    if(distanceAlong>=lengthInside) break;
+    float ds=min(stride,lengthInside-distanceAlong);
+    vec3 p=start+stepDir*(distanceAlong+.5*ds);
+    if(dot(cutPlane,vec4((p-.5)*span,1.))<0.){ distanceAlong+=ds; continue; }
+    vec3 uv=(p*(dims-1.)+.5)/dims;
+    float v=texture(field,uv).r;
+    float colorValue=v;
+    if(opticalMode==2 || opticalMode==3){
+      float im=texture(quadrature,uv).r;
+      float instantaneous=v*cos(angle)+im*sin(angle);
+      float amplitude=length(vec2(v,im));
+      colorValue=opticalMode==2 ? atan(im,v) : instantaneous;
+      v=opticalMode==2 ? amplitude : abs(instantaneous);
+    }
+    // Split intervals at steep transitions. Shorten the integrated path by
+    // the same factor so step density does not change optical thickness.
+    if(opticalMode>0 && abs(v-previous)>.08*gain && i>0){
+      ds*=.5;
+      uv=((start+stepDir*(distanceAlong+.5*ds))*(dims-1.)+.5)/dims;
+      v=texture(field,uv).r;
+      colorValue=v;
+      if(opticalMode==2 || opticalMode==3){
+        float im=texture(quadrature,uv).r;
+        colorValue=opticalMode==2 ? atan(im,v) : v*cos(angle)+im*sin(angle);
+        v=opticalMode==2 ? length(vec2(v,im)) : abs(colorValue);
+      }
+    }
+    previous=v;
+    distanceAlong+=ds;
+    if(v<threshold || (opticalMode>0 && v<=0.)) continue;
+    float fraction=clamp((v-threshold)/max((opticalMode>0?gain:high)-threshold,1.e-30),0.,1.);
+    if(decibels>0.){
+      float db=10.*log(max(v/gain,1.e-30))/log(10.);
+      if(db < -decibels)continue;
+      fraction=clamp(1.+db/decibels,0.,1.);
+      colorValue=fraction*high;
+    }
     float weight=fraction<.5 ? mix(transfer.x,transfer.y,2.*fraction) : mix(transfer.y,transfer.z,2.*fraction-1.);
     float density=extinction>=0. ? extinction*max(v,0.) :
-      8.*weight/max(span.x,max(span.y,span.z));
-    float alpha=1.-exp(-density*lengthInside/128.);
-    sum+=(1.-sum.a)*vec4(shade(v)*alpha,alpha);
+      8.*weight/(opticalMode>0 ? max(min(span.x,min(span.y,span.z)),.18*max(span.x,max(span.y,span.z))) : max(span.x,max(span.y,span.z)));
+    float alpha=1.-exp(-density*ds);
+    vec3 rgb=shade(colorValue);
+    if(opticalMode==2){
+      rgb*=mix(1.,sqrt(clamp(v/gain,0.,1.)),brightness);
+      if(fronts>0.){
+        float band=smoothstep(.97,.999,cos(fronts*(colorValue-angle)));
+        rgb=mix(rgb,vec3(1.),.78*band);
+        alpha=1.-exp(-density*ds*(.18+6.*band));
+      }
+    }
+    sum+=(1.-sum.a)*vec4(rgb*(1.+glow*fraction)*alpha,alpha);
     if(sum.a>.995)break;
   }
   if(sum.a<.001)discard;
@@ -89,6 +135,7 @@ export function buildLayer(layer: Layer | PackedLayer, domain: Vec, linearFloat:
   if(layer.type==="volume"){
     if(layer.dimensions.some(n=>!Number.isInteger(n)||n<1) || layer.samples.length!==layer.dimensions.reduce((a,b)=>a*b,1))
       throw RangeError("Volume samples must match the grid");
+    if(layer.quadrature && layer.quadrature.length!==layer.samples.length) throw RangeError("Mismatched complex grids");
     if(layer.transfer && (layer.transfer.length!==3 || !layer.transfer.every(v=>Number.isFinite(v) && v>=0 && v<=1)))
       throw RangeError("Use three opacity weights in [0,1]");
     if(layer.extinction!==undefined && (!Number.isFinite(layer.extinction)||layer.extinction<0))
@@ -169,27 +216,28 @@ export function buildLayer(layer: Layer | PackedLayer, domain: Vec, linearFloat:
     );
   }
   if (layer.type === "surface") {
-    const positions: number[] = [],
-      colors: number[] = [],
-      samples: number[] = [];
+    const count = layer.triangles.length * 3;
+    const positions = new Float32Array(count * 3);
+    const samples = layer.intensity && new Float32Array(count);
+    const colors = !layer.scale && (layer.facecolor || layer.vertexcolor) ? new Float32Array(count * 3) : undefined;
+    const tint = new T.Color();
     layer.triangles.forEach((face, i) => {
       for (let k = 0; k < 3; k++) {
-        const j = face[k];
-        positions.push(...layer.points[j]);
-        if (layer.intensity) samples.push(layer.intensity[layer.perCell ? i : j]);
-        const color = layer.facecolor?.[i] ?? layer.vertexcolor?.[j];
-        if (color) colors.push(...new T.Color(color).toArray());
+        const j = face[k], offset = i * 3 + k;
+        positions.set(layer.points[j], offset * 3);
+        if (samples && layer.intensity) samples[offset] = layer.intensity[layer.perCell ? i : j];
+        if (colors) tint.set(layer.facecolor?.[i] ?? layer.vertexcolor?.[j] ?? "#ffffff").toArray(colors, offset * 3);
       }
     });
-    geometry.setAttribute("position", new T.Float32BufferAttribute(positions, 3));
-    if (samples.length) geometry.setAttribute("scalar", new T.Float32BufferAttribute(samples, 1));
+    geometry.setAttribute("position", new T.BufferAttribute(positions, 3));
+    if (samples) geometry.setAttribute("scalar", new T.BufferAttribute(samples, 1).setUsage(T.DynamicDrawUsage));
     if (!layer.scale) {
-      if (colors.length) geometry.setAttribute("color", new T.Float32BufferAttribute(colors, 3));
+      if (colors) geometry.setAttribute("color", new T.BufferAttribute(colors, 3));
       return new T.Mesh(
         geometry,
         new T.MeshBasicMaterial({
           color: layer.color ?? "#ffffff",
-          vertexColors: !!colors.length,
+          vertexColors: !!colors,
           side: T.DoubleSide,
           transparent: (layer.opacity ?? 1) < 1,
           opacity: layer.opacity ?? 1,
@@ -212,11 +260,12 @@ export function buildLayer(layer: Layer | PackedLayer, domain: Vec, linearFloat:
   palette.needsUpdate = true;
   const volume = layer.type === "volume";
   const field = volume ? new T.Data3DTexture(layer.samples, ...layer.dimensions) : null;
-  if (field) {
-    field.format = T.RedFormat;
-    field.type = T.FloatType;
-    field.magFilter = field.minFilter = linearFloat ? T.LinearFilter : T.NearestFilter;
-    field.needsUpdate = true;
+  const quadrature = volume && layer.quadrature ? new T.Data3DTexture(layer.quadrature, ...layer.dimensions) : null;
+  for (const texture of [field, quadrature]) if (texture) {
+    texture.format = T.RedFormat;
+    texture.type = T.FloatType;
+    texture.magFilter = texture.minFilter = linearFloat ? T.LinearFilter : T.NearestFilter;
+    texture.needsUpdate = true;
   }
   const alpha = layer.type === "surface" ? layer.opacity ?? 1 : 1;
   const material = new T.ShaderMaterial({
@@ -236,6 +285,9 @@ export function buildLayer(layer: Layer | PackedLayer, domain: Vec, linearFloat:
       scaleFactor: { value: layer.scale!.scaleFactor??0 },
       span: { value: new T.Vector3(...domain) },
       field: { value: field },
+      quadrature: { value: quadrature ?? field },
+      fronts:{value:0}, brightness:{value:0}, opticalMode: { value: 0 }, raySteps: { value: 128 },
+      angle: { value: 0 }, gain: { value: max }, decibels: { value: 0 }, glow: { value: 0 },
       cutPlane: { value: new T.Vector4(...(volume && layer.plane || [0,0,0,1])) },
       extinction: { value: volume ? layer.extinction ?? -1 : -1 },
       transfer: { value: new T.Vector3(...(volume && layer.transfer || [0,.5,1])) },
@@ -261,6 +313,7 @@ export function buildLayer(layer: Layer | PackedLayer, domain: Vec, linearFloat:
   material.addEventListener("dispose", () => {
     palette.dispose();
     field?.dispose();
+    quadrature?.dispose();
   });
   return new T.Mesh(geometry, material);
 }

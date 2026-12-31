@@ -1,3 +1,4 @@
+import { PropertyRow } from "./StudioControls";
 import { choiceMode } from "../vendor/scientific-studio";
 import { Children, isValidElement, type ReactNode, type ComponentProps } from "react";
 
@@ -34,10 +35,9 @@ export function Options({ label, caption, help, id, className, value, children, 
       </select>
     );
     return caption ? (
-      <label data-help={help}>
-        <span>{caption}</span>
+      <PropertyRow label={label} caption={caption} help={help}>
         {menu}
-      </label>
+      </PropertyRow>
     ) : (
       menu
     );
@@ -57,7 +57,7 @@ export function Options({ label, caption, help, id, className, value, children, 
     </span>
   );
   return caption ? (
-    <div className="option-row" data-help={help}>
+    <div data-field={label} className="option-row" data-help={help}>
       <span>{caption}</span>
       {control}
     </div>

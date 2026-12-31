@@ -1,3 +1,7 @@
+import { Vector3 } from "three";
+import { useLayoutEffect, useRef, useState } from "react";
+import { mountViewport, captureScene } from "../../vendor/scientific-renderer";
+import { palettes } from "../fieldScale";
 import { numeric } from "../model";
 import type { VolumeResult, Vec } from "../solid";
 
@@ -14,8 +18,194 @@ export function FarPattern({
   const direction = [Math.cos(a) * Math.cos(e), Math.sin(a) * Math.cos(e), Math.sin(e)];
   const peak = Math.max(...rows.map((row) => row[3]));
   const n = Math.sqrt(rows.length / 2);
+  const dialog = useRef<HTMLDialogElement>(null);
+  const target = useRef<HTMLDivElement>(null);
+  const [open, setOpen] = useState(false);
+  const [root, setRoot] = useState(false);
+  const [selected, select] = useState(0);
+  const integrated = rows.reduce((s, r) => s + r[3] * r[4], 0);
+  useLayoutEffect(() => {
+    if (!open || !peak || !Number.isInteger(n) || !target.current) return;
+    const plot = mountViewport(target.current, { size: 1.75, label: "3D differential scattering" });
+    const radius = (value: number) => (root ? Math.sqrt(value / peak) : value / peak);
+    const points = rows.map(([x, y, z, value]) => [x, y, z].map((c) => c * radius(value)) as Vec);
+    // Each polar quadrature ring has 2n directions. Only azimuth is periodic.
+    const triangles: Vec[] = [];
+    for (let i = 0; i < n - 1; i++)
+      for (let j = 0; j < 2 * n; j++) {
+        const a = i * 2 * n + j,
+          b = i * 2 * n + ((j + 1) % (2 * n));
+        triangles.push([a, b, a + 2 * n], [b, b + 2 * n, a + 2 * n]);
+      }
+    // Close the two unsampled polar caps with ring means for display only.
+    // Probe and integrate the measured directions exclusively.
+    const intensity = rows.map((r) => r[3]);
+    for (const start of [0, rows.length - 2 * n]) {
+      const ring = rows.slice(start, start + 2 * n);
+      const pole = new Vector3();
+      ring.forEach((r) => pole.add(new Vector3(r[0], r[1], r[2])));
+      const mean = ring.reduce((s, r) => s + r[3], 0) / ring.length;
+      const end = points.length;
+      points.push(pole.normalize().multiplyScalar(radius(mean)).toArray());
+      intensity.push(mean);
+      for (let j = 0; j < 2 * n; j++) triangles.push([start + j, start + ((j + 1) % (2 * n)), end]);
+    }
+    const lut = palettes.Inferno;
+    plot.add(
+      {
+        type: "surface",
+        points,
+        triangles,
+        intensity,
+        scale: {
+          min: 0,
+          max: peak,
+          unit: "µm²/sr",
+          log: false,
+          stops: lut.map((c, i) => [i / (lut.length - 1), c]),
+        },
+      },
+      [2, 2, 2],
+    );
+    plot.add(
+      {
+        type: "lines",
+        points: [[0, 0, 0], direction.map((c) => c * 1.12) as Vec],
+        line: { color: "#48b6bf", width: 1 },
+      },
+      [2, 2, 2],
+    );
+    plot.draw();
+    const hover = (event: PointerEvent) => {
+      if (event.buttons) return;
+      const rect = plot.canvas.getBoundingClientRect();
+      let nearest = Infinity,
+        index = 0;
+      const probe = new Vector3();
+      points.forEach((point, i) => {
+        if (i >= rows.length) return;
+        probe.set(...point).project(plot.camera);
+        const dx = ((probe.x + 1) * rect.width) / 2 - event.clientX + rect.left;
+        const dy = ((1 - probe.y) * rect.height) / 2 - event.clientY + rect.top;
+        const distance = dx * dx + dy * dy;
+        if (distance < nearest) {
+          nearest = distance;
+          index = i;
+        }
+      });
+      select(index);
+    };
+    plot.canvas.addEventListener("pointermove", hover);
+    return () => {
+      plot.canvas.removeEventListener("pointermove", hover);
+      plot.dispose();
+    };
+  }, [open, rows, root, peak, n, a, e]);
+  const sample = rows[selected] ?? rows[0];
   return (
     <>
+      {peak > 0 && Number.isInteger(n) && (
+        <>
+          <button
+            className="soft"
+            onClick={() => {
+              dialog.current?.showModal();
+              setOpen(true);
+            }}
+          >
+            Explore 3D far field
+          </button>
+          <dialog
+            ref={dialog}
+            className="far-dialog"
+            aria-label="Far-field radiation pattern"
+            onClose={() => setOpen(false)}
+          >
+            <div className="far-actions">
+              <b>3D scattering</b>
+              <select
+                aria-label="Radius mapping"
+                value={root ? "sqrt" : "linear"}
+                onChange={(event) => setRoot(event.target.value === "sqrt")}
+              >
+                <option value="linear">Radius ∝ dσ/dΩ</option>
+                <option value="sqrt">Radius ∝ √(dσ/dΩ)</option>
+              </select>
+              <button
+                onClick={() => {
+                  const canvas = target.current?.querySelector("canvas");
+                  if (!canvas) return;
+                  const a = document.createElement("a");
+                  const plot = captureScene(canvas, 2200);
+                  const output = document.createElement("canvas");
+                  output.width = plot.width;
+                  output.height = plot.height + 200;
+                  const ctx = output.getContext("2d")!;
+                  ctx.fillStyle = "#101927";
+                  ctx.fillRect(0, 0, output.width, output.height);
+                  ctx.drawImage(plot, 0, 70);
+                  ctx.fillStyle = "#e5f1ff";
+                  ctx.font = "36px system-ui";
+                  ctx.fillText(
+                    "Differential scattering · radius ∝ " + (root ? "√(dσ/dΩ)" : "dσ/dΩ"),
+                    32,
+                    48,
+                    output.width - 64,
+                  );
+                  ctx.fillText(
+                    "0 – " +
+                      numeric(peak, 4) +
+                      " µm²/sr · ∫ dσ = " +
+                      numeric(integrated, 4) +
+                      " µm² · " +
+                      rows.length +
+                      " samples",
+                    32,
+                    output.height - 34,
+                    output.width - 64,
+                  );
+                  const gradient = ctx.createLinearGradient(32, 0, output.width - 32, 0);
+                  palettes.Inferno.forEach((color, i, colors) =>
+                    gradient.addColorStop(i / (colors.length - 1), color),
+                  );
+                  ctx.fillStyle = gradient;
+                  ctx.fillRect(32, output.height - 116, output.width - 64, 18);
+                  a.href = output.toDataURL();
+                  a.download = "far-field.png";
+                  a.click();
+                }}
+              >
+                PNG
+              </button>
+              <button onClick={() => dialog.current?.close()}>Close</button>
+            </div>
+            <div ref={target} style={{ height: "min(58vh,520px)" }} />
+            <div className="far-actions">
+              0{" "}
+              <span
+                style={{
+                  flex: 1,
+                  height: 8,
+                  background: "linear-gradient(90deg," + palettes.Inferno.join(",") + ")",
+                }}
+              />{" "}
+              {numeric(peak, 4)} µm²/sr
+            </div>
+            <p>
+              Nearest projected sample · (
+              {sample
+                .slice(0, 3)
+                .map((v) => numeric(v, 3))
+                .join(", ")}
+              ) · {numeric(sample[3], 4)} µm²/sr
+            </p>
+            <p>
+              Integrated scattering {numeric(integrated, 4)} µm² · {rows.length} directions · cyan indicates
+              incidence · polar caps interpolated
+            </p>
+          </dialog>
+        </>
+      )}
       <svg
         role="img"
         aria-label="Differential scattering in electric and magnetic planes"
@@ -41,12 +231,20 @@ export function FarPattern({
           </text>
         </g>
         {[0, n / 2].map((offset, i) => {
-          const pairs = Array.from({ length: n }, (_, j) => [rows[2 * n * j + offset], rows[2 * n * j + offset + n]]);
-          const points = [...pairs.map((pair) => pair[0]), ...pairs.reverse().map((pair) => pair[1])].map((row, j) => {
-            const c = Math.max(-1, Math.min(1, row[0] * direction[0] + row[1] * direction[1] + row[2] * direction[2]));
-            const radius = peak ? (90 * row[3]) / peak : 0;
-            return [130 + radius * c, 109 + (j < n ? -1 : 1) * radius * Math.sqrt(1 - c * c)].join(",");
-          });
+          const pairs = Array.from({ length: n }, (_, j) => [
+            rows[2 * n * j + offset],
+            rows[2 * n * j + offset + n],
+          ]);
+          const points = [...pairs.map((pair) => pair[0]), ...pairs.reverse().map((pair) => pair[1])].map(
+            (row, j) => {
+              const c = Math.max(
+                -1,
+                Math.min(1, row[0] * direction[0] + row[1] * direction[1] + row[2] * direction[2]),
+              );
+              const radius = peak ? (90 * row[3]) / peak : 0;
+              return [130 + radius * c, 109 + (j < n ? -1 : 1) * radius * Math.sqrt(1 - c * c)].join(",");
+            },
+          );
           return (
             <polygon
               key={offset}

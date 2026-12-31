@@ -1,7 +1,7 @@
 import {SaveExample} from "./PersonalExamples";
 import { MaterialDesign } from "./InverseDesign";
-import {StudyDesigner} from "./StudyBuilder";
-import {loadExample} from "./exampleData";
+import {StudyDesigner} from "./StudyEntry";
+import {exampleData} from "./exampleData";
 import { readDrawings, writeDrawings } from "./recovery";
 import {Application,readApplication,type MiniApp} from "./experiment";
 
@@ -30,7 +30,10 @@ type Doc = Project | Study;
 type Tab = { id: number; doc: Doc; dirty: boolean; local?: string; state?: SectionState; guided?: GuidedState };
 const requested = new URLSearchParams(location.search).get("example");
 const example = catalog.find(([name]) => name === requested)?.[0];
-const study = loadExample("EME cavity", "guided") as Study;
+const guidedModels = new Map(exampleData.filter(item=>item.kind==="guided").map(item=>[item.name, item.model as Study]));
+function openSection(name: string) {
+  return guidedModels.has(name) ? structuredClone(guidedModels.get(name)!) : project(name);
+}
 const label = (d: Doc) => ("format" in d ? d.name : d.settings.preset);
 for (const edge of ["left", "right"]) {
   const size = Number(localStorage.getItem("optifem-" + edge));
@@ -46,7 +49,7 @@ function App() {
 
   const [home, goHome] = useState(!example && location.pathname === "/" && !new URLSearchParams(location.search).has("editor"));
   const [tabs, update] = useState<Tab[]>(() => home ? [] : [
-    { id: 1, doc: example && example !== "EME cavity" ? project(example) : location.pathname === "/examples" || example ? study : blank(), dirty: false },
+    { id: 1, doc: example ? openSection(example) : location.pathname === "/examples" ? structuredClone([...guidedModels.values()][0]) : blank(), dirty: false },
   ]);
   const [id, focus] = useState(1);
   const [copies, remember] = useState<LocalCopy[]>(() => {
@@ -122,7 +125,7 @@ function App() {
     return () => observer.disconnect();
   }, [id, home, volume]);
   function launch(name: ExampleName) {
-    add(name === "EME cavity" ? study : project(name));
+    add(openSection(name));
   }
   function add(doc: Doc, local?: string, state?: SectionState, guided?: GuidedState) {
     enter();
@@ -327,6 +330,7 @@ function App() {
           />
         ) : (
           <Preset
+            actions={actions}
             key={key}
             doc={doc}
             session={guided}
@@ -409,3 +413,4 @@ import "./inspectorCards.css";
 
 import "./workspaceDesign.css";
 import "./couplingGraph.css";
+import "./workspaceTheme.css";

@@ -4,6 +4,7 @@ import { plotPath, type PlotSeries } from "./plots";
 
 const palette = ["#0072b2", "#d55e00", "#009e73", "#8951b7", "#b36800", "#cc79a7"];
 type Panel = {
+  image?:string;metadata?:unknown;
   title: string;
   kind: string;
   horizontal: string;
@@ -48,7 +49,7 @@ function range(values: number[][]) {
 function panelPython(panels: Panel[], columns: number, mm: number, dpi: number, font: number) {
   const payload = JSON.stringify(JSON.stringify(panels));
   return `# Run with Python, NumPy and Matplotlib. Pass an output path to choose the format.
-import json, sys
+import base64, io, json, sys
 import numpy as np
 import matplotlib.pyplot as plt
 
@@ -60,6 +61,12 @@ fig = plt.figure(figsize=(${mm}/25.4, ${mm}/25.4*rows/columns*0.72), layout="con
 for i, p in enumerate(panels):
     kind = p["kind"]
     ax = fig.add_subplot(rows, columns, i+1, projection={"Polar (degrees)": "polar", "Surface": "3d"}.get(kind))
+    if p.get("image"):
+        data = base64.b64decode(p["image"].split(",", 1)[1])
+        ax.imshow(plt.imread(io.BytesIO(data), format="png"))
+        ax.set_axis_off()
+        ax.set_title(f"({chr(97+i)}) {p['title']}")
+        continue
     traces = p["lines"]
     x = np.asarray(traces[0]["x"], dtype=float)
     y = np.asarray(traces[0]["y"], dtype=float)
@@ -109,11 +116,13 @@ fig.savefig(sys.argv[1] if len(sys.argv)>1 else "figure.pdf", dpi=${dpi})
 `;
 }
 export function FigureEditor({
+  capturePanel,
   series,
   horizontal,
   vertical,
   close,
 }: {
+  capturePanel?: import("./plots").PlotProps["capturePanel"];
   series: PlotSeries[];
   horizontal: string;
   vertical: string;
@@ -137,6 +146,7 @@ export function FigureEditor({
     [cursor, move] = useState<{ panel: number; x: number }>(),
     [message, notify] = useState(""),
     [only, solo] = useState(false);
+  const [floor, setFloor]=useState(0);
   const [from, setFrom] = useState(""),
     [to, setTo] = useState("");
   const sources = useMemo(
@@ -177,7 +187,7 @@ export function FigureEditor({
       const source = slice(a);
       if (operations.indexOf(op) >= operations.indexOf("Difference") && index === second)
         throw Error("Choose a different reference.");
-      const out = analyze(source, op, b);
+      const out = analyze(source, op, b, floor);
       const derived = {
         name: op + " · " + a.name,
         x: out.x,
@@ -198,8 +208,11 @@ export function FigureEditor({
         y = "Count";
       }
       if (["Ratio", "Normalize", "Relative error"].includes(op)) y = "Dimensionless";
+      if(op==="Convergence order")y="Local order";
+      if(op.endsWith(" dB"))y=op+" relative to peak";
       if (op === "Product") y = "(" + vertical + ")²";
-      if (op === "Phase") y = "Phase (rad)";
+      if (op === "Phase" || op.toLowerCase().includes("phase")) y = "Phase (rad)";
+      if(op==="Group delay"){ x="Frequency (Hz)"; y="Group delay (s)"; }
       if (op === "Derivative") y = vertical + " / (" + horizontal + ")";
       if (op === "Integral") y = vertical + " × " + horizontal;
       if (kind === "Complex plane" || kind === "Error band") {
@@ -236,10 +249,10 @@ export function FigureEditor({
       return {
         title: title || (op === "Original" ? vertical : op),
         lines,
-        kind: op === "Peaks" || op === "Valleys" ? "Scatter" : op === "Histogram" ? "Bars" : kind,
+        kind: op.startsWith("Pareto") || op === "Peaks" || op === "Valleys" ? "Scatter" : op === "Histogram" ? "Bars" : kind,
         operation: op,
         source: index,
-        reference: second,
+        reference: second, floor,
         from,
         to,
         only,
@@ -251,8 +264,8 @@ export function FigureEditor({
     } catch (e) {
       return String((e as Error).message);
     }
-  }, [sources, index, second, op, kind, title, note, only, colors, from, to, horizontal, vertical]);
-  const panels = typeof current === "string" ? saved : [...saved, current];
+  }, [sources, index, second, floor, op, kind, title, note, only, colors, from, to, horizontal, vertical]);
+  const panels:Panel[] = typeof current === "string" ? saved : [...saved, current];
   const cols = Math.min(columns, Math.max(1, panels.length)),
     rows = Math.ceil(panels.length / cols);
   const python = () => panelPython(panels, cols, width, dpi, font);
@@ -287,13 +300,20 @@ export function FigureEditor({
           flexWrap: "wrap",
         }}
       >
-        <strong style={{ marginRight: "auto" }}>Scientific Plot</strong>
+        <b style={{marginRight:"auto"}}>Scientific Plot</b>
+        {capturePanel && <button type="button" disabled={saved.length>=8} onClick={()=>{
+          try{
+            const panel=capturePanel();
+            if(!panel.image.startsWith("data:image/png;base64,"))throw Error("Unable to capture viewport.");
+            store([...saved,{...panel,kind:"Viewport",horizontal:"",vertical:"",lines:[],note:"",report:""}]);
+          }catch(error){notify((error as Error).message);}
+        }}>Add 3D view</button>}
         <button
           type="button"
           disabled={!panels.length}
           onClick={() =>
             save(
-              JSON.stringify({ panels, width, dpi, font, cols, sources, op, index, second, from, to }, null, 2),
+              JSON.stringify({ panels, width, dpi, font, cols, sources, op, index, second, floor, from, to }, null, 2),
               "figure.json",
               "application/json",
             )
@@ -332,6 +352,10 @@ export function FigureEditor({
         >
           Figure SVG
         </button>
+        <select style={{width:"auto"}} aria-label="Publication format" value="" onChange={e=>{
+          const single=e.target.value==="single";
+          size(single?85:180);layout(single?1:2);resolution(600);typeSize(9);
+        }}><option value="" disabled>Journal presets…</option><option value="single">Single column · 85 mm</option><option value="double">Double column · 180 mm</option></select>
         <button type="button" onClick={close}>
           Done
         </button>
@@ -359,6 +383,7 @@ export function FigureEditor({
           <label>
             <input type="checkbox" checked={only} onChange={(e) => solo(e.target.checked)} /> Source only
           </label>
+          {(op==="Ratio" || op==="Relative error") && <label>Exclude |reference| ≤ <input type="number" step="any" min={0} value={floor} onChange={e=>setFloor(Math.max(0,+e.target.value))}/></label>}
           <select aria-label="Curve analysis" value={op} onChange={(e) => transform(e.target.value as Operation)}>
             {operations.map((v) => (
               <option key={v}>{v}</option>
@@ -571,7 +596,11 @@ export function FigureEditor({
               fill="#1e2b3d"
             >
               <rect width="100%" height="100%" fill="white" />
-              {panels.map((p, i) => (
+              {panels.map((p,i)=>p.image?
+                <g key={i} transform={"translate("+500*(i%cols)+" "+360*Math.floor(i/cols)+")"}>
+                  <text x="20" y="27" fontWeight="bold">({String.fromCharCode(97+i)}) {p.title}</text>
+                  <image x="12" y="38" width="476" height="310" href={p.image} preserveAspectRatio="xMidYMid meet"/>
+                </g> : (
                 <FigurePanel
                   key={i}
                   panel={p}

@@ -24,13 +24,12 @@ invalidate a boundary selected by individual triangle indices.
 Inspect and measure the field
 -----------------------------
 
-Solve the model. Enable **Mesh** in the planar results toolbar, then open
-**Plot settings**. Try 25% opacity, a pale edge color and a line width of
-0.5 px. In 3D, open **Plot settings → Mesh overlay** on a slice, clip, surface
+Solve the model. In **Results → Plot**, enable **Mesh** for a planar field. Try 25% opacity, a pale edge color and a line width of
+0.5 px. In 3D, open **Plot → Mesh overlay** on a slice, clip, surface
 or deformed solid to adjust opacity and color. The linked section shares the
 overlay style. **Reset mesh style** restores the renderer defaults.
 
-Open **Evaluate** below the plot. Expand **Field references** to identify
+Open **Measure → Evaluate**. Expand **Field references** to identify
 the field numbers. For a nonzero intensity in ``f1``, enter ``f1 / max(f1)``
 and set **Output unit** to ``1``. Studio takes the maximum over all samples
 before restricting integration to a region. By default **Output unit** labels the result without conversion.

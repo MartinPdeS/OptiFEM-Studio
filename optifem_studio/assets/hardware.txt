@@ -1,0 +1,107 @@
+OptiFEM Studio · Real-world engineering
+
+The supplied educational models use representative material data, loads and
+mounts. They do not predict the performance of the original devices. No
+endorsement by any designer, institution or manufacturer is implied.
+
+Ada right hand v1.1 · Open Bionics
+Save the right palm STL as ada.stl
+https://github.com/Open-Bionics/Ada_3D_model_files/blob/2dbf3cc6c5df112066f12c11af1d001e319a766f/STLs/Right%20Hand/R_Ada_v1.1_Palm.stl
+Original and adapted geometry licensed under CC BY-SA 4.0
+https://creativecommons.org/licenses/by-sa/4.0/
+The display surface is decimated. The flow of load through the hand is
+approximated by a sealed, smoothed envelope with one neo-Hookean material.
+The wrist clamp selects facet centroids below y = −61 mm in the STL.
+The middle finger load selects y > 111 mm and z < 7 mm. A positive nominal
+traction acts along −Z over that patch. No cables, self-contact or actuators.
+
+Webb printable model · NASA, ESA, CSA
+https://science.nasa.gov/asset/webb/webb-telescope-model-for-3d-printing-detailed-version/
+Save the detailed component ZIP as webb.zip
+https://assets.science.nasa.gov/content/dam/science/missions/webb/outreach/migrated/2022/STScI-01G2ZGC3XJ31A395Z6WBVYKEEH.stl.zip
+Part 11, primary mirror and instruments. Display decimated from the STL.
+Thin skins and internal gaps are closed for the tetrahedral envelope.
+Nominal print dimensions are interpreted in mm. Uniform heating, aluminium
+properties and a fixed, isothermal rear patch (original y < 365 mm) are
+illustrative. No optical figure, flight material or cryogenic performance is inferred.
+
+Antonius violin · Antonio Stradivari, The Metropolitan Museum of Art, 34.86.1
+https://www.metmuseum.org/art/collection/search/503008
+Save the public domain photograph DP105130 as violin.jpg
+https://images.metmuseum.org/CRDImages/mi/web-large/DP105130.jpg
+The outer contour is estimated by symmetrizing the visible half widths.
+One sampled aperture is mirrored. The outline is scaled to 203 mm width.
+The 4 mm flat plate, isotropic stiffness and two end restraints are assumptions.
+The study computes normalized structural modes without air or strings.
+
+Motor board · NASA JPL Open Source Rover
+Copyright 2018 California Institute of Technology. Government Sponsorship Acknowledged.
+Apache License 2.0. See rover-LICENSE.txt in this directory.
+Save the KiCad board file as board.txt
+https://github.com/nasa-jpl/open-source-rover/blob/725d5b7e10a92ba8dc64480ce287313c68fa150f/electrical/pcb/control_board/Control_Boards.kicad_pcb
+The largest connected back-layer copper branch by area on +3.3V_motor
+was isolated, simplified, trimmed and extruded to an assumed 35 µm.
+Other nearby routes appear in grey for context. They carry no simulated load.
+The two cut ends are ideal electrical contacts. The left end sets temperature.
+No pads, vias, solder, dielectric or surrounding convection are modelled.
+
+Rebuild from the four named inputs with tools/mesh_hardware.py in the source
+checkout. It checks each original revision and writes three fitted meshes per
+design, the medium boundary, two detailed references and routing context.
+
+Cooling studies · steady conduction only
+All three studies use bonded material regions, specified heat
+generation and ideal isothermal sink patches. All other surfaces are
+insulated. There is no fluid, contact resistance or radiation model.
+Colors on reference parts are illustrative.
+
+DDR5 server heatsink · martona, adapted from galvesribeiro · CC0-1.0
+https://github.com/martona/ddr5-rdimm-heatsink/tree/347437415deb1a62ec7ec2f2b46d94b273e602c4
+Use heatsink-4rdimm-8mmc2c.step, ramblock-body.step and ramblock-lid.step.
+The reference repeats each body and lid four times at 8 mm pitch. The solve
+uses four 139 × 7.4 × 34 mm heated rails, a bonded 2 mm base and eight
+1.3 mm fins with isothermal tips. Each rail has an assumed 1.6 mm board,
+two 0.4 mm pads and two 2.5 mm spreaders. Uniform heating spans the full
+rail. Nominal conductivities in W/(m K) are 175 for the fins and base, 390
+for the spreaders, 4 for the pads and 1.5 for the boards. These are study
+inputs. Holes, slots and fasteners are omitted.
+
+Raspberry Pi 5 cooler study · independent reconstruction
+https://datasheets.raspberrypi.com/cooling/raspberry-pi-active-cooler-mechanical-drawing.pdf
+Only the nominal 63.5 × 42.5 × 13.7 mm envelope is taken from the drawing.
+The rectangular plate, 48 pins, illustrative fan and processor footprint
+are design assumptions. The source drawing is not redistributed. The fan
+is omitted from the solve. The 15 × 16 × 2 mm source heats the plate.
+The plate and pin bank start at 165 W/(m K) each. The pin tips are the sink. This is not a manufacturer performance rating.
+
+Stellarator blanket cooling · Proxima Fusion · simplified scaled W7-X
+https://github.com/proximafusion/open_stellarator_models/tree/af86bcaee80301e02a099f9fcecaf5849b053231
+Save scaled_w7x_stellarator.step as w7x.step. The model uses the STEP
+millimetre scale literally, as a miniature. Coil surfaces are shown for
+context. The thermal domain spans the two periodic CAD faces of solid 54.
+Five strips on the outer surface are cooled, one fifth of each period in
+the toroidal parameter. The strips extend through the wall. Both materials
+start at 15 W/(m K). The blanket heats uniformly. No plasma confinement,
+magnetic fields, nuclear heating prediction or reactor performance is modeled.
+The following license applies to the derived stellarator geometry.
+MIT License
+
+Copyright (c) 2025 proximafusion
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.

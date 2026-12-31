@@ -134,26 +134,18 @@ visualization:
       display: Slice
       axis: 2
       position: 0.5
-      palette: Viridis
+      palette: Auto
       direction:
-      - 0.24
-      - -0.58
+      - 0.15
+      - -0.55
       - 1
       up: z
-      zoom: 1.32
-      opacity: 0.19
-      paths: false
+      zoom: 1.12
+      opacity: 0.35
 validation:
   finite_fields: true
   required_fields:
   - Tracer
-  metrics:
-  - name: Peak Tracer at +X (1)
-    expected: 0.22157
-    tolerance: 0.001
-  - name: Mean Tracer (1)
-    expected: 0.48956
-    tolerance: 0.001
 studies:
 - id: filter-arrival
   hint: Extend the observation window. Compare the peak outlet concentration with

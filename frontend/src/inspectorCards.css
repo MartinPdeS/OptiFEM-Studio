@@ -21,9 +21,6 @@ body .study-columns aside > .inspector-card {--inset:10px}
 .study-columns .inspector-card section:first-of-type {border-top:none;padding-top:0}
 .study-columns .study-inspector .inspector-card > div + div {margin-top:8px}
 
-body :is(.work2,#root) .model2 :is(aside,nav,.inspector) > details.inspector-card {margin-inline:12px}
-body :is(.work2,#root) .model2 nav > details.inspector-card {margin-top:10px}
-body :is(.work2,#root) .model2 aside:has(.run-inputs) {padding-top:6px}
 body .inspector-card .governing.active-fields {display:grid;gap:8px}
 body .inspector-card > .inspector-card {margin:8px 0 0}
 .light :is(.work2 .model2,.work3 .v-left) .inspector-card .field-list button[aria-pressed=true],

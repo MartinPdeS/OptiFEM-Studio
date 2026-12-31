@@ -1,3 +1,4 @@
+import referenceDimensions from "../../optifem_studio/hardware.json";
 import { InspectorCard } from "./InspectorCard";
 import { LiveDesign } from "./LiveDesign";
 import { bindDimension } from "./geometry";
@@ -7,7 +8,7 @@ import {
   Triangle,
 } from "lucide-react";
 import { NumberBox, Choice, Group } from "./controls";
-import { Body, cornerProfile, extendEnd } from "./solid";
+import { Body, cornerProfile, extendEnd, fittedDomain } from "./solid";
 import type { useVolumeWorkspace } from "./volume";
 
 type Props = ReturnType<typeof useVolumeWorkspace>["VolumeGeometry"];
@@ -18,10 +19,12 @@ export function VolumeGeometry({ state }: { state: Props }) {
     multi, p, axes, edit, second, current, fail, openArray, duplicate, remove, round, cornerSize,
     setCornerSize, extension, setExtension, snap
   } = state;
+  const domain = fittedDomain(draft);
+  const count = draft.items.length + Number(!!domain);
   return <>
     {mode === "Geometry" && (
       <>
-        <InspectorCard title="Solids" status={draft.items.length===1 ? "1 body" : draft.items.length+" bodies"} className="geometry-card">
+        <InspectorCard title="Solids" status={count===1 ? "1 body" : count+" bodies"} className="geometry-card">
         <div className="title3">
           <div onPointerDown={(e) => e.stopPropagation()}>
             <button
@@ -31,7 +34,7 @@ export function VolumeGeometry({ state }: { state: Props }) {
             >
               Parameters
             </button>
-            <button className="add3" aria-expanded={adding} onClick={() => addMenu(!adding)}>
+            <button disabled={!!domain} title={domain && "The fitted mesh fixes the geometry."} className="add3" aria-expanded={adding} onClick={() => addMenu(!adding)}>
               <Plus />
               Add
               <ChevronDown />
@@ -51,7 +54,7 @@ export function VolumeGeometry({ state }: { state: Props }) {
             )}
           </div>
         </div>
-        {draft.items.length > 0 && regions}
+        {count > 0 && regions}
         </InspectorCard>
         {multi >= 0 && (
           <Group name={"Combine with " + p.items[multi].name}>
@@ -144,14 +147,6 @@ export function VolumeGeometry({ state }: { state: Props }) {
                   </button>
                 </div>
               </div>
-              {selected > 0 && (
-                <Choice
-                  label="Combine"
-                  value={current.op}
-                  choices={{ layer: "Layer", union: "Union", subtract: "Subtract", intersect: "Intersect" }}
-                  onChange={(s) => edit((d) => (d.items[selected].op = s as Body["op"]))}
-                />
-              )}
               <fieldset className="geometry-vector">
                 <legend>Center</legend>
                 {axes.map((a, i) => current.centerBindings?.[i] ? (
@@ -173,7 +168,7 @@ export function VolumeGeometry({ state }: { state: Props }) {
               </fieldset>
             </>
           )}
-          <fieldset className={round ? "geometry-round" : "geometry-vector"}>
+          <fieldset disabled={!!domain && !p.hardware} className={round ? "geometry-round" : "geometry-vector"}>
             <legend>Size</legend>
             {axes.map((a, i) => {
               if ((current?.revolved && i===1) || round && (i === 1 || (i === 2 && current.kind === "sphere"))) return null;
@@ -200,8 +195,8 @@ export function VolumeGeometry({ state }: { state: Props }) {
                     parameters: p.parameters ?? "",
                     set: source => edit(d => bindDimension(d, selected, "size", i, source)),
                   }}
-                  max={10000}
-                  min={0.001}
+                  max={p.hardware ? referenceDimensions[p.hardware].size[i]*4 : 10000}
+                  min={p.hardware ? referenceDimensions[p.hardware].size[i]/4 : 0.001}
                   onChange={(v) =>
                     edit((d) => {
                       const size = (d.items[selected] ?? d).size;
@@ -216,6 +211,16 @@ export function VolumeGeometry({ state }: { state: Props }) {
               );
             })}
           </fieldset>
+          {current && <details className="advanced-settings" key={selected}>
+            <summary>Transform and combine <small>{current.op!=="layer" ? current.op : ""}</small></summary>
+              {selected > 0 && (
+                <Choice
+                  label="Combine"
+                  value={current.op}
+                  choices={{ layer: "Layer", union: "Union", subtract: "Subtract", intersect: "Intersect" }}
+                  onChange={(s) => edit((d) => (d.items[selected].op = s as Body["op"]))}
+                />
+              )}
           {current?.kind === "box" && <details>
             <summary>Shape vertical edges</summary>
             <NumberBox label="Corner size" unit="µm" min={0.000001}
@@ -268,6 +273,7 @@ export function VolumeGeometry({ state }: { state: Props }) {
                   catch(error){ fail((error as Error).message); }
                 }}>{sign===1?"Extend +Z":"Extend −Z"}</button>)}</div>
             </details>}
+          </details>}
           {current?.kind==="extrusion" && !current.edgeFeature && <>
             {!current.bindings?.[1] && <Choice label="Profile operation" choices={{extrude:"Extrude",revolve:"Revolve"}} value={current.revolved?"revolve":"extrude"}
               help="Revolve a radius–height sketch 360° around local Z. The left edge is the axis."

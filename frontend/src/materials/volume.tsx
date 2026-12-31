@@ -6,11 +6,10 @@ import { formatQuantity } from "../quantities";
 import { useState } from "react";
 import { Copy, Plus, Trash2 } from "lucide-react";
 import { MaterialRegions, RegionCoefficients } from "./regions";
-import { Options } from "../options";
 import { Check, Group, Choice, NumberBox, MaterialSlope } from "../controls";
-import { assign, materialId } from "../project3";
+import { assign, materialId, materialRegions, materialIndices } from "../project3";
 import { indexAt, solids } from "../parameters";
-import { color, numeric } from "../model";
+import { materialColor, numeric } from "../model";
 import { transitionDefaults } from "../solid";
 import type { Medium, VolumeSelection } from "../solid";
 
@@ -22,9 +21,10 @@ const labels: Record<Exclude<keyof Medium,"alpha"|"capacity"|"thermalSlope"|"tra
   k: ["Thermal k", "W/m K"],
   q: ["Heat source", "W/m³"],
 };
-export function Materials3({ p, selected, select, edit }: VolumeSelection) {
+export function Materials3({ p, selected: current, select, edit }: VolumeSelection) {
+  const selected = p.fittedRegions && !p.fittedRegions[current] ? 0 : current;
   const [extra, setExtra] = useState<number[]>([]);
-  const items = [-1, ...p.items.flatMap((s, i) => (s.op === "layer" ? [i] : []))];
+  const items = materialIndices(p);
 
   const entry = p.media!.find((m) => m.id === materialId(p, selected))!;
   const optical = entry.model && Object.hasOwn(solids, entry.model) ? solids[entry.model] : null;
@@ -33,7 +33,6 @@ export function Materials3({ p, selected, select, edit }: VolumeSelection) {
   const mixed = targets.some((i) => materialId(p, i) !== entry.id);
   const study = materialStudy(p,targets);
   const canAssign = p.media!.length > 1;
-  const pair = items.length === 2 && p.media!.length === 2;
   const fields: Exclude<keyof Medium,"alpha"|"capacity"|"thermalSlope"|"transition">[] =
     p.physics === "wave" || p.physics === "scattering"
       ? p.physics === "scattering" && p.irradiance !== undefined
@@ -50,8 +49,7 @@ export function Materials3({ p, selected, select, edit }: VolumeSelection) {
     <>
       <InspectorCard title="Material regions" className="region-card">
       <MaterialRegions
-        caption={canAssign && !pair ? "Material" : undefined}
-        editing={canAssign && !mixed}
+        caption={p.equations ? undefined : "Material"}
         select={(id, append) => {
           if (append && id !== selected)
             setExtra((old) => (old.includes(id) ? old.filter((i) => i !== id) : [...old, id]));
@@ -65,52 +63,40 @@ export function Materials3({ p, selected, select, edit }: VolumeSelection) {
           const material = p.media![index];
           return {
             id: i,
-            name: p.items[i]?.name ?? (items.length === 1 && !canAssign ? entry.name : "Domain"),
+            name: materialRegions(p)[i]?.name ?? (items.length === 1 && !canAssign ? entry.name : "Domain"),
             description: material.name,
-            material: String(material.id),
+            material: p.equations ? undefined : String(material.id),
             active: targets.includes(i),
-            tint: i < 0 ? undefined : color(index),
+            tint: materialColor(index),
           };
         })}
       />
       </InspectorCard>
-      {(canAssign || !p.equations) && <InspectorCard title="Material assignment">
-      {canAssign && (
-        <div className="region-editor">
-          {pair ? (
-            <h3>{mixed ? "Material · mixed" : "Material"}</h3>
-          ) : targets.length > 1 && (
-            <strong>{targets.length} regions</strong>
-          )}
-          <Options
-            label="Assigned material"
-            help="Assign a shared material to the selected regions. Edit its properties below."
-            value={mixed ? "" : entry.id}
-            onPick={(id) =>
-              edit((d) => {
+      {(canAssign || !p.equations) && <InspectorCard title="Material assignment" status={targets.length>1 ? targets.length+" regions" : undefined}>
+      {canAssign && <div className="region-editor material-list assignment-list" role="group" aria-label="Assigned material"
+        data-help="Assign a project material to the selected regions. Shared materials update together.">
+        {p.media!.map((material, index) => {
+          const field = fields[0];
+          const [, unit] = labels[field];
+          return <button key={material.id} type="button" aria-label={material.name}
+            aria-pressed={!mixed && entry.id === material.id}
+            onClick={() => {
+              if (!mixed && material.id === entry.id) return;
+              edit(d => {
                 for (const i of targets) {
-                  const previous = d.media!.find((m) => m.id === materialId(d, i));
+                  const previous = d.media!.find(m => m.id === materialId(d, i));
                   if (previous) delete previous.custom;
-                  assign(d, i, id);
+                  assign(d, i, material.id);
                 }
-              })
-            }
-          >
-            {mixed && (
-              <option value="" disabled>
-                Mixed materials
-              </option>
-            )}
-            {p.media!.map((material) => (
-              <option key={material.id} value={material.id}>
-                {material.name}
-              </option>
-            ))}
-          </Options>
-        </div>
-      )}
+              });
+            }}>
+            <span><i style={{ background: materialColor(index) }}/>{material.name}</span>
+            <small>{field === "sigma" ? "σ" : field === "eps" ? "ε" : field} {formatQuantity(material.mat[field], unit)}</small>
+          </button>;
+        })}
+      </div>}
       {!p.equations && <Library study={study} editor="Project materials"
-        target={targets.length>1 ? targets.length+" regions" : p.items[selected]?.name ?? "Domain"}
+        target={targets.length>1 ? targets.length+" regions" : materialRegions(p)[selected]?.name ?? "Domain"}
         assign={(item,selection,elastic)=>edit(d=>assignVolume(d,targets,item,selection,elastic))}>
         <ProjectMaterials p={p} selected={selected} edit={edit}/>
       </Library>}
@@ -152,7 +138,7 @@ export function Materials3({ p, selected, select, edit }: VolumeSelection) {
 function ProjectMaterials({ p, selected, edit }: Omit<VolumeSelection, "select">) {
   const [chosen, pick] = useState(materialId(p, selected));
   const [query, filter] = useState("");
-  const items = [-1, ...p.items.flatMap((s, i) => (s.op === "layer" ? [i] : []))];
+  const items = materialIndices(p);
   const id = chosen && p.media!.some((m) => m.id === chosen) ? chosen : materialId(p, selected);
   const entry = p.media!.find((m) => m.id === id)!;
   const assigned = items.filter((i) => materialId(p, i) === entry.id);
@@ -218,7 +204,7 @@ function ProjectMaterials({ p, selected, edit }: Omit<VolumeSelection, "select">
             const matches = items.filter((i) => materialId(p, i) === m.id);
             return (
               <button key={m.id} aria-pressed={entry === m} onClick={() => pick(m.id)}>
-                <i style={{ background: color(j) }} />
+                <i style={{ background: materialColor(j) }} />
                 {m.name}
                 <small>{matches.length || "Unused"}</small>
               </button>
@@ -232,7 +218,7 @@ function ProjectMaterials({ p, selected, edit }: Omit<VolumeSelection, "select">
             ? "Changes update every listed region. Duplicate first for a separate definition."
             : "Assign this material in the Materials tab."}
         >
-          <p>{assigned.length ? assigned.map((i) => p.items[i]?.name ?? "Domain").join(", ") : "Unassigned"}</p>
+          <p>{assigned.length ? assigned.map((i) => materialRegions(p)[i]?.name ?? "Domain").join(", ") : "Unassigned"}</p>
         </Group>
       </div>
       <div key={id}>
@@ -269,7 +255,7 @@ function ProjectMaterials({ p, selected, edit }: Omit<VolumeSelection, "select">
             </button>
             <button
               title="Remove unused material"
-              disabled={p.items.some((item) => item.medium === entry.id) || p.background === entry.id}
+              disabled={assigned.length > 0 || p.background === entry.id}
               onClick={() => edit((d) => (d.media = d.media!.filter((m) => m.id !== entry.id)))}
             >
               <Trash2 />

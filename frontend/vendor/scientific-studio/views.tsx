@@ -1,5 +1,5 @@
-import { useId, useRef, type ReactNode } from "react";
-import { PanelsTopLeft, X } from "lucide-react";
+import { useEffect, useState, useId, useRef, type ReactNode } from "react";
+import { PanelLeft, Maximize, Minimize, PanelsTopLeft, X } from "lucide-react";
 import { createPortal } from "react-dom";
 
 export type ViewLayer = {
@@ -9,6 +9,59 @@ export type ViewLayer = {
   opacity?: number;
   fade?: (opacity: number) => void;
 };
+
+export type GridCropOptions = { bounds?: number[]; steps: number; set: (bounds: number[] | undefined, steps: number) => void };
+
+export function GridCrop({crop}:{crop:GridCropOptions}) {
+  return <details style={{ marginBottom: 8 }}>
+    <summary style={{ cursor: "pointer" }}>Clipping box &amp; sampling</summary>
+    <label>
+      <input
+        type="checkbox"
+        checked={!!crop.bounds}
+        onChange={(e) =>
+          crop.set(e.target.checked ? [0.1, 0.1, 0.1, 0.9, 0.9, 0.9] : undefined, crop.steps)
+        }
+      />{" "}
+      Crop scalar grid
+    </label>
+    {crop.bounds?.map((v, i) => {
+      const name = "XYZ"[i % 3] + (i < 3 ? " min" : " max");
+      return (
+        <label
+          key={i}
+          style={{ display: "grid", alignItems: "center", gridTemplateColumns: "48px 1fr 38px", gap: 4 }}
+        >
+          {name}
+          <input
+            aria-label={"Crop " + name}
+            type="range"
+            min={i < 3 ? 0 : Math.round(crop.bounds![i - 3] * 100) + 1}
+            max={i < 3 ? Math.round(crop.bounds![i + 3] * 100) - 1 : 100}
+            style={{ width: "100%" }}
+            value={Math.round(100 * v)}
+            onChange={(e) =>
+              crop.set(
+                crop.bounds!.map((n, j) => (j === i ? e.target.valueAsNumber / 100 : n)),
+                crop.steps,
+              )
+            }
+          />
+          {Math.round(v * 100)}%
+        </label>
+      );
+    })}
+    <select
+      aria-label="Ray sampling"
+      value={crop.steps}
+      onChange={(e) => crop.set(crop.bounds, +e.target.value)}
+    >
+      <option value="64">Preview · 64 steps</option>
+      <option value="112">Standard · 112 steps</option>
+      <option value="224">Fine · 224 steps</option>
+    </select>
+  </details>;
+}
 
 export function ViewMenu({
   added,
@@ -20,7 +73,7 @@ export function ViewMenu({
   added: boolean;
   change: (active: boolean) => void;
   layers: ViewLayer[];
-  crop?: { bounds?: number[]; steps: number; set: (bounds: number[] | undefined, steps: number) => void };
+  crop?: GridCropOptions;
   children?: ReactNode;
 }) {
   const id = useId();
@@ -91,56 +144,7 @@ export function ViewMenu({
           <div style={{ borderTop: "1px solid var(--line)", margin: "12px 0 6px", paddingTop: 10 }}>
             <b>Layers</b>
           </div>
-          {crop && (
-            <details style={{ marginBottom: 8 }}>
-              <summary style={{ cursor: "pointer" }}>Clipping box &amp; sampling</summary>
-              <label>
-                <input
-                  type="checkbox"
-                  checked={!!crop.bounds}
-                  onChange={(e) =>
-                    crop.set(e.target.checked ? [0.1, 0.1, 0.1, 0.9, 0.9, 0.9] : undefined, crop.steps)
-                  }
-                />{" "}
-                Crop scalar grid
-              </label>
-              {crop.bounds?.map((v, i) => {
-                const name = "XYZ"[i % 3] + (i < 3 ? " min" : " max");
-                return (
-                  <label
-                    key={i}
-                    style={{ display: "grid", alignItems: "center", gridTemplateColumns: "48px 1fr 38px", gap: 4 }}
-                  >
-                    {name}
-                    <input
-                      aria-label={"Crop " + name}
-                      type="range"
-                      min={i < 3 ? 0 : Math.round(crop.bounds![i - 3] * 100) + 1}
-                      max={i < 3 ? Math.round(crop.bounds![i + 3] * 100) - 1 : 100}
-                      style={{ width: "100%" }}
-                      value={Math.round(100 * v)}
-                      onChange={(e) =>
-                        crop.set(
-                          crop.bounds!.map((n, j) => (j === i ? e.target.valueAsNumber / 100 : n)),
-                          crop.steps,
-                        )
-                      }
-                    />
-                    {Math.round(v * 100)}%
-                  </label>
-                );
-              })}
-              <select
-                aria-label="Ray sampling"
-                value={crop.steps}
-                onChange={(e) => crop.set(crop.bounds, +e.target.value)}
-              >
-                <option value="64">Preview · 64 steps</option>
-                <option value="112">Standard · 112 steps</option>
-                <option value="224">Fine · 224 steps</option>
-              </select>
-            </details>
-          )}
+          {crop && <GridCrop crop={crop}/>}
           {layers.map((layer) => (
             <div key={layer.label} style={{ display: "flex", alignItems: "center", minHeight: 30, gap: 8 }}>
               <label style={{ display: "flex", alignItems: "center", gap: 6, flex: 1, fontSize: 13 }}>
@@ -201,4 +205,67 @@ export function ViewDivider({ percent, change }: { percent: number; change: (val
       }}
     />
   );
+}
+
+export function WorkspaceDisplay() {
+  const [compact, collapse] = useState(() => {
+    try { return localStorage.getItem("studio.compact") === "1" } catch { return false }
+  });
+  const [presenting, present] = useState(false);
+  useEffect(() => {
+    const root = document.documentElement;
+    root.classList.toggle("studio-compact", compact);
+    return () => root.classList.remove("studio-compact");
+  }, [compact]);
+  useEffect(() => {
+    const root = document.documentElement;
+    const fullscreen = () => {
+      if (!document.fullscreenElement) present(false);
+    };
+    const key = (event: KeyboardEvent) => {
+      if (event.defaultPrevented || event.repeat || document.querySelector("dialog[open],:popover-open")) return;
+      if (event.key === "Escape") present(false);
+      if (event.altKey && event.key === "Enter") {
+        event.preventDefault();
+        present(active => !active);
+      }
+    };
+    document.addEventListener("keydown", key);
+    document.addEventListener("fullscreenchange", fullscreen);
+    const enter = presenting && !document.fullscreenElement;
+    let cancelled=false;
+    if (enter) root.requestFullscreen?.().then(()=>{
+      if(cancelled && document.fullscreenElement===root && !root.classList.contains("studio-present")) document.exitFullscreen().catch(()=>{});
+    }).catch(() => {});
+    root.classList.toggle("studio-present", presenting);
+    return () => {
+      cancelled=true;
+      document.removeEventListener("keydown", key);
+      document.removeEventListener("fullscreenchange", fullscreen);
+      root.classList.remove("studio-present");
+      if (enter && document.fullscreenElement === root) document.exitFullscreen().catch(() => {});
+    };
+  }, [presenting]);
+  return <>
+    <button type="button" aria-pressed={compact} onClick={() => {
+      collapse(!compact);
+      try { localStorage.setItem("studio.compact", compact ? "0" : "1") } catch { /* Session only */ }
+    }}><PanelLeft/>Compact navigation</button>
+    <button type="button" aria-keyshortcuts="Alt+Enter" title="Presentation mode (Alt + Enter)" onClick={() => present(true)}>
+      <Maximize/>Presentation mode
+    </button>
+    {presenting && createPortal(<button type="button" className="studio-exit" aria-label="Exit presentation"
+      title="Exit presentation (Esc)" onClick={event => { event.stopPropagation(); present(false) }}><Minimize size={16}/></button>,document.body)}
+  </>;
+}
+
+export function LayerControl({label, visible, toggle, opacity, fade, opacityLabel, minimum=0, maximum=1, step=.01, children}:ViewLayer & {
+  opacityLabel?:string; minimum?:number; maximum?:number; step?:number; children?:ReactNode;
+}) {
+  return <>
+    <label>{label}<input type="checkbox" checked={visible} onChange={event=>toggle(event.target.checked)}/></label>
+    {visible && fade && <label>{opacityLabel ?? label+" opacity"}<input type="range" min={minimum} max={maximum}
+      aria-label={opacityLabel ?? label+" opacity"} step={step} value={opacity} onChange={event=>fade(event.target.valueAsNumber)}/></label>}
+    {visible && children}
+  </>;
 }

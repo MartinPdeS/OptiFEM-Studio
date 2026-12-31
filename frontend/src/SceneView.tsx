@@ -1,6 +1,6 @@
 import { GeometryShell, type Shell } from "./geometryShell";
 import { floorGridLayers, registerPicker, wheelInput } from "../vendor/scientific-studio";
-import { frameVolume, positionRefinement } from "./framing";
+import { displayRatio, observeFrame, frameVolume, positionRefinement } from "./framing";
 import { formatQuantity } from "./quantities";
 import { sampleAt } from "./ResultTools";
 import { useLayoutEffect, useRef } from "react";
@@ -14,11 +14,15 @@ import { numeric } from "./model";
 
 export type SceneData = {
   contextShell?: Shell;
+  foregroundMesh?: number[];
   heightMap?: boolean;
+  meshView?: boolean;
+  meshEdges?: boolean;
+  revealPoor?: boolean;
   deformationMesh?: { layer: number; endpoints: number[] };
   domain: Vec;
   data: Layer[];
-  marks: { at: Vec; text: string; contour?:boolean }[];
+  marks: { at: Vec; text: string; reading?:string; contour?:boolean }[];
   ink: string;
   grid: boolean;
 };
@@ -95,10 +99,14 @@ export function SceneView({
     const viewport = mountViewport(root, { rig, size, comparison, perspective, afterDraw: positionTags });
     const { gl, canvas, scene, camera, draw, objects } = viewport;
     const framing = new ResizeObserver(()=>{
-      frameVolume(root,camera,size);
+      // Reserve space above the two rows of mesh controls.
+      const dock = fig.meshView && root.clientWidth > 640 ? Math.min(42, root.clientHeight * .06) : 0;
+      const ratio = displayRatio(root);
+      if (gl.getPixelRatio() !== ratio) gl.setPixelRatio(ratio);
+      frameVolume(root,camera,size,1,2*dock);
       draw();
     });
-    framing.observe(root);
+    observeFrame(root,framing);
     function clearTags() {
       for (const tag of tags) tag.node.remove();
       tags.length = 0;
@@ -150,7 +158,7 @@ export function SceneView({
       }
       // Fixed-size scalar surfaces can stream new samples and positions
       // directly into the existing GPU buffers. Retain the grid and labels.
-      if (!motion.current && previous && previous.grid===next.grid && previous.ink===next.ink &&
+      if (!motion.current && previous && JSON.stringify(previous.foregroundMesh)===JSON.stringify(next.foregroundMesh) && previous.meshEdges===next.meshEdges && previous.revealPoor===next.revealPoor && previous.grid===next.grid && previous.ink===next.ink &&
           next.domain.every((v,i)=>previous!.domain[i]===v) &&
           JSON.stringify(previous.marks)===JSON.stringify(next.marks) &&
           previous.data.length===next.data.length && next.data.every((layer,i)=>{
@@ -207,11 +215,66 @@ export function SceneView({
       const layers = next.data;
       scene.add(...guides);
       if (shell) scene.add(shell);
-      for (const layer of layers) viewport.add(layer, next.domain);
+      const foreground=next.foregroundMesh?.length ? new T.Group() : undefined;
+      if(foreground){
+        // Draw only the selected slice wire after the transparent shell depth pass.
+        foreground.renderOrder=11;
+        scene.add(foreground);
+      }
+      for (const [index,layer] of layers.entries()) {
+        const object = viewport.add(layer, next.domain);
+        if(foreground && next.foregroundMesh?.includes(index)){
+          foreground.add(object);
+          const material=object.material as T.Material;
+          material.transparent=true;
+          material.depthTest=material.depthWrite=false;
+        }
+        if (!next.meshEdges || layer.type !== "surface") continue;
+        const material = object.material as T.Material;
+        const poor = layer.name === "Low quality" && layer.meta === undefined;
+        if (poor) {
+          object.renderOrder = 2;
+          material.depthTest = !next.revealPoor;
+          material.depthWrite = false;
+        }
+        // The renderer expands faces to three consecutive vertices. Draw each
+        // edge in the same depth-tested fragment as its face, with a pixel
+        // footprint that tapers on subpixel triangles. No duplicate line pass.
+        material.polygonOffset = false;
+        const shade = !layer.scale && !poor;
+        material.customProgramCacheKey = () => shade ? "mesh-lit" : "mesh-flat";
+        material.onBeforeCompile = shader => {
+          const varyings = "varying vec3 meshBary; varying vec3 meshEye;\n";
+          shader.vertexShader = varyings + shader.vertexShader.replace(/void main\s*\(\s*\)\s*\{/, `
+            void main() {
+              meshBary = vec3(gl_VertexID % 3 == 0, gl_VertexID % 3 == 1, gl_VertexID % 3 == 2);
+              meshEye = (modelViewMatrix * vec4(position, 1.)).xyz;
+          `);
+          shader.fragmentShader = varyings + shader.fragmentShader.replace("#include <colorspace_fragment>", `
+            ${shade ? `vec3 meshNormal = normalize(cross(dFdx(meshEye), dFdy(meshEye)));
+              gl_FragColor.rgb *= .48 + .72 * max(0., dot(meshNormal, normalize(vec3(-.4,.65,1.))));` : ""}
+            vec3 dxBary = dFdx(meshBary), dyBary = dFdy(meshBary);
+            vec3 gradient = max(sqrt(dxBary*dxBary + dyBary*dyBary), vec3(1e-7));
+            vec3 pixels = meshBary / gradient;
+            float radius = 1. / dot(gradient, vec3(1.));
+            float edge = 1. - smoothstep(.05, .95, min(pixels.x, min(pixels.y, pixels.z)));
+            #include <colorspace_fragment>
+            gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(.035,.085,.15), edge * (.21 + .55 * smoothstep(.35, 2.2, radius)));
+          `);
+        };
+      }
       if (next.grid) {
         const light = document.documentElement.classList.contains("light");
         for (const layer of floorGridLayers(Math.max(...next.domain), next.domain[2], light)) {
-          viewport.add(layer, next.domain).raycast = () => {};
+          const lines = viewport.add(layer, next.domain);
+          lines.raycast = () => {};
+          const material = lines.material as T.Material;
+          material.depthWrite = false;
+          const direction = new T.Vector3();
+          lines.onBeforeRender = (_, __, eye) => {
+            const elevation = Math.abs(eye.getWorldDirection(direction).z);
+            material.opacity = layer.opacity * T.MathUtils.smoothstep(elevation,.025,.32);
+          };
         }
       }
       if (motion.current) {
@@ -253,10 +316,10 @@ export function SceneView({
           move(start);
         }
       }
-      next.marks.forEach(({ at, text, contour }) => {
+      next.marks.forEach(({ at, text, reading, contour }) => {
         const node = document.createElement("span");
         node.className = "flow-pin annotation-text";
-        node.textContent = text;
+        node.textContent = reading ? text+" · "+reading : text;
         if(contour)node.className="iso-tag";
         else if (actions.current && /^\d+$/.test(text)) {
           node.dataset.pin = text;
@@ -484,7 +547,7 @@ export function SceneView({
       canvas.ondblclick=null;
       canvas.onpointerdown = canvas.onclick = canvas.onpointermove = canvas.onpointerleave = null;
     };
-  }, [rig, size, comparison, perspective]);
+  }, [rig, size, comparison, perspective, fig.meshView]);
   useLayoutEffect(() => update.current(fig), [rig, size, fig, comparison, perspective, interaction?.outline, deformation?.factor, deformation?.playing]);
   const scale = fig.data.find((l) => l.type !== "lines" && l.scale)?.scale;
   return (

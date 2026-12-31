@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import {
-  waveComponents, signedSurfaces, validWaveSettings, temReference, redistributedPower, scatteredElectric,
+  difference, apertureArea, phaseZero, waveComponents, signedSurfaces, validWaveSettings, temReference, redistributedPower, scatteredElectric,
   energyDensity,
   energyMaterials,
   projectField,
@@ -133,3 +133,35 @@ assert.ok(validWaveSettings({scatteringCloud:true,lineDensity:6,lineWidth:50}));
 for (const bad of [{scatteringCloud:1},{lineDensity:8},{lineWidth:0},{lineWidth:201}]) {
   assert.equal(validWaveSettings(bad),false);
 }
+
+assert.equal(phaseZero([1,0,-1],[0,1,-1]).sign,1);
+assert.equal(phaseZero([1,0,-1],[0,-1,1]).sign,-1);
+assert.equal(phaseZero([1,2,3],[-1,0,1]),undefined);
+assert.equal(phaseZero([0,1,-1],[0,1,1]),undefined);
+assert.equal(phaseZero([1,0,-1],[1,0,-1]),undefined);
+assert.ok(validWaveSettings({optical:"Phase",seeds:"power",mid:40,axis:2,db:20}));
+for (const bad of [{maximum:0},{profile:"on"},{axis:3},{mid:NaN},{seeds:"unknown"},{optical:"RGB"}])
+  assert.equal(validWaveSettings(bad),false);
+
+assert.ok(validWaveSettings({quality:"Scientific",palette:"Ocean",fronts:4,planeOpacity:0,low:12}));
+for(const bad of [{fronts:-1},{palette:"custom"},{low:120},{quality:"?"},{hideCloud:"true"}])assert.ok(!validWaveSettings(bad));
+
+const triangle=[[0,0,0],[2,0,0],[0,2,0]];
+assert.equal(apertureArea(triangle,[0,0,0],[1,1,0],2),1);
+assert.equal(apertureArea(triangle,[2,2,0],[1,0,0],2),.5);
+assert.equal(apertureArea(triangle,[3,3,0],[4,4,0],2),0);
+assert.equal(apertureArea(triangle.map(([x,y,z])=>[x,z,y]),[0,0,0],[2,0,2],1),2);
+
+assert.ok(validWaveSettings({ramp:["#000000","#aabbcc","#ffeedd"],webgpu:true}));
+assert.ok(!validWaveSettings({ramp:["#000000","red","#ffeedd"]}));
+
+const run3={project:{size:[1,1,1]},data:{meshId:"same",points:[[0,0,0],[1,0,0]]}};
+const ref3={name:"E",unit:"V/m",values:[0,2]}, test3={...ref3,values:[1,1]};
+assert.deepEqual(difference(run3,run3,test3,false,ref3,"absolute").values,[1,1]);
+assert.deepEqual(difference(run3,run3,test3,false,ref3,"pointwise",10).values,[500,-50]);
+assert.deepEqual(difference(run3,run3,test3,false,ref3,"ratio",10).values,[0,.5]);
+const phaseRef={name:"Phase",unit:"rad",values:[3.1,-.2]};
+assert.ok(difference(run3,run3,{...phaseRef,values:[3.6-2*Math.PI,.3]},false,phaseRef,"aligned").values.every(x=>Math.abs(x)<1e-10));
+
+const self3={...test3,values:[1.2,-2.5]};
+assert.deepEqual(difference(run3,run3,self3,false,self3,"ratio",2).values,[1,1]);

@@ -2,6 +2,30 @@
 
 ## [Unreleased]
 
+- Compare reference geometry and fitted heat conduction models for a DDR5 heatsink, a Raspberry Pi 5 cooler reconstruction and a miniature stellarator blanket. Each includes three meshes and a five-point heating study. Pick a fitted region in Materials to edit its conductivity or assign a library material.
+
+- Add a Real-world engineering collection with an Open Bionics hand, Webb printable mirror assembly, Stradivari plate study and JPL rover copper route. Each includes three fitted meshes, an animated result and a four-point study.
+
+- Explore the OpenFOAM motorcycle and rider in a 3D wind tunnel. Switch between the original design and the simplified flow boundary, inspect pressure and streamlines, and compare three meshes and four inlet speeds.
+
+- Explore flow through the Eiffel Tower arch and around a tucked motorcycle rider and a bush plane with fixed landing gear. Twelve wind tunnel examples now show monochrome sections in the design and results views.
+
+- Add 18 engineering studies to the gallery, including a cooled induction drive, a parallel battery module and a voltage-driven ultrasound array. Compare 16 parameter sweeps with 11 samples each.
+- Add semiconductor transport, electrostatic plasma screening, Darcy flow, radiation, thermoelectric cooling, nozzle shocks, tank modes, phase-field fracture, piezoelectricity, plasticity and fatigue. These analyses require the matching OptiFEM engine modules.
+
+- Show part outlines in planar designs and use magnetic assignments to distinguish stators, rotors, gaps and windings. Toggle outlines beside the region labels.
+- Adjust opacity, phase fronts and layers in the 3D viewport. Refine display grids in a worker with optional WebGPU interpolation. Measure line profiles and rectangular flux, hold reference traces and combine plots with 3D snapshots for export.
+
+- Explore acoustic pressure cycles in a scattering array and a baffled cavity. Inspect the driven residual and energy balance, edit rigid inserts and compare peak and spatial RMS amplitudes in the frequency sweep.
+
+- Explore optical fields with GPU phase playback, intensity and energy maps, polarization, section probes, power flow and 3D differential scattering. Export labeled figures and harmonic cycles.
+
+- Show author, server, solver, viewport and plotting details in About. Compare requested compute settings with the backend reported by a 3D result.
+
+- Add 70 engineering examples across seven collections, with editable models, eight-sample studies, three mesh levels and downloadable source-checkout projects.
+- Add ten wind tunnel flagship models with three mesh resolutions, eight-speed studies, solved Studio projects and VTU exports.
+- Add a Formula car wind tunnel with animated tracers, obstacle drag and lift measurements and an eight-speed study.
+
 ## [0.44.0] - 2026-12-30
 
 - Analyze and compare profile curves in the figure editor, plot derived nodal fields, measure 3D angles and export probe coordinates.

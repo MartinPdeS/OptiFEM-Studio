@@ -81,11 +81,14 @@ export type VolumeState = {
     probeSeeds?: boolean;
     seeding?: SeedOptions;
     wavefield?: WaveSettings;
+    comparison?: import("./project3").Comparison;
+    floorPercent?: number;
     sliceFlow?: boolean;
     showMax?: boolean;
     arrows: number;
     ghost?: boolean;
     shellOpacity?: number;
+    shellBehind?: boolean;
     meshOpacity?: number;
     meshColor?: string;
     nestedLevels?: boolean;
@@ -234,7 +237,8 @@ export async function openArchive(file: File): Promise<Payload> {
   const state = payload.state;
   if (!Number.isSafeInteger(state.runId) || state.runId < 0 || !Array.isArray(state.runs))
     throw Error("Invalid study history.");
-  if (state.selected !== undefined && (!Number.isInteger(state.selected) || state.selected < -1 || state.selected >= payload.model.items.length))
+  const selectable = payload.kind === "volume" ? payload.model.fittedRegions ?? payload.model.items : payload.model.items;
+  if (state.selected !== undefined && (!Number.isInteger(state.selected) || state.selected < -1 || state.selected >= selectable.length))
     throw Error("Invalid selection.");
   const ids = state.runs.map((r) => ("id" in r ? r.id : r.run));
   if (new Set(ids).size !== ids.length || ids.some((id) => !Number.isSafeInteger(id) || id < 1))
@@ -246,6 +250,8 @@ export async function openArchive(file: File): Promise<Payload> {
       ![0, 1, 2].includes(s.axis) ||
       (s.relative !== undefined && typeof s.relative !== "boolean") ||
       !s.options ||
+      (s.options.comparison!==undefined && !["diff","absolute","aligned","pointwise","ratio"].includes(s.options.comparison)) ||
+      (s.options.floorPercent!==undefined && !(Number.isFinite(s.options.floorPercent) && s.options.floorPercent>0 && s.options.floorPercent<=100)) ||
       (s.options.wavefield !== undefined && !validWaveSettings(s.options.wavefield)) ||
       (s.options.seeding !== undefined && !validSeeds(s.options.seeding,3)) ||
       (s.crop !== undefined && (!Array.isArray(s.crop) || s.crop.length !== 2 ||
@@ -254,6 +260,7 @@ export async function openArchive(file: File): Promise<Payload> {
       (s.options.palette!=="Auto" && !Object.hasOwn(palettes,s.options.palette)) ||
       (s.options.sections!==undefined && (!Array.isArray(s.options.sections)||s.options.sections.length!==3||s.options.sections.some(v=>!Number.isFinite(v)||v<0||v>1))) ||
       (s.options.meshColor !== undefined && !/^#[0-9a-f]{6}$/i.test(s.options.meshColor)) ||
+      (s.options.shellBehind!==undefined && typeof s.options.shellBehind!=="boolean") ||
       [s.options.shellOpacity, s.options.meshOpacity].some(v => v !== undefined && (!Number.isFinite(v) || v < 0 || v > 1)) ||
       (s.options.mobility !== undefined && (!Number.isFinite(s.options.mobility) || s.options.mobility<1e-12 || s.options.mobility>1e4)) ||
       [s.options.isolines,s.options.contourLabels,s.options.animate,s.options.linked,s.options.resultGrid,s.options.nestedLevels,s.options.showMax,s.options.sliceFlow,s.options.probeSeeds].some(v=>v!==undefined && typeof v!=="boolean") ||
@@ -350,6 +357,9 @@ export async function openArchive(file: File): Promise<Payload> {
             !Object.values(row.changes).every(value => Number.isFinite(value) && value >= 0))) ||
           typeof row.step !== "string" || !(row.change === null || Number.isFinite(row.change)))))
       throw Error("Invalid refinement history.");
+    for (const history of [r.temperatureDefects, "couplingDefects" in r ? r.couplingDefects : undefined])
+      if (history !== undefined && (!Array.isArray(history) || history.some(value=>!Number.isFinite(value))))
+        throw Error("Invalid feedback history.");
     for (const balance of [r.chargeImbalance,r.currentImbalance,r.heatImbalance])
       if (balance !== undefined && !Number.isFinite(balance)) throw Error("Invalid balance.");
     if ("timeline" in r && r.timeline !== undefined) {

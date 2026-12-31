@@ -1,0 +1,582 @@
+name: Racing motorcycle and rider
+category: Fluid flow
+description: Wind tunnel · Compare two wheel wakes and the air passing over a tucked
+  rider. Low-speed 2D air flow with fixed walls.
+kind: section
+thumbnail: thumbnail.webp
+thumbnail_caption: Speed
+model:
+  project_format_version: 2
+  name: Racing motorcycle and rider
+  width_micrometers: 90000
+  height_micrometers: 42000
+  background_material:
+    refractive_index: 1.44
+    thermal_conductivity: 1.4
+    thermo_optic_coefficient: 0
+    relative_permittivity: 3.9
+    electrical_conductivity: 5
+    pockels_coefficient: 0
+    volumetric_heat_source: 0
+  items:
+  - name: Front tyre
+    kind: circle
+    operation: layer
+    center_x_micrometers: -20000
+    center_y_micrometers: -9000
+    width_micrometers: 11000
+    height_micrometers: 11000
+    points: []
+    material:
+      refractive_index: 3.48
+      thermal_conductivity: 5
+      thermo_optic_coefficient: 0.00018
+      relative_permittivity: 12
+      electrical_conductivity: 25
+      pockels_coefficient: 0
+      volumetric_heat_source: 0
+  - name: Drive tyre
+    kind: circle
+    operation: layer
+    center_x_micrometers: 5000
+    center_y_micrometers: -9000
+    width_micrometers: 11000
+    height_micrometers: 11000
+    points: []
+    material:
+      refractive_index: 3.48
+      thermal_conductivity: 5
+      thermo_optic_coefficient: 0.00018
+      relative_permittivity: 12
+      electrical_conductivity: 25
+      pockels_coefficient: 0
+      volumetric_heat_source: 0
+  - name: Front fork
+    kind: polygon
+    operation: layer
+    center_x_micrometers: -17500
+    center_y_micrometers: -4750
+    width_micrometers: 6000
+    height_micrometers: 10500
+    points:
+    - - 0.5
+      - 0.40476190476190477
+    - - 0.3333333333333333
+      - 0.5
+    - - 0.0
+      - 0.2619047619047619
+    - - -0.5
+      - -0.4523809523809524
+    - - -0.3333333333333333
+      - -0.5
+    - - 0.0
+      - -0.30952380952380953
+    material:
+      refractive_index: 3.48
+      thermal_conductivity: 5
+      thermo_optic_coefficient: 0.00018
+      relative_permittivity: 12
+      electrical_conductivity: 25
+      pockels_coefficient: 0
+      volumetric_heat_source: 0
+  - name: Swing arm
+    kind: polygon
+    operation: layer
+    center_x_micrometers: 0
+    center_y_micrometers: -8000
+    width_micrometers: 14000
+    height_micrometers: 7000
+    points:
+    - - -0.39285714285714285
+      - 0.5
+    - - -0.5
+      - 0.0
+    - - 0.32142857142857145
+      - -0.5
+    - - 0.42857142857142855
+      - -0.42857142857142855
+    - - 0.5
+      - -0.21428571428571427
+    - - 0.42857142857142855
+      - 0.07142857142857142
+    - - -0.03571428571428571
+      - 0.42857142857142855
+    material:
+      refractive_index: 3.48
+      thermal_conductivity: 5
+      thermo_optic_coefficient: 0.00018
+      relative_permittivity: 12
+      electrical_conductivity: 25
+      pockels_coefficient: 0
+      volumetric_heat_source: 0
+  - name: Exhaust
+    kind: polygon
+    operation: layer
+    center_x_micrometers: 3750
+    center_y_micrometers: -5750
+    width_micrometers: 13500
+    height_micrometers: 9500
+    points:
+    - - -0.5
+      - -0.39473684210526316
+    - - -0.5
+      - -0.5
+    - - -0.05555555555555555
+      - -0.2894736842105263
+    - - 0.5
+      - 0.34210526315789475
+    - - 0.5
+      - 0.5
+    - - 0.3888888888888889
+      - 0.5
+    material:
+      refractive_index: 3.48
+      thermal_conductivity: 5
+      thermo_optic_coefficient: 0.00018
+      relative_permittivity: 12
+      electrical_conductivity: 25
+      pockels_coefficient: 0
+      volumetric_heat_source: 0
+  - name: Seat
+    kind: polygon
+    operation: layer
+    center_x_micrometers: 3750
+    center_y_micrometers: 0
+    width_micrometers: 13500
+    height_micrometers: 7000
+    points:
+    - - -0.5
+      - -0.2857142857142857
+    - - -0.3148148148148148
+      - -0.5
+    - - 0.5
+      - 0.21428571428571427
+    - - 0.5
+      - 0.5
+    - - -0.05555555555555555
+      - 0.35714285714285715
+    material:
+      refractive_index: 3.48
+      thermal_conductivity: 5
+      thermo_optic_coefficient: 0.00018
+      relative_permittivity: 12
+      electrical_conductivity: 25
+      pockels_coefficient: 0
+      volumetric_heat_source: 0
+  - name: Engine
+    kind: polygon
+    operation: layer
+    center_x_micrometers: -7750
+    center_y_micrometers: -4250
+    width_micrometers: 15500
+    height_micrometers: 12500
+    points:
+    - - -0.5
+      - 0.38
+    - - -0.08064516129032258
+      - -0.5
+    - - 0.11290322580645161
+      - -0.5
+    - - 0.43548387096774194
+      - -0.06
+    - - 0.5
+      - 0.1
+    - - -0.4032258064516129
+      - 0.5
+    material:
+      refractive_index: 3.48
+      thermal_conductivity: 5
+      thermo_optic_coefficient: 0.00018
+      relative_permittivity: 12
+      electrical_conductivity: 25
+      pockels_coefficient: 0
+      volumetric_heat_source: 0
+  - name: Fuel tank
+    kind: polygon
+    operation: layer
+    center_x_micrometers: -8250
+    center_y_micrometers: 500
+    width_micrometers: 9500
+    height_micrometers: 5000
+    points:
+    - - -0.5
+      - 0.1
+    - - 0.13157894736842105
+      - -0.5
+    - - 0.5
+      - -0.1
+    - - 0.34210526315789475
+      - 0.3
+    - - 0.18421052631578946
+      - 0.5
+    - - -0.39473684210526316
+      - 0.4
+    material:
+      refractive_index: 3.48
+      thermal_conductivity: 5
+      thermo_optic_coefficient: 0.00018
+      relative_permittivity: 12
+      electrical_conductivity: 25
+      pockels_coefficient: 0
+      volumetric_heat_source: 0
+  - name: Lower fairing
+    kind: polygon
+    operation: layer
+    center_x_micrometers: -7500
+    center_y_micrometers: -9500
+    width_micrometers: 14000
+    height_micrometers: 5000
+    points:
+    - - -0.5
+      - -0.5
+    - - 0.5
+      - -0.5
+    - - 0.2857142857142857
+      - 0.0
+    - - -0.03571428571428571
+      - 0.5
+    - - -0.4642857142857143
+      - 0.5
+    material:
+      refractive_index: 3.48
+      thermal_conductivity: 5
+      thermo_optic_coefficient: 0.00018
+      relative_permittivity: 12
+      electrical_conductivity: 25
+      pockels_coefficient: 0
+      volumetric_heat_source: 0
+  - name: Fairing
+    kind: polygon
+    operation: layer
+    center_x_micrometers: -14250
+    center_y_micrometers: -3500
+    width_micrometers: 14500
+    height_micrometers: 7000
+    points:
+    - - 0.05172413793103448
+      - 0.42857142857142855
+    - - -0.5
+      - 0.5
+    - - -0.46551724137931033
+      - 0.21428571428571427
+    - - 0.017241379310344827
+      - -0.5
+    - - 0.43103448275862066
+      - -0.5
+    - - 0.5
+      - -0.35714285714285715
+    - - 0.5
+      - -0.14285714285714285
+    - - 0.43103448275862066
+      - 0.0
+    material:
+      refractive_index: 3.48
+      thermal_conductivity: 5
+      thermo_optic_coefficient: 0.00018
+      relative_permittivity: 12
+      electrical_conductivity: 25
+      pockels_coefficient: 0
+      volumetric_heat_source: 0
+  - name: Nose cone
+    kind: polygon
+    operation: layer
+    center_x_micrometers: -19750
+    center_y_micrometers: 1000
+    width_micrometers: 3500
+    height_micrometers: 6000
+    points:
+    - - -0.5
+      - -0.3333333333333333
+    - - -0.35714285714285715
+      - -0.5
+    - - 0.5
+      - -0.5
+    - - 0.5
+      - 0.5
+    - - -0.35714285714285715
+      - -0.16666666666666666
+    material:
+      refractive_index: 3.48
+      thermal_conductivity: 5
+      thermo_optic_coefficient: 0.00018
+      relative_permittivity: 12
+      electrical_conductivity: 25
+      pockels_coefficient: 0
+      volumetric_heat_source: 0
+  - name: Windscreen
+    kind: polygon
+    operation: layer
+    center_x_micrometers: -17500
+    center_y_micrometers: 3000
+    width_micrometers: 6000
+    height_micrometers: 4000
+    points:
+    - - 0.16666666666666666
+      - 0.5
+    - - -0.5
+      - -0.5
+    - - -0.08333333333333333
+      - -0.5
+    - - 0.5
+      - 0.25
+    material:
+      refractive_index: 3.48
+      thermal_conductivity: 5
+      thermo_optic_coefficient: 0.00018
+      relative_permittivity: 12
+      electrical_conductivity: 25
+      pockels_coefficient: 0
+      volumetric_heat_source: 0
+  - name: Handlebars
+    kind: polygon
+    operation: layer
+    center_x_micrometers: -13750
+    center_y_micrometers: 750
+    width_micrometers: 4500
+    height_micrometers: 3500
+    points:
+    - - -0.05555555555555555
+      - 0.5
+    - - -0.5
+      - -0.07142857142857142
+    - - -0.3888888888888889
+      - -0.5
+    - - 0.5
+      - -0.21428571428571427
+    - - 0.5
+      - 0.07142857142857142
+    material:
+      refractive_index: 3.48
+      thermal_conductivity: 5
+      thermo_optic_coefficient: 0.00018
+      relative_permittivity: 12
+      electrical_conductivity: 25
+      pockels_coefficient: 0
+      volumetric_heat_source: 0
+  - name: Rider back
+    kind: polygon
+    operation: layer
+    center_x_micrometers: -4500
+    center_y_micrometers: 3500
+    width_micrometers: 13000
+    height_micrometers: 7000
+    points:
+    - - -0.5
+      - -0.5
+    - - 0.34615384615384615
+      - -0.5
+    - - 0.5
+      - -0.35714285714285715
+    - - 0.5
+      - -0.07142857142857142
+    - - 0.4230769230769231
+      - 0.14285714285714285
+    - - 0.15384615384615385
+      - 0.5
+    - - -0.15384615384615385
+      - 0.5
+    - - -0.34615384615384615
+      - 0.35714285714285715
+    - - -0.46153846153846156
+      - 0.07142857142857142
+    material:
+      refractive_index: 3.48
+      thermal_conductivity: 5
+      thermo_optic_coefficient: 0.00018
+      relative_permittivity: 12
+      electrical_conductivity: 25
+      pockels_coefficient: 0
+      volumetric_heat_source: 0
+  - name: Helmet
+    kind: ellipse
+    operation: layer
+    center_x_micrometers: -11500
+    center_y_micrometers: 6000
+    width_micrometers: 5000
+    height_micrometers: 6000
+    points: []
+    material:
+      refractive_index: 3.48
+      thermal_conductivity: 5
+      thermo_optic_coefficient: 0.00018
+      relative_permittivity: 12
+      electrical_conductivity: 25
+      pockels_coefficient: 0
+      volumetric_heat_source: 0
+  physics:
+    heat: false
+    optical: false
+    electric: 'off'
+  boundary_conditions:
+    electric:
+    - type: fixed
+      value: 2
+      ambient: 293.15
+    - type: fixed
+      value: 0
+      ambient: 293.15
+    - type: free
+      value: 0
+      ambient: 293.15
+    - type: free
+      value: 0
+      ambient: 293.15
+    heat:
+    - type: free
+      value: 0
+      ambient: 293.15
+    - type: free
+      value: 0
+      ambient: 293.15
+    - type: fixed
+      value: 293.15
+      ambient: 293.15
+    - type: free
+      value: 0
+      ambient: 293.15
+    left: null
+    bottom: null
+  study:
+    resolution: 48
+    order: 1
+    count: 1
+    target: 0
+    wavelength_nanometers: 1550
+  flow:
+    turbulence: cess
+    depth_spread: 0
+    diameter_coefficient_of_variation: 0
+    forcing: none
+    frequency: 1
+    sound: 1500
+    drive_pressure: 50
+    compressibility: 0.4
+    drive_voltage: 1
+    contrast: 0.15
+    energy: 1
+    gradient: 100000000000000
+    factor: 0.3
+    fluid_relative_permittivity: 78
+    closure: newtonian
+    relaxation: 10
+    index: 0.5
+    mix_length: 2
+    smagorinsky: 0.15
+    wake: false
+    turbulent: false
+    friction_reynolds_number: 550
+    depth: 0
+    layers: 4
+    diameter: 0
+    particle_density: 1050
+    brownian: false
+    release: 0
+    detector: 75
+    speed: 40
+    density: 1.2
+    viscosity: 0.0182
+    particles: 35
+    spread: 90
+    offset: 0
+    steps: 0
+    duration: 5600
+    transport: none
+    diffusivity: 0.143
+    inlet: 295
+    wall: 315
+    body_forces: true
+schema_version: 2
+catalog_order: 283
+new: true
+visualization:
+  default: solution
+  plots:
+    solution:
+      field: Speed
+      display: Map
+      palette: Viridis
+validation:
+  finite_fields: true
+  required_fields:
+  - Speed
+  - Pressure
+  metrics:
+  - name: Flux mismatch (%)
+    expected: 0
+    tolerance: 0.01
+  - name: Drag (µN/m)
+    expected: 147.761415
+    tolerance: 1.47761
+studies:
+- id: crouched-rider-drag
+  hint: Look for the low-speed pocket below the helmet and trace the jet around the
+    rider. Compare drag and signed lift per metre of span over eight peak inlet speeds.
+    Check mesh sensitivity before interpreting lift.
+  order: 81
+  plan:
+    version: 1
+    title: Racing motorcycle and rider · air loads
+    method: Sweep
+    axes:
+    - key: Inlet speed
+      low: 15
+      high: 50
+      count: 8
+      spacing: Linear
+    metric: Drag (µN/m)
+    monitors:
+    - Lift (µN/m)
+    - Section drag coefficient
+    - Pressure drop (Pa)
+    goal: Minimize
+    target: 0
+    constraint: ''
+    direction: ≤
+    limit: 0
+    seed: 42
+    draws: 12
+    plots:
+    - kind: Line
+      x: Inlet speed
+      y: Drag (µN/m)
+      widget: Model
+      view:
+        mode: Field
+        camera: iso
+        field: Speed
+        display: Slice
+        axis: 2
+        position: 0.5
+        overlay: false
+    - kind: Line
+      x: Inlet speed
+      y: Drag (µN/m)
+    - kind: Line
+      x: Inlet speed
+      y: Lift (µN/m)
+      widget: Model
+      view:
+        mode: Field
+        camera: iso
+        field: Pressure
+        display: Slice
+        axis: 2
+        position: 0.5
+        overlay: false
+    - kind: Line
+      x: Inlet speed
+      y: Lift (µN/m)
+    layout: Grid
+mesh_reference:
+- resolution: 36
+  triangles: 5634
+  drag: 153.563577
+  lift: 63.3488169
+- resolution: 48
+  triangles: 7114
+  drag: 147.761415
+  lift: 61.522806
+- resolution: 60
+  triangles: 8642
+  drag: 146.0428499
+  lift: 60.5735619

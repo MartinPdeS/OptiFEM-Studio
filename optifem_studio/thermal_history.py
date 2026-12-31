@@ -4,7 +4,7 @@ from copy import copy
 import numpy as np
 from OptiFEM import AffineElements
 from OptiFEM.mixed import ConstrainedSystem
-from .builder import _number
+from ._inputs import _number
 from .physical_checks import HeatChecks, capacity_rate
 from .storage import destination
 from .limits import HISTORY_SAMPLES

@@ -1,8 +1,39 @@
+import {hardware, type Hardware} from "./hardware";
+import { validateAnalysis, type Analysis } from "./physicsRegistry";
 import studyLimits from "../../optifem_studio/limits.json";
 import {exampleData, loadExample} from "./exampleData";
 import { Project, Point } from "./model";
 
 export type Vec = [number, number, number];
+
+// Air domains derived from the OpenFOAM surface, ordered coarse to fine.
+// Grid triples identify the offline meshes. Values are pressure spans in Pa.
+export const motorBikeLevels: {grid: Vec; cells: number; value: number}[] = [
+  { grid: [16, 6, 6], cells: 4884, value: 0.019030429612913898 },
+  { grid: [20, 8, 8], cells: 10738, value: 0.019120807422652476 },
+  { grid: [25, 10, 10], cells: 21861, value: 0.020661776386422616 },
+];
+
+// Finer wall meshes have no precomputed pressure reference.
+const motorBikeMeshes: {grid: Vec; cells: number}[] = [
+  ...motorBikeLevels,
+  { grid: [32, 13, 13], cells: 29772 },
+  { grid: [40, 17, 17], cells: 41700 },
+];
+
+// A fitted domain owns its geometry, boundary assignments and discrete grids.
+// Inspectors use these capabilities regardless of the project or gallery name.
+export function fittedDomain(p: Volume): {
+  title: string;
+  faces: Partial<Record<string, string>>;
+  levels: {grid: Vec; cells: number}[];
+} | undefined {
+  if (p.windTunnel) return {title: "Air domain", faces: {}, levels: motorBikeMeshes};
+  if (!p.hardware) return;
+  const {title, faces, cells} = hardware[p.hardware];
+  return {title, faces, levels: [8, 10, 13].map((n, i) => ({grid: [n,n,n], cells: cells[i]}))};
+}
+
 export const transitionDefaults = {midpoint:320,width:10,latent_heat:2e7,hot_ratio:1.5,relaxation_time:50,relaxed_ratio:.9};
 export type Medium = { transition?:typeof transitionDefaults; capacity?:number; thermalSlope?:number; alpha?:number; n: number; loss: number; eps: number; sigma: number; k: number; q: number };
 export type Contact = "terminal" | "ground" | "sink";
@@ -33,8 +64,17 @@ export type Body = {
   op: "layer" | "union" | "subtract" | "intersect";
 };
 export const planes = {x_min:"−X",x_max:"+X",y_min:"−Y",y_max:"+Y",z_min:"−Z",z_max:"+Z"};
-export const closures = {newtonian:"Laminar",mixing_length:"Mixing length",wale:"WALE · LES",smagorinsky:"Smagorinsky · LES"};
+export const closures = {sst:"k–ω SST · RANS",newtonian:"Laminar",mixing_length:"Mixing length",wale:"WALE · LES",smagorinsky:"Smagorinsky · LES"};
+export type ArrayFeature = {
+  seed:string; members:string[]; columns:number; rows:number;
+  dx:number; dy:number; circular:boolean; cx:number; cy:number;
+  mirror?: {axis:number;offset:number};
+};
 export type Volume = {
+  hardware?: Hardware;
+  windTunnel?: "motorBike";
+  patterns?:ArrayFeature[];
+  analysis?: Analysis;
   complianceLoad?:{face:string;flux:number};
   topology?:{fill:number;radius:number;iterations:number;face:string;flux:number};
   portFaces?: string[];
@@ -77,6 +117,7 @@ export type Volume = {
   shell?: number;
   order?: number;
   bg: Medium;
+  fittedRegions?: { name: string; materialName?: string; mat: Medium; medium?: string }[];
   items: Body[];
   voltage: number;
   electrodes: string;
@@ -117,13 +158,18 @@ export type VolumeResult = {
   currentImbalance?: number;
   chargeImbalance?: number;
   heatImbalance?: number;
+  temperatureDefects?: number[];
   boundaryError?: Record<string,number>;
   scaledResidual?: Record<string,number>;
   linearSolve?: { method: string; iterations: number; warnings?: string[]; residualHistory?: number[] };
   sampleIds?: number[];
   tetrahedronLimit?: number;
+  limitReason?: string;
+  budgetMiB?: number;
   localTargets?: number[];
   primitiveBits?: number[];
+  heatedVolume?: number;
+  hardwarePatches?: Record<string, Vec[]>;
   resources?: {
     availableMiB: number;
     budgetMiB: number;
@@ -175,6 +221,7 @@ export function activePhysics(model: Volume): PhysicsChoice {
   return model.physics === "joule" && model.feedback !== undefined ? "electrothermal" : model.physics;
 }
 export function selectPhysics(model: Volume, kind: PhysicsChoice) {
+  delete model.analysis;
   delete model.topology;
   delete model.complianceLoad;
   model.physics = kind === "electrothermal" ? "joule" : kind;
@@ -270,6 +317,7 @@ export function extrude(section: Project): Volume {
 }
 export function parseVolume(input: unknown): Volume {
   const p = input as Volume;
+  validateAnalysis(p.analysis, 3);
   if (p.portFaces !== undefined && (!p.guidedMode || p.portSweep || !Array.isArray(p.portFaces) || p.portFaces.length < 2 ||
       new Set(p.portFaces).size !== p.portFaces.length || p.portFaces.some(f=>!Object.hasOwn(planes,f)))) throw Error("Invalid guided port faces.");
   if(p.complianceLoad!==undefined && (!p.complianceLoad || !["heat","solid"].includes(p.physics) ||
@@ -285,6 +333,8 @@ export function parseVolume(input: unknown): Volume {
     Object.entries(p.portPatches).some(([face,name])=>!p.portFaces?.includes(face)||typeof name!=="string"||!name)))
     throw Error("Invalid port patch.");
   const f=p.fluid, s=p.solid;
+  if(f?.model==="sst" && (!f.duration || f.timeTolerance!==undefined || !(f.scale>0 && f.scale<=1)))
+    throw Error("SST needs fixed transient steps and intensity in (0, 1].");
   if(f?.timeTolerance!==undefined&&(!f.duration||!Number.isFinite(f.timeTolerance)||f.timeTolerance<1e-8||f.timeTolerance>0.1))
     throw Error("Invalid adaptive time tolerance.");
   if(f?.buoyancy!==undefined){
@@ -409,6 +459,8 @@ export function parseVolume(input: unknown): Volume {
     throw Error("Invalid contacts.");
   if (
     p.format !== 3 ||
+    (p.hardware !== undefined && !Object.hasOwn(hardware,p.hardware)) ||
+    (p.windTunnel !== undefined && (p.windTunnel !== "motorBike" || p.physics !== "fluid")) ||
     !Object.hasOwn(physics, p.physics) ||
     typeof p.name !== "string" ||
     !vector(p.size) ||
@@ -432,6 +484,9 @@ export function parseVolume(input: unknown): Volume {
     (p.shell !== undefined && ![2, 3, 4, 5, 6].includes(p.shell)) ||
     !medium(p.bg) ||
     !Array.isArray(p.items) ||
+    (p.fittedRegions !== undefined && (!p.hardware || p.items.length !== 0 || !Array.isArray(p.fittedRegions) ||
+      !p.fittedRegions.length || p.fittedRegions.length > 24 ||
+      p.fittedRegions.some(region => !region || typeof region.name !== "string" || (region.materialName !== undefined && typeof region.materialName !== "string") || !medium(region.mat)))) ||
     p.items.length > 24 ||
     ![p.voltage, p.temperature, p.pml, p.wavelength].every(Number.isFinite) ||
     !["x", "y", "z"].includes(p.electrodes) ||

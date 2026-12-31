@@ -1,3 +1,6 @@
+import { coolingModel } from "./hardware";
+import { numeric } from "./model";
+import { EngineeringControls } from "./EngineeringControls";
 import { CouplingGraph, expansion } from "./CouplingGraph";
 import { Materials3 } from "./materials/volume";
 import { ModelEquations, PhysicsSections } from "./guide";
@@ -5,16 +8,17 @@ import { contacts } from "./project3";
 import { Boundaries } from "./panels3";
 import { Check, NumberBox, Choice, Group } from "./controls";
 import { DevicePhysics, DeviceMaterials } from "./DevicePhysics";
-import { planes, selectPhysics } from "./solid";
+import { fittedDomain, planes, selectPhysics } from "./solid";
 import type { useVolumeWorkspace } from "./volume";
 
 type Props = ReturnType<typeof useVolumeWorkspace>["VolumePhysics"];
 
 export function VolumePhysics({ state }: { state: Props }) {
   const {
-    mode, selected, p, edit, choose, wave, scattering, boundaries, setEditingFaces, inspector, count, mesh,
+    go, mode, selected, p, edit, choose, wave, scattering, boundaries, setEditingFaces, inspector, count, mesh,
     activeContact, chooseContact, setPicking, scope, faceMode, mark, draft, powerNotice
   } = state;
+  const domain = fittedDomain(p);
   const device = !p.equations && (p.physics==="solid" || p.physics==="fluid");
 
   const ports = p.portFaces ?? ["z_min","z_max"];
@@ -43,7 +47,7 @@ export function VolumePhysics({ state }: { state: Props }) {
               }
         }
       >
-        {!boundaries && <CouplingGraph model={p} edit={edit}/>}
+        {!boundaries && <CouplingGraph model={p} edit={edit} inspect={item=>{go("Materials");choose(item)}}/>}
       </ModelEquations>
     )}
     {mode==="Physics"&&p.physics==="heat"&&p.complianceLoad&&
@@ -51,7 +55,9 @@ export function VolumePhysics({ state }: { state: Props }) {
         <Choice label="Heated face" choices={planes} value={p.complianceLoad.face} onChange={v=>edit(d=>{d.complianceLoad!.face=v})}/>
         <NumberBox label="Inward heat flux" unit="W/m²" min={1e-8} value={p.complianceLoad.flux} onChange={v=>edit(d=>{d.complianceLoad!.flux=v})}/>
       </Group>}
-    {mode==="Physics" && device && <DevicePhysics p={p} edit={edit}/>}
+    {mode==="Physics" && device && !p.topology && !p.complianceLoad &&
+      <EngineeringControls model={p} edit={edit} />}
+    {mode==="Physics" && device && !p.analysis && <DevicePhysics p={p} edit={edit}/>}
     {mode==="Physics" && !boundaries && !p.equations && p.deposition && ["heat","joule"].includes(p.physics) &&
       <Group name="Heat source"><NumberBox label="Imported heating" unit="W" min={0} max={1e9} value={p.deposition.watts}
         help="Total absorbed power from the imported spatial map. Added to material heating. Set to zero to disable."
@@ -265,7 +271,7 @@ export function VolumePhysics({ state }: { state: Props }) {
               expansion(d,enabled);
             })}/>}
             {p.structural && <>
-              <Choice label="Fixed face" value={p.structural.clamp} choices={{x_min:"−X",x_max:"+X",y_min:"−Y",y_max:"+Y",z_min:"−Z",z_max:"+Z"}} onChange={v => edit(d => d.structural!.clamp = v)}/>
+              <Choice label="Fixed face" value={p.structural.clamp} choices={domain ? {[p.structural.clamp]:domain.faces[p.structural.clamp] ?? p.structural.clamp} : planes} onChange={v => edit(d => d.structural!.clamp = v)}/>
               <NumberBox label="Young’s modulus" unit="GPa" value={p.structural.young} onChange={v => edit(d => d.structural!.young = v)}/>
               <NumberBox label="Poisson ratio" value={p.structural.poisson} onChange={v => edit(d => d.structural!.poisson = v)}/>
               <NumberBox label="Expansion" unit="µm/(m·K)" value={p.structural.expansion} onChange={v => edit(d => d.structural!.expansion = v)}/>
@@ -278,7 +284,7 @@ export function VolumePhysics({ state }: { state: Props }) {
                 {p.structural.regionExpansion !== undefined && <NumberBox label="Region expansion" unit="µm/(m·K)"
                   value={p.structural.regionExpansion} onChange={v=>edit(d=>d.structural!.regionExpansion=v)}/>}
               </>}
-              <Check label="Face pressure" value={p.structural.pressure !== undefined} onChange={enabled => edit(d => {
+              {!domain && <Check label="Face pressure" value={p.structural.pressure !== undefined} onChange={enabled => edit(d => {
                 const solid = d.structural!;
                 if (enabled) {
                   solid.pressure = 1;
@@ -287,7 +293,7 @@ export function VolumePhysics({ state }: { state: Props }) {
                   delete solid.pressure;
                   delete solid.loadedFace;
                 }
-              })}/>
+              })}/>}
               {p.structural.pressure !== undefined && <>
                 <Choice label="Loaded face" value={p.structural.loadedFace!} choices={{x_min:"−X",x_max:"+X",y_min:"−Y",y_max:"+Y",z_min:"−Z",z_max:"+Z"}} onChange={v => edit(d => d.structural!.loadedFace = v)}/>
                 <NumberBox label="Pressure" unit="MPa" min={-1e6} max={1e6} help="Positive pressure acts inward. Negative pressure pulls outward." value={p.structural.pressure} onChange={v => edit(d => d.structural!.pressure = v)}/>
@@ -297,10 +303,11 @@ export function VolumePhysics({ state }: { state: Props }) {
         )}
         {contacts(p).includes("sink") && (
           <Group name="Heat generation" help="Set the heat released per unit volume in each region.">
+            {mesh && !p.items.length && !!p.bg.q && <div className="metric">Total internal heating<b>{numeric((mesh.heatedVolume ?? mesh.volumes.reduce((a,b)=>a+b,0)) * p.bg.q * 1e-18)} W</b></div>}
             {[-1, ...p.items.flatMap((s, i) => (s.op === "layer" ? [i] : []))].map((i) => (
               <NumberBox
                 key={i}
-                label={p.items[i]?.name ?? "Background"}
+                label={p.items[i]?.name ?? coolingModel(p.hardware)?.source ?? domain?.title ?? "Background"}
                 value={(p.items[i]?.mat ?? p.bg).q}
                 unit="W/m³"
                 onChange={(v) => edit((d) => ((d.items[i]?.mat ?? d.bg).q = v))}

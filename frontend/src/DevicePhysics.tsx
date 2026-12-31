@@ -1,13 +1,15 @@
 import { Choice, Group, NumberBox, Check } from "./controls";
-import { closures, planes, type Volume } from "./solid";
+import { fittedDomain, closures, planes, type Volume } from "./solid";
 
 type Editor = { p: Volume; edit: (change: (d: Volume) => void) => void };
 
 export function DevicePhysics({ p, edit }: Editor) {
+  const domain = fittedDomain(p);
   const f = p.fluid,
     s = p.solid;
   if (p.physics === "fluid" && f) {
     const les = f.model === "wale" || f.model === "smagorinsky";
+    const sst = f.model === "sst";
     const lid = f.outlet === null;
     const t = f.buoyancy;
     return (
@@ -136,7 +138,11 @@ export function DevicePhysics({ p, edit }: Editor) {
                     const flow = d.fluid!;
                     flow.model = v as keyof typeof closures;
                     flow.scale = v === "wale" ? 0.5 : 0.1;
-                    if ((v === "wale" || v === "smagorinsky") && !flow.duration) {
+                    if (v === "sst") {
+                      flow.scale = 0.05;
+                      delete flow.timeTolerance;
+                    }
+                    if ((v === "sst" || v === "wale" || v === "smagorinsky") && !flow.duration) {
                       flow.duration = 10;
                       flow.steps = 5;
                     }
@@ -145,8 +151,9 @@ export function DevicePhysics({ p, edit }: Editor) {
               />
               {f.model !== "newtonian" && (
                 <NumberBox
-                  label={les ? "LES constant" : "Mixing length"}
-                  unit={les ? "" : "µm"}
+                  max={sst ? 1 : undefined}
+                  label={sst ? "Turbulence intensity" : les ? "LES constant" : "Mixing length"}
+                  unit={sst ? "fraction" : les ? "" : "µm"}
                   min={1e-8}
                   value={f.scale}
                   onChange={(v) =>
@@ -156,7 +163,7 @@ export function DevicePhysics({ p, edit }: Editor) {
                   }
                 />
               )}
-              {!les && (
+              {!les && !sst && (
                 <Check
                   label="Transient"
                   value={!!f.duration}
@@ -194,7 +201,7 @@ export function DevicePhysics({ p, edit }: Editor) {
                       })
                     }
                   />
-                  <Check
+                  {!sst && <Check
                     label="Adaptive time steps"
                     value={!!f.timeTolerance}
                     onChange={(v) =>
@@ -202,7 +209,7 @@ export function DevicePhysics({ p, edit }: Editor) {
                         d.fluid!.timeTolerance = v ? 0.001 : undefined;
                       })
                     }
-                  />
+                  />}
                   {!!f.timeTolerance && (
                     <NumberBox
                       label="Local velocity tolerance"
@@ -220,6 +227,7 @@ export function DevicePhysics({ p, edit }: Editor) {
                   <small>Starts from rest. Results show the last step.</small>
                 </>
               )}
+              {sst && <small>Rectangular boxes only. Fixed steps use lagged viscosity and a turbulence length of 7% of the shortest span. Check near-wall and time resolution.</small>}
               {les && (
                 <p className="reading">
                   Check mesh and time resolution before interpreting turbulent fluctuations.
@@ -263,7 +271,7 @@ export function DevicePhysics({ p, edit }: Editor) {
             if (kind==="drive") solid.drive={body:bodies[0] ?? "",force:1};
             if (kind==="base") Object.assign(solid,{acceleration:9.80665,density:2330});
           })}/>}
-        {!s.freestanding && (!(p.topology || p.complianceLoad) || s.modalDensity !== undefined) && (
+        {!domain && !s.freestanding && (!(p.topology || p.complianceLoad) || s.modalDensity !== undefined) && (
           <Check
             label="Linear prestress and modes"
             value={s.modalDensity !== undefined}
@@ -296,7 +304,7 @@ export function DevicePhysics({ p, edit }: Editor) {
         <Choice
           label="Clamp"
           value={s.clamp}
-          choices={planes}
+          choices={domain ? {[s.clamp]:domain.faces[s.clamp] ?? s.clamp} : planes}
           onChange={(v) =>
             edit((d) => {
               if (v === s.face) d.solid!.face = s.clamp;
@@ -308,7 +316,7 @@ export function DevicePhysics({ p, edit }: Editor) {
         <Choice
           label={s.drive || s.acceleration !== undefined ? "Direction" : "Loaded face"}
           value={s.face}
-          choices={free}
+          choices={domain ? {[s.face]:domain.faces[s.face] ?? s.face} : free}
           onChange={(v) =>
             edit((d) => {
               d.solid!.face = v;
@@ -361,7 +369,7 @@ export function DevicePhysics({ p, edit }: Editor) {
           </>
         )}
       </Group>
-      {!s.freestanding && (!(p.topology || p.complianceLoad) || !!s.stop) && s.modalDensity === undefined && (
+      {!domain && !s.freestanding && (!(p.topology || p.complianceLoad) || !!s.stop) && s.modalDensity === undefined && (
         <Group name="Frictionless contact">
           <Choice
             label="Rigid stop"
@@ -458,7 +466,7 @@ export function DeviceMaterials({ p, edit }: Editor) {
     );
   if (!s) return null;
   return (
-    <Group name={s.freestanding || s.modalDensity || (p.topology || p.complianceLoad) ? "Linear elastic solid" : "Compressible neo-Hookean solid"}>
+    <Group name={s.freestanding || s.modalDensity || p.analysis?.kind === "modes" || (p.topology || p.complianceLoad) ? "Linear elastic solid" : "Compressible neo-Hookean solid"}>
       <NumberBox
         label="Young modulus"
         unit="GPa"
@@ -481,7 +489,7 @@ export function DeviceMaterials({ p, edit }: Editor) {
           })
         }
       />
-      {s.freestanding ? <p className="reading">One elastic material fills the drawn parts. Leave gaps for free travel. Each part must connect to the clamp through bonded faces.</p> : <>
+      {s.freestanding ? <p className="reading">One elastic material fills the drawn parts. Leave gaps for free travel. Each part must connect to the clamp through bonded faces.</p> : !!p.items.length && <>
       <NumberBox
         label="Region stiffness ratio"
         value={s.contrast}

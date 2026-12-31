@@ -1,4 +1,4 @@
-import { useEffect, useState, useRef } from "react";
+import { type ReactNode, useEffect, useState, useRef } from "react";
 import { PlaybackBar, usePlayback } from "../vendor/scientific-studio/components";
 import { Minus, Plus, Video, Square } from "lucide-react";
 import { Group, NumberBox } from "./controls";
@@ -28,7 +28,8 @@ export function HeatStudy({ p, edit }: { p: Project; edit: (fn: (draft: Project)
   );
 }
 
-export function Timeline({ allowExport=true, duration, last, index, seek, unit="ns", volume=false, light=false, title="" }: {
+export function Timeline({ playbackControls, allowExport=true, duration, last, index, seek, unit="ns", volume=false, light=false, title="" }: {
+  playbackControls?: (playing: boolean, toggle: () => void) => ReactNode;
   allowExport?: boolean; unit?: string; volume?:boolean; light?:boolean; title?:string;
   duration: number; last: number; index: number; seek: (index: number) => void;
 }) {
@@ -129,6 +130,11 @@ export function Timeline({ allowExport=true, duration, last, index, seek, unit="
     };
   },[recording]);
   return (
+    <>
+    {playbackControls?.(controller.playing, () => {
+      if (!controller.playing && index === (controller.reverse ? 0 : last)) seek(controller.reverse ? last : 0);
+      play(!controller.playing);
+    })}
     <PlaybackBar controller={controller} strip={strip} recording={recording} duration={duration} last={last}
       index={index} seek={seek} unit={unit} onEnd={()=>{
         const current=recorder.current;
@@ -142,5 +148,6 @@ export function Timeline({ allowExport=true, duration, last, index, seek, unit="
           else {backwards(false);seek(0);setRecording(true);}
         }}>{recording ? <Square/> : <Video/>}</button>)}
     </PlaybackBar>
+    </>
   );
 }

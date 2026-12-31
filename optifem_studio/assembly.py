@@ -6,7 +6,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 import numpy as np
 from OptiFEM import CAD
-from .builder import _number
+from ._inputs import _number
 from .mesh import triple
 from .step_meshing import _mesh_request, preflight
 
@@ -309,29 +309,74 @@ def inspect_step(*, source, settings=None, thermal=None):
                 data["solution"] = dict(name="|E|", unit="V/m", values=nodal.tolist(),
                     metrics=[[f"Port {j+1} (W)",float(power)] for j,power in enumerate(powers)],
                     network=audit, counts=list(device.port_counts), matrix=np.stack((ports.scattering.real, ports.scattering.imag), axis=2).tolist())
-            elif analysis.get("kind") == "flow":
+            elif analysis.get("kind") in ("flow", "static", "modes", "harmonic"):
                 from OptiFEM import FunctionSpace
                 from OptiFEM.device_physics import flow_volume
 
                 part = analysis["part"]
                 if type(part) is not int or not 1 <= part <= len(tags):
-                    raise ValueError("Choose the STEP solid representing the fluid volume.")
+                    raise ValueError("Choose a STEP solid.")
                 selected_cells = mesh.cells[np.asarray(data["labels"]) == part]
                 nodes, local = np.unique(selected_cells.ravel(), return_inverse=True)
-                fluid = FunctionSpace(points=mesh.points[nodes], cells=local.reshape(-1,4))
-                state, inlet, outlet = flow_volume(mesh=fluid, inlet=analysis["inlet"], outlet=analysis["outlet"],
-                    density=_number(value=analysis["density"],low=1e-9,high=1e6),
-                    viscosity=_number(value=analysis["viscosity"],low=1e-10,high=1e6),
-                    speed=_number(value=analysis["speed"],low=1e-10,high=1e3))
-                if not inlet > 0:
-                    raise ValueError("Choose an open inlet with resolved interior nodes.")
-                speed = np.zeros(len(mesh.points))
-                speed[nodes] = np.linalg.norm(state.velocity,axis=1)
-                data["solution"] = dict(name="Speed", unit="m/s", part=part, values=speed.tolist(),
-                    metrics=[["Pressure span (Pa)", float(np.ptp(state.pressure))], ["Inlet (m³/s)",inlet],
-                             ["Outlet (m³/s)",outlet], ["Flux imbalance (%)",100*abs(inlet-outlet)/inlet]])
+                part_mesh = FunctionSpace(points=mesh.points[nodes], cells=local.reshape(-1,4))
+                if analysis["kind"] == "flow":
+                    state, inlet, outlet = flow_volume(mesh=part_mesh, inlet=analysis["inlet"], outlet=analysis["outlet"],
+                        density=_number(value=analysis["density"],low=1e-9,high=1e6),
+                        viscosity=_number(value=analysis["viscosity"],low=1e-10,high=1e6),
+                        speed=_number(value=analysis["speed"],low=1e-10,high=1e3))
+                    if not inlet > 0:
+                        raise ValueError("Choose an open inlet with resolved interior nodes.")
+                    speed = np.zeros(len(mesh.points))
+                    speed[nodes] = np.linalg.norm(state.velocity,axis=1)
+                    data["solution"] = dict(name="Speed", unit="m/s", part=part, values=speed.tolist(),
+                        metrics=[["Pressure span (Pa)", float(np.ptp(state.pressure))], ["Inlet (m³/s)",inlet],
+                                 ["Outlet (m³/s)",outlet], ["Flux imbalance (%)",100*abs(inlet-outlet)/inlet]])
+                else:
+                    from OptiFEM import ElasticSolid
+                    from OptiFEM.device_physics import plane_load
+
+                    solid = ElasticSolid(
+                        space=part_mesh, clamp=analysis["inlet"],
+                        young=_number(value=analysis["young"], low=1e-6, high=1e5)*1e9,
+                        poisson=_number(value=analysis["poisson"], low=-.99, high=.499),
+                    )
+                    density = _number(value=analysis["density"], low=1e-9, high=1e6)
+                    metrics = []
+                    unit, name = "nm", "Displacement"
+                    if analysis["kind"] == "modes":
+                        mode = analysis["mode"]
+                        if type(mode) is not int or not 1 <= mode <= 8:
+                            raise ValueError("Choose a mode from 1 to 8.")
+                        frequencies, modes = solid.modes(density=density, count=mode)
+                        response = modes[:, :, -1]
+                        response /= np.linalg.norm(response, axis=1).max()
+                        name, unit = "Mode shape", "1"
+                        metrics.append(["Frequency (Hz)", float(frequencies[-1])])
+                    else:
+                        if analysis["inlet"] == analysis["outlet"]:
+                            raise ValueError("Choose separate clamp and load faces.")
+                        normal, area = plane_load(part_mesh, analysis["outlet"])
+                        traction = _number(value=analysis["traction"], low=-1e6, high=1e6)
+                        force = area[:, None] * normal * traction * 1e6
+                        if analysis["kind"] == "static":
+                            state = solid.solve(nodal_force=force)
+                            response = state.displacement * 1e9
+                            metrics.append(["Peak von Mises (MPa)", float(state.von_mises.max()*1e-6)])
+                        else:
+                            response = solid.harmonic(
+                                forces=force, density=density,
+                                frequency=_number(value=analysis["frequency"], low=1e-6, high=1e15),
+                                loss=_number(value=analysis["loss"], low=1e-8, high=1),
+                            ) * 1e9
+                            name = "Displacement amplitude"
+                    magnitude = np.zeros(len(mesh.points))
+                    magnitude[nodes] = np.linalg.norm(response, axis=1)
+                    if unit == "nm":
+                        metrics.append(["Peak displacement (nm)", float(magnitude.max())])
+                    data["solution"] = dict(name=name, unit=unit, part=part, values=magnitude.tolist(),
+                        metrics=metrics, nodes=nodes.tolist(), real=response.real.tolist(), imaginary=response.imag.tolist())
             else:
-                raise ValueError("Choose STEP ports or flow.")
+                raise ValueError("Choose a supported STEP analysis.")
         return report
     except (ImportError, OSError) as error:
         raise ValueError("STEP inspection requires an OptiFEM build with checked_import and the CAD extra.") from error

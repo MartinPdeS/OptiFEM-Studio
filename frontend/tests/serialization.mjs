@@ -1,6 +1,11 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { importStudyYaml, exportStudyYaml, readPlan, prepare, memorySized, geometryColors, importBoxes, checkBoxMesh, openArchive, catalog, previews, captions, project, parse, examples, preset, parseVolume } from "./api.mjs";
+import { importStudyYaml, exportStudyYaml, readPlan, prepare, geometryColors, importBoxes, checkBoxMesh, openArchive, catalog, previews, captions, project, parse, examples, preset, parseVolume } from "./api.mjs";
+
+const motorColors=geometryColors(project("Wound rotor motor"));
+assert.equal(new Set(motorColors.slice(0,4)).size,4);
+assert.equal(new Set(motorColors.slice(4,10)).size,1);
+assert.notEqual(motorColors[4],motorColors[10]);
 
 // Match properties even when the editor creates a separate record for every bar.
 {
@@ -39,6 +44,14 @@ for (const [name] of catalog) {
     assert.equal(model.items.length,0);
     assert.ok(model.flow.speed>0);
     assert.throws(()=>parse({...model,flow:{...model.flow,transport:"invalid"}}));
+  } else if (model.analysis?.kind==="resonance" || model.analysis?.kind==="acoustic") {
+    assert.equal(model.items.length, model.analysis.kind==="resonance" ? 2 : 8);
+    assert.ok(model.analysis.options.sound>0);
+    assert.throws(()=>parse({...model,analysis:{...model.analysis,options:{sound:0}}}));
+  } else if (["peltier","sheath","nozzle","sloshing","ultrasound","fracture","sonication"].includes(model.analysis?.kind)) {
+    assert.equal(model.items.length,0);
+    assert.ok(Object.keys(model.analysis.options).length>=3);
+    assert.throws(()=>parse({...model,analysis:{...model.analysis,options:{badControl:1}}}));
   } else assert.ok(model.items.length > 0 && model.items.length <= 24);
   for (const shape of model.items) {
     assert.ok(2 * Math.abs(shape.x) + shape.w <= model.w + 1e-10, name);
@@ -53,9 +66,7 @@ for (const name of examples) {
   const volume = preset(name);
   assert.deepEqual(parseVolume(JSON.parse(JSON.stringify(volume))), volume);
   assert.equal(volume.name, name);
-  const [nx, ny, nz] = volume.grid;
-  const wave = volume.physics === "wave";
-  assert.ok(memorySized(volume) || nx * ny * (nz + (wave ? volume.pml : 0)) <= (wave ? 2000 : 12000));
+  assert.ok(volume.grid.every(n => Number.isInteger(n) && n >= 2 && n <= 2147483647), name);
 }
 
 

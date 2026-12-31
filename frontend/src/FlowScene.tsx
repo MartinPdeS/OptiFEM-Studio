@@ -1,5 +1,6 @@
-import { frameVolume } from "./framing";
-import { useLayoutEffect, useRef } from "react";
+import { referenceBody, useMotorBike } from "./motorBike";
+import { displayRatio, observeFrame, frameVolume } from "./framing";
+import { useLayoutEffect, useRef, useState } from "react";
 import * as T from "three";
 import { streamTube, tubeValue, bindOrbit, viewCamera, type StudioCamera } from "../vendor/scientific-renderer";
 import type { volumeFigure } from "./volumeView";
@@ -29,6 +30,8 @@ export function FlowScene({
   log: boolean;
   probes: Vec[];
 }) {
+  const [fitted,setFitted]=useState(false);
+  const bike=useMotorBike(!!figure.obstacle && !fitted);
   const panel = useRef<HTMLDivElement>(null);
   const renderer = useRef<T.WebGLRenderer | null>(null);
   const playback = useRef(progress);
@@ -63,10 +66,23 @@ export function FlowScene({
       grid.material.opacity = 0.22;
       scene.add(grid);
     }
-    if (figure.contextShell) scene.add(new GeometryShell(figure.contextShell));
+    if (figure.obstacle && figure.contextShell) {
+      scene.add(new T.HemisphereLight(0xffffff,0xb4bdc8,1.52));
+      const key=new T.DirectionalLight(0xffffff,2.1);
+      key.position.set(-2,-3,5);
+      scene.add(key);
+      if (bike.geometry) scene.add(referenceBody(bike.geometry));
+      else {
+        const surface=new T.BufferGeometry();
+        surface.setAttribute("position",new T.Float32BufferAttribute(figure.contextShell.points.flat(),3));
+        surface.setIndex(figure.obstacle.flatMap(f=>f.slice(0,3)));
+        surface.computeVertexNormals();
+        scene.add(new T.Mesh(surface,new T.MeshStandardMaterial({color:0xbdbdbd,side:T.DoubleSide})));
+      }
+    } else if (figure.contextShell) scene.add(new GeometryShell(figure.contextShell));
     const ramp = colors.map((color) => new T.Color(color));
     const tracks: { path: T.CatmullRomCurve3; marker: T.Mesh; offset: number; seconds?:number[] }[] = [];
-    const bead = new T.SphereGeometry(length * 0.007, 10, 8);
+    const bead = new T.SphereGeometry(length * (figure.obstacle ? .003 : .007), 10, 8);
     const markerMaterial = new T.MeshBasicMaterial({ color: light ? 0x15273b : 0xffffff });
     const paint = new T.MeshBasicMaterial({ vertexColors: true });
     // Camera-space depth relative to the model centre stays stable while orbiting and zooming.
@@ -97,7 +113,7 @@ export function FlowScene({
     }
     const tubes:T.Mesh[]=[];
     for (const { points, values, seconds } of figure.trajectories) {
-      const {path,geometry:tube}=streamTube(points,length*(figure.trajectories.length>90 ? .0019 : .0027),"samples");
+      const {path,geometry:tube}=streamTube(points,length*(figure.obstacle ? .001 : figure.trajectories.length>90 ? .0019 : .0027),"samples");
       const segments = points.length - 1;
 
       const rgb: number[] = [];
@@ -137,6 +153,8 @@ export function FlowScene({
         h = root.clientHeight;
       if (!w || !h) return;
       if (gl.domElement.clientWidth !== w || gl.domElement.clientHeight !== h) gl.setSize(w, h);
+      const ratio = displayRatio(root);
+      if (gl.getPixelRatio() !== ratio) gl.setPixelRatio(ratio);
       frameVolume(root,cam,length);
     };
     resize();
@@ -145,7 +163,7 @@ export function FlowScene({
       resize();
       draw();
     });
-    observer.observe(root);
+    observeFrame(root,observer);
     const pointer=new T.Vector2(),ray=new T.Raycaster();
     const label=document.createElement("output");
     label.className="field-tip";
@@ -208,13 +226,18 @@ export function FlowScene({
       markerMaterial.dispose();
       paint.dispose();
     };
-  }, [rig, perspective, figure, options, size, light, log, colors, probes, unit]);
+  }, [bike.geometry, rig, perspective, figure, options, size, light, log, colors, probes, unit]);
   return (
     <div
       ref={panel}
-      className="flow-scene" data-lines={figure.trajectories.length}
+      className="flow-scene" data-reference={figure.obstacle ? (bike.geometry?"ready":bike.failed?"failed":"mesh"):undefined} data-lines={figure.trajectories.length}
       data-help={figure.trajectories[0]?.seconds?"Positive tracers drift from the selected seeds. Playback shares a common time scale and loops.":"Drag to orbit. Moving markers show direction only."}
     >
+      {figure.obstacle && figure.contextShell && <button className="bike-surface" aria-label="Show solver boundary" aria-pressed={fitted}
+        title="Switch between the original reference and the simplified no-slip boundary used for this solve"
+        onClick={()=>setFitted(!fitted)} disabled={bike.failed}>
+        {bike.geometry?"Reference geometry ⇄":bike.failed?"Flow boundary · reference unavailable":"Flow boundary ⇄"}
+      </button>}
       {!figure.trajectories.length && <span className="flow-empty">No paths at these seeds. Check the source and minimum magnitude.</span>}
       <div className="flow-scale colorbar" data-palette={figure.palette}>
         <span>{formatQuantity(figure.bottom, unit, 4)}</span>

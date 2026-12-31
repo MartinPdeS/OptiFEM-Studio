@@ -27,7 +27,8 @@ import { NumberBox } from "./controls";
 import { derive } from "./derived";
 import { defaultView, studyAdapter, type Axis, type Plan } from "./studyPlan";
 import { layouts, plots, passes, type Plot, type Sample } from "./studyAlgorithms";
-import type { Run } from "./studyRuns";
+import type { Run, RunSamples } from "./studyRuns";
+import { readingLabel } from "./studyPresentation";
 import { palettes } from "./fieldScale";
 import { gridAxis, studyLabels, studyScale } from "./studyScale";
 
@@ -57,20 +58,15 @@ export function Sheet({ title, children, close }: { title: string; children: Rea
   );
 }
 
-type Comparison = { run: Run; rows: Sample[] };
 type Data = {
   plan: Plan;
   rows: Sample[];
   index: number;
   pick: (i: number) => void;
   axes: Axis[];
-  other?: Comparison;
+  other?: RunSamples;
 };
 export const gridKinds = ["Heatmap", "Surface", "Contour"];
-
-function readingLabel(plan: Plan, key: string) {
-  return key === "Field monitor" && plan.field?.unit ? key + " (" + plan.field.unit + ")" : key;
-}
 
 // The card supplies the title on screen. Keep it with standalone figures too.
 function exportChart(svg: SVGSVGElement) {

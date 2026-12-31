@@ -2,7 +2,7 @@
  * The width uses the nearest half-height crossings surrounding the highest
  * sample, with a zero baseline. Area uses contiguous trapezoids only.
  */
-export function measureCurve(x: ArrayLike<number>, y: ArrayLike<number | null>) {
+export function measureCurve(x: ArrayLike<number>, y: ArrayLike<number | null>, span?: (left:number,right:number)=>void) {
   let peak = -1,
     minimum = Infinity,
     area = 0,
@@ -43,7 +43,7 @@ export function measureCurve(x: ArrayLike<number>, y: ArrayLike<number | null>) 
   };
   const lower = crossing(-1),
     upper = crossing(1);
-  if (lower != null && upper != null) result.fwhm = upper - lower;
+  if (lower != null && upper != null) { result.fwhm = upper - lower; span?.(lower,upper); }
   return result;
 }
 
@@ -80,4 +80,29 @@ export function fitInterval(x: ArrayLike<number>, y: ArrayLike<number | null>, a
   const r2 = yy > 0 ? Math.min(1, Math.max(0, (xy / xx) * (xy / yy))) : null;
   if (![area, slope, mx, my, r2 ?? 0].every(Number.isFinite)) return null;
   return { area, slope, r2, mean: my, count: end - start + 1, predict: (u: number) => my + slope * (u - mx) };
+}
+
+/** Width around the dominant lobe and first post-peak exponential crossing.
+ * A one-sided decay distance is not a fitted attenuation coefficient.
+ */
+export function opticalProfile(x: ArrayLike<number>, y: ArrayLike<number | null>) {
+  if (x.length !== y.length || x.length < 2) return;
+  let peak = 0;
+  for (let i=0;i<x.length;i++) {
+    if (!Number.isFinite(x[i]) || (i && x[i]<=x[i-1]) || !Number.isFinite(y[i]) || y[i]!<0) return;
+    if (y[i]!>y[peak]!) peak=i;
+  }
+  if (!(y[peak]!>0)) return;
+  const crossing = (direction: number, ratio: number) => {
+    const target = y[peak]! * ratio;
+    for (let i=peak+direction;i>=0 && i<x.length;i+=direction) {
+      const j=i-direction;
+      if (y[i]!<=target) return x[j]+(x[i]-x[j])*(target-y[j]!)/(y[i]!-y[j]!);
+    }
+  };
+  const left=crossing(-1,.5), right=crossing(1,.5), decay=crossing(1,1/Math.E);
+  const a=crossing(-1,Math.exp(-2)), b=crossing(1,Math.exp(-2));
+  return {peak, fwhm:left==null || right==null ? undefined : right-left,
+    radius:a==null || b==null ? undefined : (b-a)/2,
+    decay:decay==null ? undefined : decay-x[peak]};
 }

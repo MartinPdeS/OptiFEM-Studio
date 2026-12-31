@@ -1,0 +1,372 @@
+schema_version: 2
+catalog_order: 364
+new: true
+name: Cartridge heater winding
+category: Coupled
+description: Engineering showcase · Inspect current and temperature in an unwrapped
+  folded heating foil.
+kind: volume
+thumbnail: thumbnail.webp
+thumbnail_caption: Temperature
+visualization:
+  default: solution
+  plots:
+    solution:
+      field: Temperature
+      display: Slice
+      axis: 2
+      position: 0.96
+      palette: Inferno
+      direction:
+      - 0.32
+      - -1
+      - 1.8
+      up: z
+      zoom: 1.15
+      cross: true
+      opacity: 0.16
+      paths: false
+validation:
+  finite_fields: true
+  required_fields:
+  - Temperature
+  metrics:
+  - name: Peak temperature (K)
+    expected: 298.68194224292193
+    tolerance: 2.9868194224292193
+model:
+  project_format_version: 3
+  name: Cartridge heater winding
+  size_micrometers:
+  - 6000
+  - 3600
+  - 600
+  grid:
+  - 16
+  - 10
+  - 4
+  physics: joule
+  background_material:
+    refractive_index: 1
+    loss: 0
+    thermal_conductivity: 2.2
+    volumetric_heat_source: 0
+    electrical_conductivity: 0.0001
+    relative_permittivity: 1
+    capacity: 1600000
+  items:
+  - name: Bus -1
+    kind: box
+    operation: layer
+    center_micrometers:
+    - -2600
+    - 0
+    - 240
+    size_micrometers:
+    - 800
+    - 3120
+    - 120
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 215
+      volumetric_heat_source: 0
+      electrical_conductivity: 20000000.0
+      relative_permittivity: 1
+      capacity: 1600000
+    points: []
+  - name: Bus 1
+    kind: box
+    operation: layer
+    center_micrometers:
+    - 2600
+    - 0
+    - 240
+    size_micrometers:
+    - 800
+    - 3120
+    - 120
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 215
+      volumetric_heat_source: 0
+      electrical_conductivity: 20000000.0
+      relative_permittivity: 1
+      capacity: 1600000
+    points: []
+  - name: Heater foil
+    kind: box
+    operation: layer
+    center_micrometers:
+    - 0
+    - 0
+    - 240
+    size_micrometers:
+    - 4400
+    - 3040
+    - 120
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 16
+      volumetric_heat_source: 0
+      electrical_conductivity: 900000.0
+      relative_permittivity: 1
+      capacity: 1600000
+    points: []
+  - name: Slot 0
+    kind: box
+    operation: subtract
+    center_micrometers:
+    - -1840
+    - 292
+    - 240
+    size_micrometers:
+    - 180
+    - 2544
+    - 120
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 2.2
+      volumetric_heat_source: 0
+      electrical_conductivity: 0.0001
+      relative_permittivity: 1
+      capacity: 1600000
+    points: []
+  - name: Slot 1
+    kind: box
+    operation: subtract
+    center_micrometers:
+    - -1380
+    - -292
+    - 240
+    size_micrometers:
+    - 180
+    - 2544
+    - 120
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 2.2
+      volumetric_heat_source: 0
+      electrical_conductivity: 0.0001
+      relative_permittivity: 1
+      capacity: 1600000
+    points: []
+  - name: Slot 2
+    kind: box
+    operation: subtract
+    center_micrometers:
+    - -920
+    - 292
+    - 240
+    size_micrometers:
+    - 180
+    - 2544
+    - 120
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 2.2
+      volumetric_heat_source: 0
+      electrical_conductivity: 0.0001
+      relative_permittivity: 1
+      capacity: 1600000
+    points: []
+  - name: Slot 3
+    kind: box
+    operation: subtract
+    center_micrometers:
+    - -460
+    - -292
+    - 240
+    size_micrometers:
+    - 180
+    - 2544
+    - 120
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 2.2
+      volumetric_heat_source: 0
+      electrical_conductivity: 0.0001
+      relative_permittivity: 1
+      capacity: 1600000
+    points: []
+  - name: Slot 4
+    kind: box
+    operation: subtract
+    center_micrometers:
+    - 0
+    - 292
+    - 240
+    size_micrometers:
+    - 180
+    - 2544
+    - 120
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 2.2
+      volumetric_heat_source: 0
+      electrical_conductivity: 0.0001
+      relative_permittivity: 1
+      capacity: 1600000
+    points: []
+  - name: Slot 5
+    kind: box
+    operation: subtract
+    center_micrometers:
+    - 460
+    - -292
+    - 240
+    size_micrometers:
+    - 180
+    - 2544
+    - 120
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 2.2
+      volumetric_heat_source: 0
+      electrical_conductivity: 0.0001
+      relative_permittivity: 1
+      capacity: 1600000
+    points: []
+  - name: Slot 6
+    kind: box
+    operation: subtract
+    center_micrometers:
+    - 920
+    - 292
+    - 240
+    size_micrometers:
+    - 180
+    - 2544
+    - 120
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 2.2
+      volumetric_heat_source: 0
+      electrical_conductivity: 0.0001
+      relative_permittivity: 1
+      capacity: 1600000
+    points: []
+  - name: Slot 7
+    kind: box
+    operation: subtract
+    center_micrometers:
+    - 1380
+    - -292
+    - 240
+    size_micrometers:
+    - 180
+    - 2544
+    - 120
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 2.2
+      volumetric_heat_source: 0
+      electrical_conductivity: 0.0001
+      relative_permittivity: 1
+      capacity: 1600000
+    points: []
+  - name: Slot 8
+    kind: box
+    operation: subtract
+    center_micrometers:
+    - 1840
+    - 292
+    - 240
+    size_micrometers:
+    - 180
+    - 2544
+    - 120
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 2.2
+      volumetric_heat_source: 0
+      electrical_conductivity: 0.0001
+      relative_permittivity: 1
+      capacity: 1600000
+    points: []
+  voltage: 0.12
+  electrodes: x
+  sink: z_min
+  temperature: 298.15
+  absorbing_layer: 0
+  wavelength_micrometers: 1
+studies:
+- id: lab-cartridge-heater-winding
+  hint: Compare delivered electrical power with the response under fixed cooling.
+  order: 364
+  plan:
+    version: 1
+    title: Cartridge heater winding · voltage
+    method: Sweep
+    axes:
+    - key: voltage
+      low: 0.03
+      high: 0.18
+      count: 8
+      spacing: Linear
+    metric: Peak temperature (K)
+    monitors:
+    - Joule power (W)
+    goal: Minimize
+    target: 0
+    constraint: ''
+    direction: ≤
+    limit: 35000
+    seed: 42
+    draws: 12
+    plots:
+    - kind: Line
+      x: voltage
+      y: Peak temperature (K)
+      widget: Model
+    - kind: Line
+      x: voltage
+      y: Peak temperature (K)
+    - kind: Line
+      x: voltage
+      y: Peak temperature (K)
+      widget: Model
+      view:
+        mode: Field
+        camera: iso
+        overlay: false
+        field: Temperature
+        display: Slice
+        axis: 2
+        position: 0.96
+    - kind: Line
+      x: voltage
+      y: Joule power (W)
+    layout: Grid
+refinement:
+  quantity: Peak temperature (K)
+  levels:
+  - grid:
+    - 12
+    - 8
+    - 3
+    cells: 8280
+    value: 298.67803042090856
+  - grid:
+    - 16
+    - 10
+    - 4
+    cells: 12000
+    value: 298.68194224292193
+  - grid:
+    - 20
+    - 12
+    - 5
+    cells: 12750
+    value: 298.67856138002435

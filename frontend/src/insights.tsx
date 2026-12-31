@@ -1,5 +1,5 @@
 import { ScientificPlot } from "../vendor/scientific-studio/plots";
-import { useMemo } from "react";
+import { useLayoutEffect, useMemo, useRef } from "react";
 import { numeric, triangleArea, type Project, type Result } from "./model";
 
 export function RegionSummary({
@@ -28,29 +28,43 @@ export function RegionSummary({
     return { area, integral };
   }, [data, quantity, region]);
 
+  const selected = useRef<HTMLButtonElement>(null);
+  useLayoutEffect(() => {
+    const button = selected.current;
+    const list = button?.parentElement;
+    if (!button || !list) return;
+    const top = button.offsetTop;
+    if (top < list.scrollTop || top + button.offsetHeight > list.scrollTop + list.clientHeight)
+      list.scrollTop = top;
+  }, [region, data.labels]);
+  const name = region < 0 ? "Domain" : project.items[region - 1]?.name ?? "Background";
   return (
     <div className="region-summary">
-      <div className="row">
+      <div className="integral-regions" role="group" aria-label="Integration region">
         {[-1, ...new Set(data.labels)].map((i) => (
-          <button key={i} aria-pressed={i === region} onClick={() => select(i)}>
+          <button type="button" key={i} ref={i === region ? selected : undefined}
+            aria-pressed={i === region} onClick={() => select(i)}>
             {i < 0 ? "Domain" : (project.items[i - 1]?.name ?? "Background")}
           </button>
         ))}
       </div>
-      <div className="metric">
-        Area <b>{numeric(totals.area)} µm²</b>
-      </div>
-      <div className="metric">
-        Mean{" "}
-        <b>
-          {totals.area ? numeric(totals.integral / totals.area) : "—"} {quantity.unit}
-        </b>
-      </div>
-      <div className="metric">
-        Integral{" "}
-        <b>
-          {numeric(totals.integral * 1e-12)} ({quantity.unit}) m²
-        </b>
+      <div className="integral-values" role="status" aria-atomic="true">
+        <strong>{name}</strong>
+        <div className="metric">
+          Area <b>{numeric(totals.area)} µm²</b>
+        </div>
+        <div className="metric">
+          Mean{" "}
+          <b>
+            {totals.area ? numeric(totals.integral / totals.area) : "—"} {quantity.unit}
+          </b>
+        </div>
+        <div className="metric">
+          Integral{" "}
+          <b>
+            {numeric(totals.integral * 1e-12)} ({quantity.unit}) m²
+          </b>
+        </div>
       </div>
     </div>
   );

@@ -1,0 +1,138 @@
+name: Antonius violin plate
+schema_version: 2
+catalog_order: 478
+new: true
+category: Mechanics
+description: Explore a vibration mode of a flat plate traced from the Met’s Stradivari
+  violin. Vary stiffness with the neck and tail edges clamped. The plate is 4 mm thick
+  and isotropic.
+kind: volume
+thumbnail: thumbnail.webp
+thumbnail_caption: Mode shape
+visualization:
+  default: solution
+  plots:
+    solution:
+      field: Mode shape
+      palette: Ocean
+      display: Deformation
+      axis: 1
+      position: 0.5
+      direction:
+      - 0.15
+      - -0.56
+      - 1
+      up: y
+      zoom: 1.48
+      deformation_scale: 6
+validation:
+  finite_fields: true
+  required_fields:
+  - Mode shape
+  metrics:
+  - name: Natural frequency (Hz)
+    expected: 322.13355
+    tolerance: 0.5
+model:
+  project_format_version: 3
+  name: Antonius violin plate
+  size_micrometers:
+  - 343000
+  - 204000
+  - 4000
+  grid:
+  - 10
+  - 10
+  - 10
+  physics: solid
+  background_material:
+    refractive_index: 1
+    loss: 0
+    thermal_conductivity: 1.4
+    volumetric_heat_source: 0
+    electrical_conductivity: 1
+    relative_permittivity: 1
+  items: []
+  voltage: 2
+  electrodes: x
+  sink: z_min
+  temperature: 293.15
+  absorbing_layer: 0
+  wavelength_micrometers: 1
+  solid:
+    young: 9
+    poisson: 0.28
+    contrast: 1
+    clamp: x_min
+    face: x_max
+    traction: 0.001
+    stop: null
+    gap: 0.3
+    penalty: 50
+    steps: 2
+  analysis:
+    kind: modes
+    options:
+      density: 440
+      mode: 1
+  hardware_design: violin
+studies:
+- id: violin-hardware
+  hint: Explore a vibration mode of a flat plate traced from the Met’s Stradivari
+    violin. Vary stiffness with the neck and tail edges clamped. The plate is 4 mm
+    thick and isotropic.
+  order: 478
+  plan:
+    version: 1
+    title: Antonius violin plate · Young modulus
+    method: Sweep
+    axes:
+    - key: Young modulus
+      low: 4
+      high: 13
+      count: 4
+      spacing: Linear
+    metric: Natural frequency (Hz)
+    monitors:
+    - First frequency (Hz)
+    goal: Minimize
+    target: 0
+    constraint: ''
+    direction: ≤
+    limit: 0
+    seed: 42
+    draws: 12
+    plots:
+    - kind: Line
+      x: Young modulus
+      y: Natural frequency (Hz)
+      widget: Model
+      view:
+        mode: Field
+        camera: iso
+        field: Mode shape
+        display: Surface
+        axis: 1
+        position: 0.5
+        overlay: false
+        palette: Ocean
+    - kind: Line
+      x: Young modulus
+      y: Natural frequency (Hz)
+    - kind: Line
+      x: Young modulus
+      y: First frequency (Hz)
+      widget: Model
+      view:
+        mode: Field
+        camera: iso
+        field: Mode shape
+        display: Surface
+        axis: 1
+        position: 0.5
+        overlay: false
+        palette: Ocean
+    - kind: Line
+      x: Young modulus
+      y: First frequency (Hz)
+    layout: Grid

@@ -34,7 +34,7 @@ export function verificationPlan(model:Project|Volume, data:Result|VolumeResult)
     .filter(name => model.format !== 3 || (model.equations ? name.startsWith("Mean ") :
       model.physics==="fluid" ? ["Pressure span (Pa)","Outflow (m³/s)","Peak viscosity ratio"].includes(name) :
       model.transient ? ["Final peak temperature (K)", "Peak over time (K)"].includes(name) : true))
-    .filter(name => model.format !== 2 || !model.flow || ["Pressure drop (Pa)", "Peak speed (mm/s)", "Peak midplane speed (mm/s)"].includes(name))
+    .filter(name => model.format !== 2 || !model.flow || ["Pressure drop (Pa)", "Peak speed (mm/s)", "Peak midplane speed (mm/s)", "Drag (µN/m)", "Lift (µN/m)", "Section drag coefficient"].includes(name))
     .filter((name) => (!wave || name==="Transmission") && (!scattering || name==="Scattering (µm²)") && !name.includes("defect") && !name.includes("iterations"));
   if ("reading" in data && data.reading && model.format===2 && model.workbench?.reduction!=="observable" && quantities.at(-1)===data.reading[0]) quantities.pop();
   const quantity = quantities.includes(selected) ? selected :

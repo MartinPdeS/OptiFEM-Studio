@@ -4,7 +4,7 @@ import { download, numeric } from "./model";
 import type { Catalog } from "./devices";
 import type { Sample } from "./studyAlgorithms";
 import { studyAdapter, studyPoints, type Plan, type Axis, type Source } from "./studyPlan";
-import { enqueue, forget, jobs, readings, runs, runSnapshot, subscribeRuns, type Run } from "./studyRuns";
+import { enqueue, forget, jobs, readings, runs, runSnapshot, subscribeRuns, type Run, type RunSamples } from "./studyRuns";
 import { studyScale } from "./studyScale";
 import "./studyRuns.css";
 
@@ -44,7 +44,7 @@ export function StudyRunsView({
   const [search, filter] = useState("");
   const [error, fail] = useState("");
   const [storage, warn] = useState("");
-  const [saved, show] = useState<{ run: Run; rows: Sample[] }>();
+  const [saved, show] = useState<RunSamples>();
   const [refresh, reload] = useState(0);
   const [pending, setPending] = useState(false);
   const mounted = useRef(false);

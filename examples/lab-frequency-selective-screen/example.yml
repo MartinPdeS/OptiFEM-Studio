@@ -1,0 +1,320 @@
+schema_version: 2
+catalog_order: 327
+new: true
+name: Frequency selective screen
+category: Maxwell
+description: Engineering showcase · Measure reflection from a pair of offset patterned
+  layers. Matched guide test, without free-space radiation.
+kind: volume
+thumbnail: thumbnail.webp
+thumbnail_caption: '|E|'
+visualization:
+  default: solution
+  plots:
+    solution:
+      display: Slice
+      field: '|E|'
+      palette: Inferno
+      axis: 1
+      position: 0.5
+      direction:
+      - 0.32
+      - -1
+      - 0.4
+      up: x
+      zoom: 1.38
+      opacity: 0.32
+validation:
+  finite_fields: true
+  required_fields:
+  - '|E|'
+  metrics:
+  - name: Transmission
+    expected: 0.4895767895075969
+    tolerance: 0.004895767895075969
+model:
+  project_format_version: 3
+  name: Frequency selective screen
+  size_micrometers:
+  - 600
+  - 240
+  - 2100
+  grid:
+  - 14
+  - 3
+  - 28
+  physics: wave
+  background_material:
+    refractive_index: 1
+    loss: 0
+    thermal_conductivity: 1.4
+    volumetric_heat_source: 0
+    electrical_conductivity: 1
+    relative_permittivity: 1
+  items:
+  - name: Bar -1.-2
+    kind: box
+    operation: layer
+    center_micrometers:
+    - -241
+    - 0
+    - -228
+    size_micrometers:
+    - 80
+    - 240
+    - 122
+    material:
+      refractive_index: 2.26
+      loss: 0
+      thermal_conductivity: 1.4
+      volumetric_heat_source: 0
+      electrical_conductivity: 1
+      relative_permittivity: 1
+    points: []
+  - name: Bar -1.-1
+    kind: box
+    operation: layer
+    center_micrometers:
+    - -127
+    - 0
+    - -228
+    size_micrometers:
+    - 80
+    - 240
+    - 122
+    material:
+      refractive_index: 2.26
+      loss: 0
+      thermal_conductivity: 1.4
+      volumetric_heat_source: 0
+      electrical_conductivity: 1
+      relative_permittivity: 1
+    points: []
+  - name: Bar -1.0
+    kind: box
+    operation: layer
+    center_micrometers:
+    - -13
+    - 0
+    - -228
+    size_micrometers:
+    - 80
+    - 240
+    - 122
+    material:
+      refractive_index: 2.26
+      loss: 0
+      thermal_conductivity: 1.4
+      volumetric_heat_source: 0
+      electrical_conductivity: 1
+      relative_permittivity: 1
+    points: []
+  - name: Bar -1.1
+    kind: box
+    operation: layer
+    center_micrometers:
+    - 101
+    - 0
+    - -228
+    size_micrometers:
+    - 80
+    - 240
+    - 122
+    material:
+      refractive_index: 2.26
+      loss: 0
+      thermal_conductivity: 1.4
+      volumetric_heat_source: 0
+      electrical_conductivity: 1
+      relative_permittivity: 1
+    points: []
+  - name: Bar -1.2
+    kind: box
+    operation: layer
+    center_micrometers:
+    - 215
+    - 0
+    - -228
+    size_micrometers:
+    - 80
+    - 240
+    - 122
+    material:
+      refractive_index: 2.26
+      loss: 0
+      thermal_conductivity: 1.4
+      volumetric_heat_source: 0
+      electrical_conductivity: 1
+      relative_permittivity: 1
+    points: []
+  - name: Bar 1.-2
+    kind: box
+    operation: layer
+    center_micrometers:
+    - -215
+    - 0
+    - 228
+    size_micrometers:
+    - 80
+    - 240
+    - 122
+    material:
+      refractive_index: 2.26
+      loss: 0
+      thermal_conductivity: 1.4
+      volumetric_heat_source: 0
+      electrical_conductivity: 1
+      relative_permittivity: 1
+    points: []
+  - name: Bar 1.-1
+    kind: box
+    operation: layer
+    center_micrometers:
+    - -101
+    - 0
+    - 228
+    size_micrometers:
+    - 80
+    - 240
+    - 122
+    material:
+      refractive_index: 2.26
+      loss: 0
+      thermal_conductivity: 1.4
+      volumetric_heat_source: 0
+      electrical_conductivity: 1
+      relative_permittivity: 1
+    points: []
+  - name: Bar 1.0
+    kind: box
+    operation: layer
+    center_micrometers:
+    - 13
+    - 0
+    - 228
+    size_micrometers:
+    - 80
+    - 240
+    - 122
+    material:
+      refractive_index: 2.26
+      loss: 0
+      thermal_conductivity: 1.4
+      volumetric_heat_source: 0
+      electrical_conductivity: 1
+      relative_permittivity: 1
+    points: []
+  - name: Bar 1.1
+    kind: box
+    operation: layer
+    center_micrometers:
+    - 127
+    - 0
+    - 228
+    size_micrometers:
+    - 80
+    - 240
+    - 122
+    material:
+      refractive_index: 2.26
+      loss: 0
+      thermal_conductivity: 1.4
+      volumetric_heat_source: 0
+      electrical_conductivity: 1
+      relative_permittivity: 1
+    points: []
+  - name: Bar 1.2
+    kind: box
+    operation: layer
+    center_micrometers:
+    - 241
+    - 0
+    - 228
+    size_micrometers:
+    - 80
+    - 240
+    - 122
+    material:
+      refractive_index: 2.26
+      loss: 0
+      thermal_conductivity: 1.4
+      volumetric_heat_source: 0
+      electrical_conductivity: 1
+      relative_permittivity: 1
+    points: []
+  voltage: 2
+  electrodes: x
+  sink: z_min
+  temperature: 293.15
+  absorbing_layer: 0
+  wavelength_micrometers: 1550
+  linear_solver: direct
+studies:
+- id: lab-frequency-selective-screen
+  hint: Compare transmitted and reflected power at the two guide ports.
+  order: 327
+  plan:
+    version: 1
+    title: Frequency selective screen · wavelength
+    method: Sweep
+    axes:
+    - key: wavelength
+      low: 1380
+      high: 1720
+      count: 8
+      spacing: Linear
+    metric: Transmission
+    monitors:
+    - Reflection
+    goal: Minimize
+    target: 0
+    constraint: ''
+    direction: ≤
+    limit: 35000
+    seed: 42
+    draws: 12
+    plots:
+    - kind: Line
+      x: wavelength
+      y: Transmission
+      widget: Model
+    - kind: Line
+      x: wavelength
+      y: Transmission
+    - kind: Line
+      x: wavelength
+      y: Transmission
+      widget: Model
+      view:
+        mode: Field
+        camera: iso
+        overlay: false
+        display: Slice
+        field: '|E|'
+        axis: 1
+        position: 0.5
+    - kind: Line
+      x: wavelength
+      y: Reflection
+    layout: Grid
+refinement:
+  quantity: Transmission
+  levels:
+  - grid:
+    - 10
+    - 2
+    - 21
+    cells: 6048
+    value: 0.4854272502790529
+  - grid:
+    - 14
+    - 3
+    - 28
+    cells: 14508
+    value: 0.4895767895075969
+  - grid:
+    - 16
+    - 3
+    - 32
+    cells: 15912
+    value: 0.4902592458084398

@@ -205,6 +205,7 @@ export function useLibrary(models = true) {
 export function exampleTopics(name: string, group: string): string[] {
   const topics = [group];
   const model = cards.get(name)?.model as Project | Volume | undefined;
+  if(model?.format===3 && (model.hardware || model.windTunnel)) topics.push("Real-world engineering");
   const electric = model?.format === 2 ? model.physics.electric : model?.physics;
   if (electric === "current" || (electric === "joule" && model?.format === 3 && !model.ac))
     topics.push("DC");

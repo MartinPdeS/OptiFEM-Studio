@@ -1,7 +1,8 @@
 import { InspectorCard } from "./InspectorCard";
 import { MeshSlot } from "./StudioInspector";
 import studyLimits from "../../optifem_studio/limits.json";
-import { MeshDensity } from "../vendor/scientific-studio/components";
+import { meshPresets } from "../vendor/scientific-studio";
+import { SegmentedControl } from "./StudioControls";
 import { solveTiming } from "./solver";
 import type { Project } from "./model";
 import type { Volume } from "./solid";
@@ -9,24 +10,56 @@ import { useMemo, useState } from "react";
 import { numeric, type Result } from "./model";
 import type { VolumeResult } from "./solid";
 
+const densities = [...meshPresets, {
+  name: "Ultra Fine",
+  path: "M30 0V30H0" + Array.from({length:9}, (_, i) => {
+    const x = i * 30 / 9;
+    return `M${x} 0v30M0 ${x}h30M${x} 0L30 ${30-x}M0 ${x}L${30-x} 30`;
+  }).join(""),
+}];
+
 export function MeshPresets({
   active,
   apply,
   hints,
+  blocked = [],
   adaptive,
+  adaptiveUnavailable,
+  setAdaptive,
 }: {
   active: number;
   apply: (index: number) => void;
   hints: string[];
+  blocked?: Partial<Record<number,string | undefined>>;
   adaptive?: boolean;
+  adaptiveUnavailable?: string;
+  setAdaptive?: (enabled:boolean) => void;
 }) {
+  const available = adaptive !== undefined && !!setAdaptive;
+  const help = available
+    ? "Start at the selected density. During Solve, refine until the target or mesh limit is reached."
+    : adaptiveUnavailable ?? "This physics setup has no adaptive refinement target. Choose a fixed density.";
   return (
-    <>
-      {active < 0 && !adaptive && <small>Custom density</small>}
-      <MeshSlot presets><MeshDensity active={active} apply={apply} hints={hints} adaptive={adaptive}
-        adaptiveHelp="Resolve curved surfaces and narrow gaps, then refine where fields change rapidly during Solve. Select a fixed preset to leave Adaptive."/>
-      </MeshSlot>
-    </>
+    <MeshSlot presets>
+      <div className="mesh-section-title">Initial density{active < 0 && <small>Custom</small>}</div>
+      <SegmentedControl label="Mesh density" className="mesh-presets" value={String(active)}
+        onChange={key => apply(Number(key))}
+        options={densities.map(({name,path}, i) => {
+          const reason = blocked[i] ?? (i >= hints.length
+            ? `${name} needs a prebuilt mesh. This example includes up to ${densities[hints.length - 1].name}.`
+            : undefined);
+          return {key:String(i), disabled:!!reason, help:reason ?? hints[i], text:<>
+            <svg viewBox="-1 -1 32 32" width="19" height="19" aria-hidden="true">
+              <path d={path} stroke="currentColor" fill="none"/>
+            </svg>{name}</>};
+        })}/>
+      <button className="mesh-adaptive" type="button" aria-label="Adaptive refinement"
+        aria-pressed={!!adaptive} aria-disabled={!available || undefined}
+        data-help={help} aria-description={help}
+        onClick={() => { if (available) setAdaptive(!adaptive); }}>
+        Adaptive refinement <span aria-hidden="true"/>
+      </button>
+    </MeshSlot>
   );
 }
 
@@ -67,7 +100,7 @@ export function MeshQuality({ model, result, refine, unavailable, busy, highligh
 
   const type = "volumes" in result ? "tetrahedra" : "triangles";
   return (
-    <section className="mesh-block mesh-quality" aria-label="Mesh quality">
+    <section className="mesh-block mesh-quality" tabIndex={-1} aria-label="Mesh quality">
       {timing && <div className="metric timing-estimate" data-help="Wall time including transfer and queueing. Based on this session's single solves for the same model. Estimates interpolate between measured element counts.">
         {timing.measured ? "Last solve at this size" : "Estimated solve time"}<b>{numeric(timing.seconds, 3)} s</b>
       </div>}

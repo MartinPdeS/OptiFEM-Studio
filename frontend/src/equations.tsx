@@ -5,7 +5,7 @@ import { Options } from "./options";
 import { useState } from "react";
 type Coefficients = { diffusion: number; reaction: number; source: number };
 export type Equation = Coefficients & {
-  iteration?: {method:"anderson"|"segregated";iterations:number;tolerance:number;relaxation:number};
+  iteration?: {refined?:string[];method:"anderson"|"segregated"|"newton_krylov";iterations:number;tolerance:number;relaxation:number};
   evolution?: { duration:number; steps:number };
   storage?:number;
   expression?:string;
@@ -36,11 +36,13 @@ export function checkEquations(rows: Equation[], dimension: number) {
     throw Error(`Use 1–${studyLimits.equationMax} unique variable names.`);
   const time=rows[0].evolution;
   const settings=rows[0].iteration;
-  if(rows.slice(1).some(r=>r.iteration) || (settings && (time || rows.length<2 || rows.some(r=>r.expression) ||
-    !["anderson","segregated"].includes(settings.method) || !Number.isInteger(settings.iterations) ||
+  if(settings?.refined && (!Array.isArray(settings.refined)||settings.refined.some(name=>!rows.some(r=>r.name===name))))
+    throw Error("Choose existing fields for refinement.");
+  if(rows.slice(1).some(r=>r.iteration) || (settings && (rows.length<2 || rows.some(r=>r.expression) ||
+    !["anderson","segregated","newton_krylov"].includes(settings.method) || !Number.isInteger(settings.iterations) ||
     !(settings.iterations>=1 && settings.iterations<=200 && settings.tolerance>=1e-12 && settings.tolerance<=1e-3 &&
       settings.relaxation>=.01 && settings.relaxation<=1))))
-    throw Error("Use steady linear fields with 1–200 iterations, tolerance 1e-12 to 1e-3 and relaxation 0.01 to 1.");
+    throw Error("Use linear fields with 1–200 iterations, tolerance 1e-12 to 1e-3 and relaxation 0.01 to 1.");
   if(time && (!(time.duration>=1e-15 && time.duration<=1e12) || !Number.isInteger(time.steps) || time.steps<1 || time.steps>200))
     throw Error("Set a positive duration and 1–200 time steps.");
   for (const [index, row] of rows.entries()) {
@@ -107,6 +109,9 @@ export function Equations({
   const change = (fn: (r: Equation) => void) => {
     const copy = structuredClone(rows);
     fn(copy[index]);
+    const settings=copy[0].iteration;
+    if(settings?.refined && copy[index].name!==row.name)
+      settings.refined=settings.refined.map(name=>name===row.name?copy[index].name:name);
     if(copy.some(r=>r.expression))delete copy[0].iteration;
     set(copy);
     fail("");
@@ -176,7 +181,7 @@ export function Equations({
         </div>
         <Options label="Time model" value={time?"time":"steady"} onPick={v=>{
           const next=structuredClone(rows);
-          if(v==="time"){delete next[0].iteration;next[0].evolution={duration:.001,steps:20};} else delete next[0].evolution;
+          if(v==="time"){next[0].evolution={duration:.001,steps:20};} else delete next[0].evolution;
           set(next);fail("");
         }}><option value="steady">Steady</option><option value="time">Transient</option></Options>
         {time && <div key={revision}>
@@ -247,6 +252,8 @@ export function Equations({
           onClick={() => {
             connect(undefined);
             const copy=structuredClone(rows);
+            const settings=copy[0].iteration;
+            if(settings?.refined)settings.refined=settings.refined.filter(name=>name!==row.name);
             if(copy.length===2)delete copy[0].iteration;
             else if(index===0 && copy[0].iteration)copy[1].iteration=copy[0].iteration;
             for(const r of copy)for(const region of Object.values(r.regions))region.coupling?.splice(index,1);

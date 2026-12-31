@@ -1,0 +1,344 @@
+schema_version: 2
+catalog_order: 306
+new: true
+name: Parallel robotic gripper
+category: Mechanics
+description: Engineering showcase · Compress a compliant jaw through its tip pads
+  and inspect the flexures. Scaled extruded section.
+kind: volume
+thumbnail: thumbnail.webp
+thumbnail_caption: Displacement
+visualization:
+  default: solution
+  plots:
+    solution:
+      mesh: true
+      mesh_opacity: 0.08
+      field: Displacement
+      display: Deformation
+      axis: 1
+      position: 0.5
+      palette: Ocean
+      direction:
+      - 0.28
+      - -0.43
+      - 1.8
+      up: z
+      zoom: 1.09
+      deformation_scale: 450
+validation:
+  finite_fields: true
+  required_fields:
+  - Displacement
+  - Von Mises stress
+  metrics:
+  - name: Peak displacement (nm)
+    expected: 116.3347528980883
+    tolerance: 1.163347528980883
+model:
+  project_format_version: 3
+  name: Parallel robotic gripper
+  size_micrometers:
+  - 1100.0
+  - 780.0
+  - 66
+  grid:
+  - 38
+  - 31
+  - 3
+  physics: solid
+  background_material:
+    refractive_index: 1
+    loss: 0
+    thermal_conductivity: 1.4
+    volumetric_heat_source: 0
+    electrical_conductivity: 1
+    relative_permittivity: 1
+  items:
+  - name: Web 1
+    kind: extrusion
+    operation: layer
+    center_micrometers:
+    - -347.32
+    - 0.0
+    - 0
+    size_micrometers:
+    - 405.36
+    - 780.0
+    - 66
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 1.4
+      volumetric_heat_source: 0
+      electrical_conductivity: 1
+      relative_permittivity: 1
+    points:
+    - - 0.35037529195862094
+      - -0.47234680858048234
+    - - -0.21630155910795346
+      - -0.406359794372531
+    - - -0.21630155910795346
+      - -0.5
+    - - -0.5
+      - -0.5
+    - - -0.5
+      - 0.5
+    - - -0.21630155910795346
+      - 0.5
+    - - -0.21630155910795346
+      - 0.406359794372531
+    - - 0.35037529195862094
+      - 0.4723468085804824
+    - - 0.5
+      - 0.45724257933684986
+    - - 0.5
+      - 0.40500202497969684
+    - - 0.3518153533936591
+      - 0.41996088372720985
+    - - -0.21630155910795346
+      - 0.3538061807312035
+    - - -0.21630155910795346
+      - 0.1627700507827874
+    - - 0.3503752919586205
+      - 0.2287570649907389
+    - - 0.5
+      - 0.21365283574710625
+    - - 0.5
+      - 0.16141228138995334
+    - - 0.3518153533936589
+      - 0.17637114013746624
+    - - -0.21630155910795346
+      - 0.11021643714145979
+    - - -0.21630155910795346
+      - -0.11021643714145984
+    - - 0.3518153533936589
+      - -0.17637114013746624
+    - - 0.5
+      - -0.16141228138995328
+    - - 0.5
+      - -0.21365283574710625
+    - - 0.3503752919586205
+      - -0.2287570649907389
+    - - -0.21630155910795346
+      - -0.1627700507827874
+    - - -0.21630155910795346
+      - -0.35380618073120346
+    - - 0.3518153533936591
+      - -0.4199608837272098
+    - - 0.5
+      - -0.4050020249796969
+    - - 0.5
+      - -0.4572425793368498
+    mesh_size_micrometers: 30
+  - name: Web 2
+    kind: extrusion
+    operation: layer
+    center_micrometers:
+    - 202.68000000000006
+    - -196.32460594137143
+    - 0
+    size_micrometers:
+    - 694.64
+    - 320.64921188274286
+    - 66
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 1.4
+      volumetric_heat_source: 0
+      electrical_conductivity: 1
+      relative_permittivity: 1
+    points:
+    - - 0.09059938274546231
+      - 0.4345078695915229
+    - - 0.3603593228146954
+      - 0.4345078695915229
+    - - 0.3603593228146954
+      - 0.5
+    - - 0.5
+      - 0.5
+    - - 0.5
+      - 0.16630200220442626
+    - - 0.3603593228146954
+      - 0.16630200220442626
+    - - 0.3603593228146954
+      - 0.2411501512426858
+    - - 0.11762358166775877
+      - 0.2411501512426858
+    - - -0.06720027640216514
+      - -0.025779232461607626
+    - - -0.06720027640216514
+      - -0.3794657511995496
+    - - -0.21356117041701017
+      - -0.3794657511995496
+    - - -0.5
+      - -0.5
+    - - -0.5
+      - -0.3729214640531218
+    - - -0.23275365657030983
+      - -0.26046346631286776
+    - - -0.23275365657030983
+      - 0.20500584429314206
+    - - -0.5
+      - 0.09254784655288795
+    - - -0.5
+      - 0.21962638249976618
+    - - -0.16391306294679198
+      - 0.3610526917341982
+    - - -0.1609918283669608
+      - 0.3284729917873219
+    - - -0.06720027640216514
+      - 0.3284729917873219
+    - - -0.06720027640216514
+      - 0.2066078235428782
+    mesh_size_micrometers: 30
+  - name: Web 3
+    kind: extrusion
+    operation: layer
+    center_micrometers:
+    - 202.68000000000006
+    - 196.32460594137143
+    - 0
+    size_micrometers:
+    - 694.64
+    - 320.64921188274286
+    - 66
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 1.4
+      volumetric_heat_source: 0
+      electrical_conductivity: 1
+      relative_permittivity: 1
+    points:
+    - - -0.21356117041701
+      - 0.3794657511995496
+    - - -0.06720027640216514
+      - 0.3794657511995496
+    - - -0.06720027640216514
+      - 0.025779232461607515
+    - - 0.11762358166775877
+      - -0.24115015124268574
+    - - 0.3603593228146954
+      - -0.24115015124268574
+    - - 0.3603593228146954
+      - -0.1663020022044262
+    - - 0.5
+      - -0.1663020022044262
+    - - 0.5
+      - -0.5
+    - - 0.3603593228146954
+      - -0.5
+    - - 0.3603593228146954
+      - -0.4345078695915229
+    - - 0.09059938274546264
+      - -0.4345078695915229
+    - - -0.06720027640216514
+      - -0.20660782354287816
+    - - -0.06720027640216514
+      - -0.3284729917873219
+    - - -0.1609918283669608
+      - -0.3284729917873219
+    - - -0.16391306294679198
+      - -0.36105269173419813
+    - - -0.5
+      - -0.21962638249976618
+    - - -0.5
+      - -0.09254784655288795
+    - - -0.23275365657030983
+      - -0.20500584429314206
+    - - -0.23275365657030983
+      - 0.26046346631286776
+    - - -0.5
+      - 0.37292146405312177
+    - - -0.5
+      - 0.5
+    mesh_size_micrometers: 30
+  voltage: 2
+  electrodes: x
+  sink: z_min
+  temperature: 293.15
+  absorbing_layer: 0
+  wavelength_micrometers: 1
+  solid:
+    young: 70
+    poisson: 0.31
+    contrast: 1
+    clamp: x_min
+    face: x_max
+    traction: -0.33
+    stop: null
+    gap: 0.3
+    penalty: 50
+    steps: 1
+    freestanding: true
+studies:
+- id: lab-parallel-robotic-gripper
+  hint: Compare stress and displacement under a distributed end load.
+  order: 306
+  plan:
+    version: 1
+    title: Parallel robotic gripper · Traction
+    method: Sweep
+    axes:
+    - key: Traction
+      low: -1.24
+      high: -0.08
+      count: 8
+      spacing: Linear
+    metric: Peak displacement (nm)
+    monitors:
+    - Peak von Mises (MPa)
+    goal: Minimize
+    target: 0
+    constraint: ''
+    direction: ≤
+    limit: 35000
+    seed: 42
+    draws: 12
+    plots:
+    - kind: Line
+      x: Traction
+      y: Peak displacement (nm)
+      widget: Model
+    - kind: Line
+      x: Traction
+      y: Peak displacement (nm)
+    - kind: Line
+      x: Traction
+      y: Peak displacement (nm)
+      widget: Model
+      view:
+        mode: Field
+        camera: iso
+        overlay: false
+        field: Displacement
+        display: Deformation
+        axis: 1
+        position: 0.5
+    - kind: Line
+      x: Traction
+      y: Peak von Mises (MPa)
+    layout: Grid
+refinement:
+  quantity: Peak displacement (nm)
+  levels:
+  - grid:
+    - 28
+    - 23
+    - 2
+    cells: 4656
+    value: 111.7316494151984
+  - grid:
+    - 38
+    - 31
+    - 3
+    cells: 9072
+    value: 116.3347528980883
+  - grid:
+    - 48
+    - 39
+    - 4
+    cells: 21696
+    value: 127.08007706979848

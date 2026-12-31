@@ -1,0 +1,9 @@
+{
+  "rdimm": {"physics":"heat","size":[139000,31400,74000],"faces":["z_max"]},
+  "picooler": {"physics":"heat","size":[63500,42500,13700],"faces":["z_max"]},
+  "stellarator": {"physics":"heat","size":[36000,36000,8200],"faces":["z_max"]},
+  "ada": {"physics":"solid","size":[176000,194000,44000],"faces":["y_min","z_min"]},
+  "webb": {"physics":"heat","size":[116000,72000,158000],"faces":["y_min"]},
+  "violin": {"physics":"solid","size":[343000,204000,4000],"faces":["x_min"]},
+  "rover": {"physics":"joule","size":[46300,15800,35],"faces":["x_min","x_max"]}
+}

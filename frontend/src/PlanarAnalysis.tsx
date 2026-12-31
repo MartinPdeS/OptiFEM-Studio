@@ -1,6 +1,6 @@
 import { Evaluate, ModalAnalysis } from "./EvaluationPanels";
 import { Distribution, Spectrum } from "./Measurements";
-import { ConvergenceHistory, AnalysisDrawer } from "./ResultTools";
+import { ConvergenceHistory, MeasurementPanel } from "./ResultTools";
 import { RegionSummary, Trace } from "./insights";
 import { Timeline } from "./transient";
 import { Ruler, Copy, ClipboardPaste, Group as Bundle, ArrowUp, ArrowDown } from "lucide-react";
@@ -19,9 +19,13 @@ export function PlanarAnalysis({ state }: { state: Props }) {
     channel, active, last, measuring, measure, setTool, read, distance, edit, mode, ids, copySelection,
     paste, locked, open, arrange, multi, extra, changeOrder
   } = state;
+  const durationNs = timeline?.duration ?? 0;
+  const [timeUnit, nsPerUnit] = durationNs >= 1e9 ? ["s", 1e9] as const
+    : durationNs >= 1e6 ? ["ms", 1e6] as const
+    : durationNs >= 1e3 ? ["µs", 1e3] as const : ["ns", 1] as const;
   return <>
     {!alternate && view === "result" && result && current && (
-      <AnalysisDrawer active={drawer} select={openDrawer}
+      <MeasurementPanel active={drawer} select={openDrawer}
         panels={{
         Evaluate:<Evaluate key={runId+"-"+field} model={p} data={result} index={field}/>,
         "Mode analysis":!!result.phasors?.length && <ModalAnalysis key={runId} model={p} data={result}/>,
@@ -40,7 +44,7 @@ export function PlanarAnalysis({ state }: { state: Props }) {
         pin={pin}
         setPin={setPin}
       />,
-      Probes:<PointReading placing={placingProbe} togglePlacement={() => setPlacingProbe(!placingProbe)} data={result} project={p} field={field} reference={compare?reference:null} other={other} point={point} probe={probe}/>,
+      Probes:<PointReading showExtrema={state.focus} placing={placingProbe} togglePlacement={() => setPlacingProbe(!placingProbe)} data={result} project={p} field={field} reference={compare?reference:null} other={other} point={point} probe={probe}/>,
       Convergence:result.refinement && <ConvergenceHistory study={result.refinement}/>,
         Distribution:<Distribution key={current.name} data={result} field={current}/>,
       Spectrum:(timeline?.samples[field]?.length ?? 0) >= 4 && readingCell>=0 && timeline && <Spectrum samples={timeline.samples[field]} index={readingCell} duration={timeline.duration} unit={current.unit}/>,
@@ -53,7 +57,10 @@ export function PlanarAnalysis({ state }: { state: Props }) {
     <div className="under" hidden={view !== "design" && !(active && view === "result" && (timeline?.samples[field] || channel))}>
       {active && view==="result" && channel && <Timeline allowExport={false} key={runId+"-particles"} duration={channel.duration} unit="ms" last={last} index={index} seek={seek}/>}
       {active && view === "result" && timeline?.samples[field] && (
-        <Timeline allowExport={false} key={runId + "-" + field} duration={timeline.duration} last={last} index={index} seek={seek} />
+        <Timeline allowExport={false} key={runId + "-" + field}
+          unit={timeUnit}
+          duration={timeline.duration/nsPerUnit}
+          last={last} index={index} seek={seek} />
       )}
       {view === "design" && (
         <>

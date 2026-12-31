@@ -1,0 +1,375 @@
+schema_version: 2
+catalog_order: 316
+new: true
+name: Fuel pin bundle
+category: Thermal
+description: Engineering showcase · Compare one powered rod with its neighbors in
+  a small conduction-only bundle.
+kind: volume
+thumbnail: thumbnail.webp
+thumbnail_caption: Temperature
+visualization:
+  default: solution
+  plots:
+    solution:
+      field: Temperature
+      display: Slice
+      axis: 2
+      position: 0.58
+      palette: Inferno
+      direction:
+      - 0.36
+      - -0.85
+      - 1.58
+      up: z
+      zoom: 1.17
+      opacity: 0.19
+validation:
+  finite_fields: true
+  required_fields:
+  - Temperature
+  metrics:
+  - name: Peak over time (K)
+    expected: 345.37896364468946
+    tolerance: 3.4537896364468947
+model:
+  project_format_version: 3
+  name: Fuel pin bundle
+  size_micrometers:
+  - 9000.0
+  - 6000.0
+  - 1500.0
+  grid:
+  - 18
+  - 12
+  - 5
+  physics: heat
+  background_material:
+    refractive_index: 1
+    loss: 0
+    thermal_conductivity: 12
+    volumetric_heat_source: 0
+    electrical_conductivity: 0.0001
+    relative_permittivity: 1
+    capacity: 1800000
+  items:
+  - name: Source
+    kind: cylinder
+    operation: layer
+    center_micrometers:
+    - -1050.0
+    - 0.0
+    - 0.0
+    size_micrometers:
+    - 1515.0
+    - 1515.0
+    - 1350.0
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 6
+      volumetric_heat_source: 1400000000.0
+      electrical_conductivity: 0.0001
+      relative_permittivity: 1
+      capacity: 2200000
+    points: []
+  - name: Pin 0
+    kind: cylinder
+    operation: layer
+    center_micrometers:
+    - -3150.0
+    - -1875.0
+    - 0.0
+    size_micrometers:
+    - 1515.0
+    - 1515.0
+    - 1350.0
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 6
+      volumetric_heat_source: 800000000.0
+      electrical_conductivity: 0.0001
+      relative_permittivity: 1
+      capacity: 1800000
+    points: []
+  - name: Pin 1
+    kind: cylinder
+    operation: layer
+    center_micrometers:
+    - -1050.0
+    - -1875.0
+    - 0.0
+    size_micrometers:
+    - 1515.0
+    - 1515.0
+    - 1350.0
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 6
+      volumetric_heat_source: 800000000.0
+      electrical_conductivity: 0.0001
+      relative_permittivity: 1
+      capacity: 1800000
+    points: []
+  - name: Pin 2
+    kind: cylinder
+    operation: layer
+    center_micrometers:
+    - 1050.0
+    - -1875.0
+    - 0.0
+    size_micrometers:
+    - 1515.0
+    - 1515.0
+    - 1350.0
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 6
+      volumetric_heat_source: 800000000.0
+      electrical_conductivity: 0.0001
+      relative_permittivity: 1
+      capacity: 1800000
+    points: []
+  - name: Pin 3
+    kind: cylinder
+    operation: layer
+    center_micrometers:
+    - 3150.0
+    - -1875.0
+    - 0.0
+    size_micrometers:
+    - 1515.0
+    - 1515.0
+    - 1350.0
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 6
+      volumetric_heat_source: 800000000.0
+      electrical_conductivity: 0.0001
+      relative_permittivity: 1
+      capacity: 1800000
+    points: []
+  - name: Pin 4
+    kind: cylinder
+    operation: layer
+    center_micrometers:
+    - -3150.0
+    - 0.0
+    - 0.0
+    size_micrometers:
+    - 1515.0
+    - 1515.0
+    - 1350.0
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 6
+      volumetric_heat_source: 800000000.0
+      electrical_conductivity: 0.0001
+      relative_permittivity: 1
+      capacity: 1800000
+    points: []
+  - name: Pin 6
+    kind: cylinder
+    operation: layer
+    center_micrometers:
+    - 1050.0
+    - 0.0
+    - 0.0
+    size_micrometers:
+    - 1515.0
+    - 1515.0
+    - 1350.0
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 6
+      volumetric_heat_source: 800000000.0
+      electrical_conductivity: 0.0001
+      relative_permittivity: 1
+      capacity: 1800000
+    points: []
+  - name: Pin 7
+    kind: cylinder
+    operation: layer
+    center_micrometers:
+    - 3150.0
+    - 0.0
+    - 0.0
+    size_micrometers:
+    - 1515.0
+    - 1515.0
+    - 1350.0
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 6
+      volumetric_heat_source: 800000000.0
+      electrical_conductivity: 0.0001
+      relative_permittivity: 1
+      capacity: 1800000
+    points: []
+  - name: Pin 8
+    kind: cylinder
+    operation: layer
+    center_micrometers:
+    - -3150.0
+    - 1875.0
+    - 0.0
+    size_micrometers:
+    - 1515.0
+    - 1515.0
+    - 1350.0
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 6
+      volumetric_heat_source: 800000000.0
+      electrical_conductivity: 0.0001
+      relative_permittivity: 1
+      capacity: 1800000
+    points: []
+  - name: Pin 9
+    kind: cylinder
+    operation: layer
+    center_micrometers:
+    - -1050.0
+    - 1875.0
+    - 0.0
+    size_micrometers:
+    - 1515.0
+    - 1515.0
+    - 1350.0
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 6
+      volumetric_heat_source: 800000000.0
+      electrical_conductivity: 0.0001
+      relative_permittivity: 1
+      capacity: 1800000
+    points: []
+  - name: Pin 10
+    kind: cylinder
+    operation: layer
+    center_micrometers:
+    - 1050.0
+    - 1875.0
+    - 0.0
+    size_micrometers:
+    - 1515.0
+    - 1515.0
+    - 1350.0
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 6
+      volumetric_heat_source: 800000000.0
+      electrical_conductivity: 0.0001
+      relative_permittivity: 1
+      capacity: 1800000
+    points: []
+  - name: Pin 11
+    kind: cylinder
+    operation: layer
+    center_micrometers:
+    - 3150.0
+    - 1875.0
+    - 0.0
+    size_micrometers:
+    - 1515.0
+    - 1515.0
+    - 1350.0
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 6
+      volumetric_heat_source: 800000000.0
+      electrical_conductivity: 0.0001
+      relative_permittivity: 1
+      capacity: 1800000
+    points: []
+  voltage: 1.5
+  electrodes: x
+  sink: z_min
+  temperature: 298.15
+  absorbing_layer: 0
+  transient:
+    duration: 160000000
+    steps: 12
+    initial: 298.15
+    lumped: true
+  wavelength_micrometers: 1
+studies:
+- id: lab-fuel-pin-bundle
+  hint: Increase source density at fixed pulse duration and inspect the peak temperature.
+  order: 316
+  plan:
+    version: 1
+    title: Fuel pin bundle · 1 · Source · Heat source
+    method: Sweep
+    axes:
+    - key: 1 · Source · Heat source
+      low: 300000000.0
+      high: 2400000000.0
+      count: 8
+      spacing: Linear
+    metric: Peak over time (K)
+    monitors:
+    - Volumetric source power (W)
+    goal: Minimize
+    target: 0
+    constraint: ''
+    direction: ≤
+    limit: 35000
+    seed: 42
+    draws: 12
+    plots:
+    - kind: Line
+      x: 1 · Source · Heat source
+      y: Peak over time (K)
+      widget: Model
+    - kind: Line
+      x: 1 · Source · Heat source
+      y: Peak over time (K)
+    - kind: Line
+      x: 1 · Source · Heat source
+      y: Peak over time (K)
+      widget: Model
+      view:
+        mode: Field
+        camera: iso
+        overlay: false
+        field: Temperature
+        display: Slice
+        axis: 2
+        position: 0.58
+    - kind: Line
+      x: 1 · Source · Heat source
+      y: Volumetric source power (W)
+    layout: Grid
+refinement:
+  quantity: Peak over time (K)
+  levels:
+  - grid:
+    - 14
+    - 9
+    - 4
+    cells: 31985
+    value: 343.1335763891029
+  - grid:
+    - 18
+    - 12
+    - 5
+    cells: 55561
+    value: 345.37896364468946
+  - grid:
+    - 22
+    - 15
+    - 6
+    cells: 83125
+    value: 344.71310375175614

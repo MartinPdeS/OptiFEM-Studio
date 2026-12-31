@@ -1,0 +1,8 @@
+OpenFOAM motorBike benchmark, OpenFOAM Foundation
+https://github.com/OpenFOAM/OpenFOAM-2.2.x/blob/master/tutorials/resources/geometry/motorBike.obj.gz
+
+motorBike.obj.gz is the unmodified benchmark geometry.
+motorBike-*.npz are derived tetrahedral data files made for OptiFEM Studio.
+They contain the air mesh surrounding a closed and simplified motorcycle.
+The original geometry and derived data are distributed under GPL-3.0-or-later.
+See motorBike-COPYING.txt. The generator is tools/mesh_motorbike.py.

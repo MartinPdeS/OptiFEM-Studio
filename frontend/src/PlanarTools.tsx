@@ -1,10 +1,12 @@
-import { FieldViews, GeometryButton, PlotSettingsButton, PlotSettingsHeading } from "../vendor/scientific-studio/components";
+import { ResultSlot } from "./ResultsPanel";
+import { LayerControl } from "../vendor/scientific-studio/views";
+import { FieldViews, GeometryButton } from "../vendor/scientific-studio/components";
 import { MeshStyleEditor } from "./MeshStyle";
 import { dimensionInput, bindDimension } from "./geometry";
 import { Options } from "./options";
 import {
   Wind, MoveUpRight, Map as MapIcon, Mountain, Waves, Grid2X2,
-  ScanLine,
+
 } from "lucide-react";
 import { Tool, title } from "./model";
 import { Palette, palettes } from "./analysis";
@@ -17,10 +19,10 @@ export function PlanarTools({ state }: { state: Props }) {
   const {
     dimension, node, mode, p, setDimension, message, edit, context, ids, setContext, go, duplicate,
     locked, open, remove, active, view, tools, tool, measure, setTool, snap, snapping, result,
-    focus, field, setField, compare, surfaceSupport, phaseAvailable, alternate, display, representation,
+    compare, surfaceSupport, phaseAvailable, alternate, display, representation,
     vector, current, vectors, arrows, texture, flowLines, showFlow, overlay, setOverlay, setTexture, map,
     palette, recolor, low, high, useLog, setLog, log, outlines, outline, smoothMap, smooth, contours,
-    contour, contourLabels, showLabels, scaleBar, showBar
+    mapLayers, styleLayers, contour, contourLabels, showLabels, scaleBar, showBar
   } = state;
   return <>
     {dimension && node === dimension.index && mode === "Geometry" && p.items[dimension.index] &&
@@ -65,8 +67,8 @@ export function PlanarTools({ state }: { state: Props }) {
       <button disabled={locked} onClick={()=>{setContext(null);open("Array")}}>Create array</button>
       <button disabled={locked} onClick={()=>{setContext(null);remove()}}>Delete</button>
     </div>}
-    <div
-      className={mode === "Geometry" ? "tools studio-tool-dock" : view === "result" ? "tools studio-results-bar" : "tools"} data-results={view==="result" || undefined} data-dock={mode === "Geometry"}
+    <ResultSlot name="display"><div
+      className={mode === "Geometry" ? "tools studio-tool-dock" : view === "result" ? "tools result-modes" : "tools"} data-results={view==="result" || undefined} data-dock={mode === "Geometry"}
       hidden={view === "mesh" || (view === "design" && mode !== "Geometry")}
       role="group"
       aria-label="Canvas tools"
@@ -111,20 +113,6 @@ export function PlanarTools({ state }: { state: Props }) {
       ) : view === "mesh" ? null : (
         result && (
           <>
-            {focus && (
-              <Options
-                label="Field"
-                id={active ? "field" : undefined}
-                value={field}
-                onPick={(nextValue) => setField(+nextValue)}
-              >
-                {result.fields.map((f, i) => (
-                  <option key={f.name} value={i}>
-                    {f.name}
-                  </option>
-                ))}
-              </Options>
-            )}
             {!compare && (surfaceSupport || phaseAvailable || result?.channel?.z) && <FieldViews choices={[
               {label:"Map",active:!alternate,help:"Inspect the solved cells and place probes on the cross section.",run:()=>display("Map"),icon:<MapIcon/>},
               ...(surfaceSupport ? [{label:"Surface",active:representation==="Surface",help:"Plot field values as height. Drag to rotate the surface.",run:()=>display("Surface"),icon:<Mountain/>}] : []),
@@ -147,15 +135,14 @@ export function PlanarTools({ state }: { state: Props }) {
                   <Grid2X2/><span>Mesh</span>
                 </button>
               </div>
-              <PlotSettingsButton active={active} help="Set the color scale, interpolation, contours and display style." />
             </>}
           </>
         )
       )}
-    </div>
-    {active && view === "result" && current && (
-      <div popover="auto" role="dialog" aria-label="Plot settings" id="plot-settings">
-        <PlotSettingsHeading />
+    </div></ResultSlot>
+    {active && view === "result" && current && !alternate && (
+      <ResultSlot name="appearance"><div id="plot-settings">
+
         {overlay && <MeshStyleEditor planar value={state.meshStyle} change={state.styleMesh}/>}
         {vector && <Options label="Flow style" caption="Flow style" value={texture?"texture":"lines"} onPick={v=>{setTexture(v==="texture");if(v==="lines") arrows(false);showFlow(true)}}>
           <option value="lines">Lines</option><option value="texture">Texture</option>
@@ -190,21 +177,24 @@ export function PlanarTools({ state }: { state: Props }) {
             >
               Log
             </button>
-            <button
-              aria-label="Show material interfaces"
-              aria-pressed={outlines}
-              onClick={() => outline(!outlines)}
-            >
-              <ScanLine />
-            </button>
           <div data-help="Area-weighted interpolation within each material. Probes and exports retain cell samples.">
             <Check label="Smooth within materials" value={smoothMap} onChange={smooth} />
           </div>
-          <Check label={smoothMap ? "Isolines" : "Cell contours"} value={contours} onChange={contour} />
-          {smoothMap && contours && <Check label="Label isolines" value={contourLabels} onChange={showLabels}/>}
+          <details open className="map-layers"><summary>Layers</summary>
+            <LayerControl label="Material interfaces" visible={outlines} toggle={outline}
+              opacityLabel="Interface opacity" opacity={mapLayers.interfaces} fade={interfaces=>styleLayers({...mapLayers,interfaces})}/>
+            <LayerControl label={smoothMap?"Isolines":"Cell contours"} visible={contours} toggle={contour}
+              opacityLabel="Contour opacity" opacity={mapLayers.contours} fade={contours=>styleLayers({...mapLayers,contours})}>
+              {smoothMap && <Check label="Label isolines" value={contourLabels} onChange={showLabels}/>}
+            </LayerControl>
+            {outlines && contours && <label>On top<select value={mapLayers.contoursFirst?"interfaces":"contours"}
+              onChange={event=>styleLayers({...mapLayers,contoursFirst:event.target.value==="interfaces"})}>
+              <option value="interfaces">Interfaces</option><option value="contours">Contours</option>
+            </select></label>}
+          </details>
           <Check label="Scale bar" value={scaleBar} onChange={showBar} />
         </div>
-      </div>
+      </div></ResultSlot>
     )}
   </>;
 }

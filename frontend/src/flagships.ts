@@ -1,3 +1,5 @@
+import { motorBikeLevels } from "./solid";
+import { exampleData } from "./exampleData";
 // Reference runs of the supplied models, independent of the current draft. See tools/check_flagships.py.
 type Benchmark = { quantity: string; settings: string; values: string; interpretation: string };
 export const flagships = new Map<string, Benchmark>([
@@ -50,3 +52,37 @@ export const flagships = new Map<string, Benchmark>([
     interpretation: "The Mie series gives 0.0088216 µm². The finest result differs by 0.4%. Check the absorbing shell independently."
   }],
 ]);
+
+// These values come from the original fitted meshes at the preset inlet speed.
+export const windTunnels = new Map(
+  exampleData.flatMap(({name, mesh_reference}) => mesh_reference ? [[name, mesh_reference] as const] : [])
+);
+for (const [name, levels] of windTunnels) {
+  const change = 100 * Math.abs(levels[1].drag / levels[2].drag - 1);
+  flagships.set(name, {
+    quantity: "Drag per span (µN/m)",
+    settings: "Fluid triangles · " + levels.map(row => row.triangles.toLocaleString()).join(" / "),
+    values: levels.map(row => row.drag.toFixed(3)).join(" / "),
+    interpretation: "The preset uses the middle mesh. Drag differs from the finer mesh by " +
+      change.toPrecision(2) + "%. Compare lift separately. Fixed tunnel walls influence both loads."
+  });
+}
+
+export const engineering = new Map(
+  exampleData.flatMap(({name, refinement}) => refinement ? [[name, refinement] as const] : [])
+);
+engineering.set("Motorcycle wind tunnel", {quantity: "Pressure span (Pa)", levels: motorBikeLevels});
+for (const [name, {quantity, levels}] of engineering) {
+  const [, preset, fine] = levels;
+  const difference = Math.abs(fine.value - preset.value);
+  const change = fine.value ? (100 * difference / Math.abs(fine.value)).toPrecision(3) + "%" : difference.toPrecision(4) + " (absolute)";
+  flagships.set(name, {
+    quantity,
+    settings: (preset.grid.length === 1 ? "Triangles" : "Tetrahedra") + " · " +
+      levels.map(row => row.cells.toLocaleString()).join(" / "),
+    values: levels.map(row => row.value.toPrecision(6)).join(" / "),
+    interpretation: "The middle mesh is the preset. The difference from the finer mesh is " + change + ". " +
+      (difference > 0.05 * Math.abs(fine.value) ? "Large mesh sensitivity. Refine further before interpreting this result." :
+        "Check the trend on all three grids before drawing conclusions.")
+  });
+}

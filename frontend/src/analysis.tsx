@@ -1,4 +1,6 @@
-import { InspectorCard } from "./InspectorCard";
+import { ResultSlot } from "./ResultsPanel";
+import { FieldReadout, Measurements } from "./ResultReadings";
+
 import type {EMControls} from "./results/EMControls";
 import { wakeReading } from "./engineering";
 import { cellAt } from "./planarIndex";
@@ -12,8 +14,13 @@ import { NumberBox, Group, ProbeActions, ResultFields } from "./controls";
 export type Reference = { timeNs?: number; project: Project; data: Result; run: number };
 export { palettes, type Palette };
 export { cellAt };
+export function probeExtreme(data:Result,field:number,value:number,probe:(at:Point)=>void) {
+  const nodes=data.cells[data.fields[field].values.indexOf(value)];
+  if (nodes) probe([0,1].map(k=>nodes.reduce((sum,id)=>sum+data.points[id][k]/3,0)) as Point);
+}
+
 export function Results({
-  streamlineControls,
+  streamlineControls, locate, series, frame, history, probe,
   optics,
   swipe,
   split,
@@ -28,6 +35,7 @@ export function Results({
   select,
   other,
 }: {
+  locate:(value:number)=>void; series?:number[]; frame:number; history:()=>void; probe?:string;
   streamlineControls?: React.ReactNode;
   optics: EMControls;
   swipe: boolean;
@@ -49,7 +57,9 @@ export function Results({
   const [low, high] = fieldRange(f.values);
   return (
     <>
-      <ResultFields optics={optics} model={project} points={data.points} cells={data.cells}
+      <ResultSlot name="overview"><FieldReadout field={f} min={low} max={high} locate={locate} series={series} frame={frame} history={history} probe={probe}/>
+      <MeasurementSummary data={data} field={f}/></ResultSlot>
+      <ResultFields balances={data} optics={optics} model={project} points={data.points} cells={data.cells}
         fields={data.fields}
         label="Field"
         run={run}
@@ -60,19 +70,19 @@ export function Results({
         max={high}
       />
       {streamlineControls}
-      <InspectorCard title="Measurements" tone="measurement">
+      <ResultSlot name="measure"><Measurements rows={data.metrics.filter(([name])=>!/residual|imbalance|error|mismatch/i.test(name)).filter(([name])=>!optics.mode || !name.startsWith("Mode ") || (name.startsWith("Mode "+optics.mode+" ") &&
+          (!name.endsWith(" attenuation") || !data.metrics.some(([key])=>key==="Mode "+optics.mode+" · loss")))).map(([name,display])=>{
+          const before=reference?.run!==run ? reference?.data.metrics.find(([key])=>key===name)?.[1] : undefined;
+          const baseline=Number(before);
+          const change=Number.isFinite(baseline) && Number.isFinite(Number(display)) ? Number(display)-baseline : undefined;
+          return {key:name,display,baseline,change,difference:change===undefined?undefined:numeric(change,4),
+            label:name==="Peak temperature"?"Nodal peak":optics.mode?name.replace(/^Mode \d+ · /,""):name};
+        })}>
       {wake && <div className="reading" data-help="Estimated from rising mean crossings of downstream transverse speed. Strouhal uses cylinder diameter and peak inlet speed. Confirm on a finer grid and another recording window.">
         {wake.warning ?? <>Shedding ≈ {numeric(wake.hz!,4)} Hz · St ≈ {numeric(wake.strouhal!,3)}<br/><small>{wake.cycles} complete cycles · peak inlet speed</small></>}
       </div>}
-      <MeasurementSummary data={data} field={f} />
-        {data.metrics.filter(([name])=>!/residual|imbalance|error|mismatch/i.test(name)).filter(([name])=>!optics.mode || !name.startsWith("Mode ") || (name.startsWith("Mode "+optics.mode+" ") &&
-          (!name.endsWith(" attenuation") || !data.metrics.some(([key])=>key==="Mode "+optics.mode+" · loss")))).map(([name, v]) => (
-          <div className="metric" key={name}>
-            {name === "Peak temperature" ? "Nodal peak" : optics.mode ? name.replace(/^Mode \d+ · /,"") : name}
-            <b>{v}</b>
-          </div>
-        ))}
-      </InspectorCard>
+      </Measurements></ResultSlot>
+      <ResultSlot name="compare">
       <section className="capture">
         {!reference ? (
           <button className="outline" onClick={() => store(current)}>
@@ -152,10 +162,12 @@ export function Results({
         </Group>
       )}
 
+      </ResultSlot>
     </>
   );
 }
 export function PointReading({
+  showExtrema,
   data,
   project,
   field,
@@ -172,6 +184,7 @@ export function PointReading({
   reference: Reference | null;
   other: number;
   point: Point | null;
+  showExtrema: boolean;
   placing: boolean;
   togglePlacement: () => void;
   probe: (v: Point) => void;
@@ -186,10 +199,7 @@ export function PointReading({
   return (
     <Group name="Point probe" help="Choose Place probe and click the field, or enter coordinates here.">
       <ProbeActions min={low} max={high} active={placing} toggle={togglePlacement}
-        locate={(value) => {
-          const nodes = data.cells[f.values.indexOf(value)];
-          if (nodes) probe([0, 1].map((k) => nodes.reduce((sum, id) => sum + data.points[id][k] / 3, 0)) as Point);
-        }}
+        locate={showExtrema ? value=>probeExtreme(data,field,value,probe) : undefined}
       />
       <div className="probe-location">
         {(["x", "y"] as const).map((axis, k) => {

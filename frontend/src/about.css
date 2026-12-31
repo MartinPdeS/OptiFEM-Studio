@@ -1,0 +1,24 @@
+dialog.studio-about {
+  width: min(440px, 94vw);
+  box-sizing: border-box;
+  max-height: 90dvh;
+  overflow: auto;
+  padding: 24px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  color: var(--ink);
+  box-shadow: 0 16px 70px #0004;
+  font: 14px/1.5 system-ui, sans-serif;
+  text-align: left;
+}
+.studio-about::backdrop { background: #080e1a80; }
+.studio-about h2 { font-size: 22px; letter-spacing: -.5px; margin: 0; color: inherit; }
+.studio-about p { font-size: 13px; margin: 4px 0 18px; color: var(--mute); }
+.studio-about a { color: var(--ink); text-underline-offset: 3px; }
+.studio-about dl { display: grid; grid-template-columns: auto 1fr; gap: 9px 16px; margin: 0; padding: 14px 0; border-top: 1px solid var(--line); font-size: 13px; }
+.studio-about dt { color: var(--mute); }
+.studio-about dd { margin: 0; text-align: right; overflow-wrap: anywhere; }
+.studio-about form { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 10px 0 0; }
+.studio-about form button { padding: 6px 16px; border-radius: 7px; color: var(--ink); background: var(--raised); border: 1px solid var(--line); cursor: pointer; }
+.studio-about form button:hover { background: var(--tint); }

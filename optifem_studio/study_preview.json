@@ -1,0 +1,33 @@
+{
+  "resultKeys": [
+    "points",
+    "cells",
+    "labels",
+    "quality",
+    "meshId",
+    "volumes",
+    "ratios",
+    "primitiveBits",
+    "sampleIds",
+    "metrics",
+    "physicalChecks",
+    "observables",
+    "linearSolve",
+    "diagnostics",
+    "seconds",
+    "peakBytes",
+    "displacementNm",
+    "scaledResidual",
+    "currentImbalance",
+    "heatImbalance",
+    "temperatureDefects",
+    "couplingDefects",
+    "chargeImbalance",
+    "boundaryError"
+  ],
+  "planarVectors": {
+    "Temperature": "Heat flux",
+    "Potential": "Electric field",
+    "Joule heating": "Current density"
+  }
+}

@@ -1,3 +1,4 @@
+import { ResultSlot } from "./ResultsPanel";
 import { nativePython } from "./nativePython";
 import { RunEvidence } from "./RunEvidence";
 import { WorkspaceActions } from "../vendor/scientific-studio/components";
@@ -6,7 +7,7 @@ import { modeLabel } from "./modeLabel";
 import { Application } from "./experiment";
 import { auditRun } from "./evaluation";
 import { Tutorial } from "./Tutorial";
-import { flagships } from "./flagships";
+import { engineering, flagships } from "./flagships";
 import { Verification, verificationPlan, type VerifiedRun } from "./Verification";
 import { useMemo, useImperativeHandle, useEffect, useState } from "react";
 import { ShieldCheck, FlaskConical, CircleCheck, TriangleAlert, Trash2 } from "lucide-react";
@@ -100,7 +101,15 @@ export function ResultCheck({data,warnings,open,model,earlier=false}:{
   const plan=verificationPlan(model,data);
   const review=assessment.status==="Review";
   const quick=!earlier && !review && !data.refinement && !plan.unavailable;
-  return <InspectorCard title="Solution quality" tone="quality" className="quality-card"
+  return <>
+    <ResultSlot name="verdict">
+      <button type="button" className="overview-link verification-link" data-warning={review || earlier}
+        onClick={()=>open(false)} data-help="Inspect numerical checks and mesh convergence for this run.">
+        {review || earlier ? <TriangleAlert size={15}/> : <ShieldCheck size={15}/>}
+        <span>{earlier?"Earlier inputs":verdict(assessment.status)}</span> <span aria-hidden="true">›</span>
+      </button>
+    </ResultSlot>
+    <InspectorCard title="Solution quality" tone="quality" className="quality-card" expanded={review || earlier}
     status={<button className="result-check" data-action="checks" aria-label="Checks"
       onClick={e=>{e.preventDefault();open(false)}}>{earlier?"Earlier inputs":verdict(assessment.status)}</button>}>
     <QualityOverview assessment={assessment}/>
@@ -109,7 +118,7 @@ export function ResultCheck({data,warnings,open,model,earlier=false}:{
       data.refinement?assessment.mesh : plan.unavailable || "Check "+plan.quantity+" against a "+plan.target+"% target on up to "+(model.adaptiveLevels??4)+" meshes."}</small>
     <button className="verify-link" onClick={()=>open(quick)}><ShieldCheck size={15}/>{quick?"Verify solution":"View verification"}</button>
     {quick && <button className="verify-more" onClick={()=>open(false)}>Settings and evidence →</button>}
-  </InspectorCard>;
+  </InspectorCard></>;
 }
 
 export function Inspector({
@@ -249,8 +258,8 @@ export function Inspector({
                   </> : <h4>Preflight · {model.format}D</h4>}
                   {groups.size ? (
                     Array.from(groups, ([target, group]) => (
+                      <div key={target}>
                       <button
-                        key={target}
                         className="issue"
                         disabled={!!group[0].resolveGap && busy}
                         onClick={() => {
@@ -271,6 +280,11 @@ export function Inspector({
                           ))}
                         </span>
                       </button>
+                      {group[0].canFitDomain && !earlier && model.format===2 && group[0].item!==undefined &&
+                        (!solved || JSON.stringify(solved)===JSON.stringify(model)) && <button disabled={busy}
+                          title="Expand the centered domain to include this region. Boundaries move with the domain."
+                          onClick={()=>{open(null);locate({...group[0],fitDomain:true})}}>Expand domain to fit {model.items[group[0].item].name}</button>}
+                      </div>
                     ))
                   ) : !assessment && <p><CircleCheck /> No model checks flagged</p>}
                   {benchmark && (
@@ -279,7 +293,10 @@ export function Inspector({
                       <strong>{benchmark.quantity}</strong>
                       <p>{benchmark.settings}</p>
                       <b>{benchmark.values}</b>
-                      <p>{benchmark.interpretation}</p>
+                      {engineering.has(inspected.name) ? (
+                        <Tutorial key={inspected.name} name={inspected.name}
+                          open={entry => { verified(entry); open(null); }} />
+                      ) : <p>{benchmark.interpretation}</p>}
                     </details>
                   )}
                   {data && (
@@ -471,6 +488,11 @@ export function Inspector({
                           <img alt={"Panel "+(i+1)} src={panel.image} width={66}/>
                           <div><input aria-label={"Panel "+(i+1)+" title"} value={panel.title} onChange={e=>compose(panels.map((v,j)=>j===i?{...v,title:e.target.value}:v))}/>
                           <input aria-label={"Panel "+(i+1)+" legend"} placeholder="Legend" value={panel.legend} onChange={e=>compose(panels.map((v,j)=>j===i?{...v,legend:e.target.value}:v))}/></div>
+                          {i>0 && <button aria-label={"Move panel "+(i+1)+" earlier"} onClick={()=>{
+                            const next=panels.slice();
+                            [next[i-1],next[i]]=[next[i],next[i-1]];
+                            compose(next);
+                          }}>↑</button>}
                           <button aria-label={"Remove panel "+(i+1)} onClick={()=>compose(panels.filter((_,j)=>j!==i))}><Trash2/></button>
                         </div>)}
                         <button disabled={panels.length>=6} onClick={async()=>{
@@ -530,6 +552,11 @@ export function Inspector({
                           </select>
                         </label>
                       )}
+                      <div className="spread" role="group" aria-label="Figure presets">
+                        <button title="2400 px, 24 px text, transparent background" onClick={()=>{size(2400);resize(24);clear(true)}}>Paper</button>
+                        <button title="1920 px, 36 px text, solid background" onClick={()=>{size(1920);resize(36);clear(false)}}>Slides</button>
+                        <button title="3840 px, 36 px text, solid background" onClick={()=>{size(3840);resize(36);clear(false)}}>4K</button>
+                      </div>
                       <label data-help="Use a transparent background for SVG and PNG figures.">
                         Transparent background<input type="checkbox" checked={transparent} onChange={event=>clear(event.target.checked)}/>
                       </label>

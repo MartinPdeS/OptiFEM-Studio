@@ -5,6 +5,7 @@ export function ChannelSettings({project, edit, panel}: {project:Project;edit:(c
   const flow={...channelDefaults,...project.flow!};
   const update=(patch:Partial<typeof flow>)=>edit(p=>{
     const next=Object.assign(p.flow!,patch);
+    if(next.wake || next.turbulent || next.depth || next.steps || next.focusing) next.bodyForces=false;
     if(next.wake || next.turbulent || (["smagorinsky","wale"].includes(next.closure) && (!next.steps || !next.depth))) next.closure="newtonian";
   });
   if(panel==="Materials")return <Group name="Fluid">
@@ -44,6 +45,9 @@ export function ChannelSettings({project, edit, panel}: {project:Project;edit:(c
         <NumberBox label="Channel depth" unit="µm" min={.001} max={1e5} value={flow.depth} onChange={depth=>update({depth})}/>
         <Choice label="Depth intervals" choices={{2:"2",4:"4",6:"6",8:"8"}} value={String(flow.layers)} onChange={v=>update({layers:+v})}/>
       </>}
+      {!flow.wake && !flow.depth && !flow.steps && !flow.focusing && <Check label="Measure drag and lift"
+        value={flow.bodyForces} onChange={bodyForces=>update({bodyForces})}
+        help="Total force on all enclosed solids per metre of span. Positive lift points up. The section drag coefficient uses peak inlet speed and overall obstacle height. Keep a gap to every wall."/>}
       {!flow.wake && <Check label="Sheath focusing" value={flow.focusing}
         help="Use finite depth and steady flow. Leave one opening on each edge for the sample, opposed sheath streams and outlet."
         onChange={on=>update(on ? {focusing:true,depth:flow.depth||50,steps:0,transport:"none",
@@ -55,7 +59,7 @@ export function ChannelSettings({project, edit, panel}: {project:Project;edit:(c
         <small>Left sample · Teal sheath paths · Right outlet</small>
         <small>Expected outlet {(flow.sampleRate+flow.upperSheath+flow.lowerSheath).toPrecision(4)} nL/s</small>
       </> : <NumberBox label="Left inlet" help="Speed at the channel center. It falls to zero at both walls. Increasing it raises the Reynolds number." unit="mm/s" min={.001} max={200} value={flow.speed} onChange={speed=>update({speed})}/>}
-      {flow.wake ? <small>2D wake · Extrapolated outlet</small> : <small>Right outlet · Free traction</small>}<br/><small>Walls and solids · No slip</small>
+      <small data-field="Right outlet">{flow.wake ? "2D wake · Extrapolated outlet" : "Right outlet · Free traction"}</small><br/><small>Walls and solids · No slip</small>
       </>}
     </Group>
     <Group name="Transport">

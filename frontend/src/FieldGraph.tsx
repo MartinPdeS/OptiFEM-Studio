@@ -18,8 +18,17 @@ export function FieldGraph({ rows, area, target, source, edit, update }: Props) 
     (row.regions[area]?.coupling ?? row.coupling).flatMap((value, from) => (value ? [{ from, to, value }] : [])),
   );
   const selected = pending ?? source;
-  const iteration = rows[0].iteration;
-  const feedback = links.some(({ from, to }) => links.some((link) => link.from === to && link.to === from));
+
+  // Transitive reachability detects indirect feedback across any number of fields.
+  const paths = rows.map((_,from)=>rows.map((_,to)=>links.some(link=>link.from===from && link.to===to)));
+  for (let k=0;k<rows.length;k++)
+    for (let i=0;i<rows.length;i++)
+      for (let j=0;j<rows.length;j++) paths[i][j] ||= paths[i][k] && paths[k][j];
+  const cycles = rows.flatMap((_,i)=>{
+    if (!paths[i][i]) return [];
+    const group = rows.filter((_,j)=>paths[i][j] && paths[j][i]);
+    return group[0]===rows[i] ? [group.map(row=>row.name).join(" · ")] : [];
+  });
   return (
     <>
       <small>Choose an output on the left, then its receiving equation.</small>
@@ -90,7 +99,8 @@ export function FieldGraph({ rows, area, target, source, edit, update }: Props) 
           </button>
         ))}
       </div>
-      {feedback && <small>Two-way feedback · both directions are active.</small>}
+      {cycles.map(group=><small key={group}>Feedback group · {group}</small>)}
+      {!!links.length && !cycles.length && <small>Valid evaluation order · {rows.map((row,i)=>({name:row.name,upstream:paths.filter(path=>path[i]).length})).sort((a,b)=>a.upstream-b.upstream).map(row=>row.name).join(", ")}</small>}
       {source !== undefined && source !== target && rows[source].unit === "K" && rows[target].unit === "K" && (
         <details>
           <summary>Balanced heat exchange</summary>
@@ -128,7 +138,15 @@ export function FieldGraph({ rows, area, target, source, edit, update }: Props) 
           </button>
         </details>
       )}
-      {!rows[0].evolution && !rows.some((r) => r.expression) && (
+      <FieldSolver rows={rows} update={update} />
+    </>
+  );
+}
+
+export function FieldSolver({rows,update}: Pick<Props,"rows"|"update">) {
+  const iteration = rows[0].iteration;
+  return <>
+      {!rows.some((r) => r.expression) && (
         <>
           <label>
             Coupled solver
@@ -137,7 +155,7 @@ export function FieldGraph({ rows, area, target, source, edit, update }: Props) 
               onChange={(e) => {
                 const next = structuredClone(rows);
                 const method = e.target.value;
-                if (method === "anderson" || method === "segregated")
+                if (method === "anderson" || method === "segregated" || method === "newton_krylov")
                   next[0].iteration = { tolerance: 1e-10, iterations: 80, relaxation: 1, ...iteration, method };
                 else delete next[0].iteration;
                 update(next);
@@ -146,6 +164,7 @@ export function FieldGraph({ rows, area, target, source, edit, update }: Props) 
               <option value="direct">Direct · all fields</option>
               <option value="segregated">Segregated</option>
               <option value="anderson">Anderson acceleration</option>
+              <option value="newton_krylov">Newton–Krylov</option>
             </select>
           </label>
           {iteration && (
@@ -155,6 +174,18 @@ export function FieldGraph({ rows, area, target, source, edit, update }: Props) 
                 Each field needs its own solvable boundary and reaction terms. Check the full residual after
                 convergence.
               </small>
+              <small>Refine selected fields by one edge bisection. Coupled values use nodal interpolation. Plots use the base mesh.</small>
+              {rows.map(({name})=><label key={name}>
+                <input type="checkbox" checked={iteration.refined?.includes(name)??false}
+                  onChange={e=>{
+                    const next=structuredClone(rows);
+                    const selected=new Set(iteration.refined);
+                    if(e.target.checked)selected.add(name);else selected.delete(name);
+                    next[0].iteration!.refined=rows.map(r=>r.name).filter(n=>selected.has(n));
+                    update(next);
+                  }}/>
+                Refine {name}
+              </label>)}
               {(["tolerance", "iterations", "relaxation"] as const).map((key, i) => (
                 <label key={key}>
                   {["Relative tolerance", "Maximum iterations", "Relaxation"][i]}
@@ -173,6 +204,5 @@ export function FieldGraph({ rows, area, target, source, edit, update }: Props) 
           )}
         </>
       )}
-    </>
-  );
+    </>;
 }

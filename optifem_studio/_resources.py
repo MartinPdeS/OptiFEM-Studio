@@ -5,7 +5,7 @@ from math import ceil
 from pathlib import Path
 import sys
 import OptiFEM
-from .builder import _number
+from ._inputs import _number
 from .limits import setting
 
 _MIB = 1024**2
@@ -61,6 +61,34 @@ def scalar_capacity(memory, fields=1, dimension=2):
     # in 3D for assembly, fill, field arrays and serialization. Scale dense blocks quadratically.
     baseline, exponent = _SCALAR_COST[dimension]
     return int(50000 * (max(0, memory - 96) / (baseline * fields**2)) ** (1 / exponent))
+
+
+@dataclass(frozen=True, kw_only=True)
+class VolumeBudget:
+    """Use the same working-set estimate for mesh capacity and fitted mesh cost.
+
+    Reserve 128 MiB for Studio. For direct solves extrapolate sparse fill
+    beyond the original planning range with the 3D scalar growth exponent.
+    These are planning estimates, not measured device memory or guarantees.
+    """
+
+    memory: int
+    bytes_per_cell: int
+    direct_scale: int | None = None
+
+    @property
+    def capacity(self):
+        cells = max(0, self.memory - 128) * _MIB // self.bytes_per_cell
+        scale = self.direct_scale
+        if scale and cells > scale:
+            cells = int(scale * (cells / scale) ** (1 / _SCALAR_COST[3][1]))
+        return cells
+
+    def estimate(self, cells):
+        scale = self.direct_scale
+        if scale and cells > scale:
+            cells = scale * (cells / scale) ** _SCALAR_COST[3][1]
+        return 128 + ceil(cells * self.bytes_per_cell / _MIB)
 
 
 @dataclass(frozen=True, kw_only=True)

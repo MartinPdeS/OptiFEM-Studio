@@ -1,3 +1,4 @@
+import { pattern } from "./inspection";
 import type { Project, Point } from "./model";
 import type { Volume } from "./solid";
 import { expressions, parseQuantity } from "../vendor/scientific-studio";
@@ -76,6 +77,32 @@ export function resolveGeometry(model: Model) {
       item.size[1] = item.size[0];
       if (item.kind === "sphere") item.size[2] = item.size[0];
     }
+  }
+  if(model.format!==3 || model.patterns===undefined) return;
+  if(!Array.isArray(model.patterns)||model.patterns.length>23) throw Error("Invalid array history.");
+  const consumed = new Set<string>();
+  for (const feature of model.patterns) {
+    const {seed,members,columns,rows,dx,dy,circular,cx,cy,mirror} = feature;
+    if(typeof seed!=="string" || !Array.isArray(members) || !members.length || members.length>23 ||
+       members.some(id=>typeof id!=="string"||consumed.has(id)) || new Set([seed,...members]).size!==members.length+1 ||
+       typeof circular!=="boolean" || ![columns,rows].every(n=>Number.isInteger(n)&&n>=1&&n<=24) ||
+       ![dx,dy,cx,cy].every(Number.isFinite) || (mirror!==undefined && (!mirror||![0,1,2].includes(mirror.axis)||!Number.isFinite(mirror.offset))))
+      throw Error("Invalid linked array parameters.");
+    const targets = [seed,...members].map(id=>{
+      const matches=model.items.filter(body=>body.selectionId===id);
+      if(matches.length!==1) throw Error("Detach the linked array in Feature history before deleting a member.");
+      return matches[0];
+    });
+    const [source,...copies]=targets;
+    const items=model.items.filter(item=>!copies.includes(item));
+    const result=pattern({...model,items},items.indexOf(source),columns,rows,dx,dy,circular,[cx,cy],mirror);
+    if(result.error||result.copies.length!==members.length) throw Error(result.error||"Invalid linked array count.");
+    consumed.add(seed);
+    copies.forEach((body,i)=>{
+      consumed.add(members[i]);
+      const {name,selectionId,mat,medium,folder,op,meshSize}=body;
+      model.items[model.items.indexOf(body)]={...result.copies[i],name,selectionId,mat,medium,folder,op,meshSize};
+    });
   }
 }
 

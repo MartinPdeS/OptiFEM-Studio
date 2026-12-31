@@ -1,8 +1,9 @@
+import { useState } from "react";
 import { ArrowRight, LockKeyhole } from "lucide-react";
 import { InspectorCard } from "./InspectorCard";
 import { ResistivitySlope } from "./controls";
 import type { Project } from "./model";
-import type { Volume } from "./solid";
+import { fittedDomain, type Volume } from "./solid";
 
 function toggleLink(d: Project, key: "joule"|"thermal"|"pockels", enabled: boolean) {
   (d.coupling ??= {joule:true, thermal:true, pockels:true})[key]=enabled;
@@ -24,9 +25,11 @@ export function expansion(d: Volume, enabled: boolean) {
 }
 
 type Edge = {from:string; to:string; quantity:string; active:boolean; toggle?:()=>void};
-type Props<T> = {model:T; edit:(change:(draft:T)=>void)=>void};
+type Props<T> = {model:T; inspect:(item:number)=>void; edit:(change:(draft:T)=>void)=>void};
 
 export function CouplingGraph(props: Props<Project> | Props<Volume>) {
+  const [expanded,expand]=useState(false);
+  const [node,focus]=useState("");
   const edges: Edge[]=[];
   const m=props.model;
   if (m.equations) return null;
@@ -60,7 +63,7 @@ export function CouplingGraph(props: Props<Project> | Props<Volume>) {
     }
     if (["heat","joule"].includes(m.physics) && !m.transient && !m.topology)
       edges.push({from:"Heat",to:"Elasticity",quantity:"Thermal expansion",active:!!m.structural,
-        toggle:()=>edit(d=>expansion(d,!m.structural))});
+        toggle:fittedDomain(m) ? undefined : ()=>edit(d=>expansion(d,!m.structural))});
     if (m.physics==="scattering") {
       const heated=m.irradiance!==undefined;
       edges.push({from:"Optics",to:"Heat",quantity:"Absorption · W/m³",active:heated,
@@ -74,6 +77,10 @@ export function CouplingGraph(props: Props<Project> | Props<Volume>) {
   }
   if (!edges.length) return null;
   const materials = m.format===2 ? [m.bg, ...m.items.map(item=>item.mat)] : [];
+  const nodes=[...new Set(edges.flatMap(edge=>[edge.from,edge.to]))];
+  const active=nodes.includes(node)?node:nodes[0];
+  const regions=[{name:"Domain",mat:m.bg,item:-1},...m.items.flatMap((body,item)=>
+    body.op==="layer"?[{name:body.name,mat:body.mat,item}]:[])];
   return <InspectorCard className="transfer-map" title="Coupling map"
     status={edges.filter(edge=>edge.active).length+" active"}>
     {edges.map(edge=><button type="button" key={edge.quantity}
@@ -88,6 +95,23 @@ export function CouplingGraph(props: Props<Project> | Props<Volume>) {
         {edge.toggle ? <span className="transfer-switch"/> : <><LockKeyhole aria-hidden="true"/>Required</>}
       </span>
     </button>)}
+    <div className="transfer-regions">
+      <button aria-expanded={expanded} onClick={()=>expand(!expanded)}>Inspect material inputs {expanded?"−":"+"}</button>
+      {expanded && <>
+      <div className="spread">{nodes.map(name=><button key={name} aria-pressed={name===active} onClick={()=>focus(name)}>{name}</button>)}</div>
+      {regions.map(({name,mat,item})=>{
+        const property=active==="Heat" ? "k · "+mat.k+" W/(m·K)" :
+          active==="Current" || active==="AC" ? "σ · "+mat.sigma+" S/m" :
+          active==="Electric" ? "εᵣ · "+mat.eps :
+          active==="Elasticity" ? "Edit material" : "n · "+mat.n;
+        return <button key={item} title={"Open "+name+" in Materials"} onClick={()=>props.inspect(item)}
+          onPointerEnter={event=>event.currentTarget.closest(".work2,.work3")?.dispatchEvent(new CustomEvent("material-preview",{detail:[item]}))}
+          onPointerLeave={event=>event.currentTarget.closest(".work2,.work3")?.dispatchEvent(new CustomEvent("material-preview",{detail:[]}))}>
+          <span>{name}</span><small>{property}</small>
+        </button>
+      })}
+      </>}
+    </div>
     {m.feedback!==undefined && (m.format===2 ? m.physics.electric==="current" && m.physics.heat : m.physics==="joule") &&
       <ResistivitySlope value={m.feedback} set={value=>props.edit(d=>{d.feedback=value})}/>}
     {m.format===2 && m.physics.optical && <>

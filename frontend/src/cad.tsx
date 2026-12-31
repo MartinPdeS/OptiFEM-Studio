@@ -1,19 +1,31 @@
+import referenceDimensions from "../../optifem_studio/hardware.json";
+import { boundaryButton, linkBoundaries } from "./boundaryTools";
+import { bindMaterialDrop } from "./materials/drag";
+import routing from "./rover-routing.json";
+import {useState} from "react";
+import {coolingModel, useHardware} from "./hardware";
+import { referenceBody, useMotorBike } from "./motorBike";
 import { floorGrid, handleColors, registerPicker, wheelInput } from "../vendor/scientific-studio";
-import { frameVolume } from "./framing";
+import { displayRatio, observeFrame, frameVolume } from "./framing";
 import { designSolid } from "./designSolid";
 import { alignment, dimensions } from "./inspection";
 import { dimensionInput, stretchFace } from "./geometry";
 import { useLayoutEffect, useRef } from "react";
 import * as T from "three";
+import { meshFaces } from "./tetra";
+import { toCreasedNormals } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { SSAOPass } from "three/examples/jsm/postprocessing/SSAOPass.js";
 import { bindOrbit, viewCamera, type StudioCamera } from "../vendor/scientific-renderer";
 import { TransformControls } from "three/examples/jsm/controls/TransformControls.js";
 import { BoundaryTarget, FaceMode, Volume, Body, VolumeResult, Vec, Contact } from "./solid";
 import { namedPlanes, boundary, contacts, contactLayer, exterior } from "./project3";
-import { color, geometryColors, numeric } from "./model";
+import { color, materialColor, geometryColors, numeric } from "./model";
 import type { Mode } from "./modes";
 export type Tool = "select" | "translate" | "scale" | "rotate";
 type Props = {
+  materialMesh?: boolean;
+  isolated?: boolean;
+  dropMaterial?: (from:number,to:number)=>void;
   p: Volume;
   r: VolumeResult | null;
   mode: Mode;
@@ -37,8 +49,10 @@ type Props = {
   method: FaceMode | null;
   choose: (i: number, append: boolean, scale: boolean) => void;
   insert: (body: Body) => void;
+  revealPhysics?: () => void;
   editContacts: (key: Contact) => void;
   preview: (i:number,body?:Body)=>void;
+  drive?: (value:number)=>void;
   commit: (i: number, s: Body) => void;
   mark?: (value: BoundaryTarget | Vec[], append: boolean) => void;
   menu: (i: number, x: number, y: number) => void;
@@ -60,6 +74,11 @@ export function Cad(props: Props) {
   const selectedFace = useRef<{ item: number; name:string; axis: number; sign: number } | null>(null);
   const handlers = useRef(props);
   handlers.current = props;
+  // Keep only display geometry while a property edit invalidates the solve.
+  const fittedSkin = useRef<{key: string; positions: Float32Array; indices: number[][]} | null>(null);
+  const [showMedium,setShowMedium]=useState(false);
+  const surface=useHardware(props.p.hardware,showMedium);
+  const bike = useMotorBike(!!props.p.windTunnel);
   const { p, r, mode, selected, hidden, tool, snap, light, rig, grid, frame, contact, scope, method } = props;
   useLayoutEffect(() => {
     const root = host.current!;
@@ -78,7 +97,7 @@ export function Cad(props: Props) {
     badge.className = "cad-size";
     badge.hidden = true;
     root.appendChild(badge);
-    const tags: { el: HTMLSpanElement; at: T.Vector3 }[] = [];
+    const tags: { el: HTMLElement; at: T.Vector3 }[] = [];
     const tooltip = document.createElement("span");
     tooltip.className = "cad-hint";
     tooltip.hidden = true;
@@ -86,21 +105,41 @@ export function Cad(props: Props) {
     const gridLines: T.GridHelper[] = [];
     // Only shade the geometry preview. The quantitative renderer never uses this pass.
     const occlusion =
-      props.presentation && props.appearance.shade && renderer.extensions.has("EXT_color_buffer_float")
+      mode === "Geometry" && (props.presentation ? props.appearance.shade : !!p.hardware) && renderer.extensions.has("EXT_color_buffer_float")
         ? new SSAOPass(scene, cam, 1, 1, 16)
         : null;
     if (occlusion) {
       occlusion.renderToScreen = true;
       occlusion.ssaoMaterial.defines.PERSPECTIVE_CAMERA = Number(!!props.perspective);
-      occlusion.kernelRadius = size * 0.09;
+      occlusion.kernelRadius = size * 0.048;
       occlusion.minDistance = 0.00002;
       occlusion.maxDistance = 0.002;
     }
     const draw = () => {
       const detail = Math.min(3, Math.max(0, Math.floor(Math.log2(cam.zoom))));
-      gridLines.forEach((lines, i) => (lines.visible = i === detail));
+      const elevation = Math.abs(cam.getWorldDirection(new T.Vector3()).z);
+      gridLines.forEach((lines, i) => {
+        lines.visible = i === detail && elevation > .025;
+        lines.material.opacity = lines.userData.opacity * T.MathUtils.smoothstep(elevation,.025,.32);
+      });
+      const placed: {x:number;y:number;width:number}[] = [];
       for (const { el, at } of tags) {
         const location = at.clone().project(cam);
+        if (el.classList.contains("boundary-symbol")) {
+          const width = el.offsetWidth;
+          const right = root.clientWidth - Math.max(0,2*(cam.view?.offsetX ?? 0));
+          const x = T.MathUtils.clamp((location.x+1)*root.clientWidth/2,width/2+6,right-width/2-6);
+          const base = T.MathUtils.clamp((1-location.y)*root.clientHeight/2,70,root.clientHeight-32);
+          let y = base;
+          for (let n=1; n<=placed.length*2 && placed.some(prev =>
+            Math.abs(prev.x-x)<(prev.width+width)/2+4 && Math.abs(prev.y-y)<31); n++) {
+            y = T.MathUtils.clamp(base + (n%2?1:-1)*Math.ceil(n/2)*33,70,root.clientHeight-32);
+          }
+          placed.push({x,y,width});
+          el.style.left = x+"px";
+          el.style.top = y+"px";
+          continue;
+        }
         el.style.left = (location.x + 1) * 50 + "%";
         el.style.top = (1 - location.y) * 50 + "%";
       }
@@ -116,11 +155,13 @@ export function Cad(props: Props) {
       const w = root.clientWidth,
         h = root.clientHeight;
       if (!w || !h) return;
+      const ratio = displayRatio(root);
+      if (renderer.getPixelRatio() !== ratio) renderer.setPixelRatio(ratio);
       frameVolume(root,cam,size);
       renderer.setSize(w, h);
       draw();
     });
-    resize.observe(root);
+    observeFrame(root,resize);
     scene.add(new T.HemisphereLight(0xe4f1ff, 0xb7bdcd, 1.55));
     const sun = new T.DirectionalLight(0xfff4e3, 2.1);
     sun.position
@@ -133,7 +174,8 @@ export function Cad(props: Props) {
     sun.shadow.mapSize.set(2048, 2048);
     Object.assign(sun.shadow.camera, { left: -size, right: size, bottom: -size, top: size, near: size, far: size * 5 });
     sun.shadow.camera.updateProjectionMatrix();
-    sun.shadow.normalBias = size * 0.001;
+    sun.shadow.normalBias = size * 0.00065;
+    sun.shadow.radius = 3;
     sun.shadow.bias = -0.00015;
     scene.add(sun);
     const rim = new T.DirectionalLight(0xbde3ff, 1.3);
@@ -144,9 +186,206 @@ export function Cad(props: Props) {
     const plane = physics && !!props.mark && !wave && scope === -1;
     const editing = mode === "Geometry" && !props.presentation && !props.measuring;
     const objects: T.Mesh[] = [];
+    const arrows: T.ArrowHelper[] = [];
+    const vector = (arrow:T.ArrowHelper, field:string) => {
+      arrow.userData.field = field;
+      arrows.push(arrow);
+      scene.add(arrow);
+    };
+    const conditions: {button: HTMLButtonElement; fields: string[]; material?: T.MeshBasicMaterial | T.MeshStandardMaterial; color?: T.Color; opacity?: number}[] = [];
+    const symbol = (text:string, at:T.Vector3, fields:string[], material?:T.MeshBasicMaterial | T.MeshStandardMaterial, contact?:Contact) => {
+      const button = boundaryButton(text, fields[0], () => {
+        if (contact) handlers.current.editContacts(contact);
+        else handlers.current.revealPhysics?.();
+      });
+      if (contact) {
+        button.setAttribute("aria-label", "Inspect " + contact);
+        button.style.color = "#" + highlight[contact].toString(16);
+      }
+      conditions.push({button, fields, material, color:material?.color.clone(), opacity:material?.opacity});
+      root.appendChild(button);
+      tags.push({el:button,at});
+      return button;
+    };
+    if (bike.geometry) scene.add(referenceBody(bike.geometry));
+    let surfaceToggle: HTMLButtonElement | undefined;
+    delete root.dataset.patches;
+    delete root.dataset.regions;
+    delete root.dataset.materialMesh;
+    const targets: T.Mesh[] = [];
+    if (p.hardware) {
+      const cooling = coolingModel(p.hardware);
+      const key = [p.hardware, ...p.size, ...p.grid, p.fittedRegions?.length].join("/");
+      if (fittedSkin.current?.key !== key) fittedSkin.current = null;
+      if (mode === "Materials" && p.fittedRegions && r && !fittedSkin.current) {
+        fittedSkin.current = {
+          key, positions: new Float32Array(r.points.flat()),
+          indices: p.fittedRegions.map((_, i) => exterior(r, i + 1).flat()),
+        };
+      }
+      const skin = fittedSkin.current;
+      if (mode === "Materials" && p.fittedRegions && skin) {
+        const positions = new T.BufferAttribute(skin.positions, 3);
+        for (const [index, region] of p.fittedRegions.entries()) {
+          const active = index === (selected < 0 ? 0 : selected);
+          if (props.isolated && !active) continue;
+          const geometry = new T.BufferGeometry();
+          geometry.setAttribute("position", positions);
+          geometry.setIndex(skin.indices[index]);
+          const tint = new T.Color(materialColor(p.media!.findIndex(m => m.id === region.medium)));
+          const material = new T.MeshStandardMaterial({
+            color: tint.multiplyScalar(active ? 1.15 : .76),
+            side: T.DoubleSide, roughness: .72, flatShading: true,
+            polygonOffset: props.materialMesh, polygonOffsetFactor: 1, polygonOffsetUnits: 1,
+          });
+          const part = new T.Mesh(geometry, material);
+          if (props.materialMesh) {
+            part.add(new T.Mesh(geometry, new T.MeshBasicMaterial({
+              wireframe: true, color: 0x101a28, transparent: true,
+              opacity: active ? .43 : .23, depthWrite: false,
+            })));
+          }
+          part.userData = {item: index, ghost: false, origin: part.position.clone()};
+          objects.push(part);
+          scene.add(part);
+        }
+        root.dataset.regions = String(objects.length);
+        root.dataset.materialMesh = String(!!props.materialMesh);
+        root.dataset.reference = "ready";
+      } else if (physics && r) {
+        const geometry = new T.BufferGeometry();
+        geometry.setAttribute("position", new T.Float32BufferAttribute(r.points.flat(), 3));
+        geometry.setIndex(meshFaces(r,()=>1).flatMap(face=>face.slice(0,3)));
+        const skin = toCreasedNormals(geometry, Math.PI/4);
+        scene.add(new T.Mesh(skin, new T.MeshStandardMaterial({
+          color: 0xbfc4c9, side: T.DoubleSide, roughness: .72,
+        })));
+        root.dataset.reference = "ready";
+        const sink = numeric(p.temperature) + " K";
+        for (const [face, facets] of Object.entries(r.hardwarePatches ?? {})) {
+          if (!facets.length) continue;
+          const patch = new T.BufferGeometry();
+          patch.setAttribute("position", geometry.getAttribute("position"));
+          patch.setIndex(facets.flat());
+          const patchMaterial = new T.MeshBasicMaterial({
+            color: cooling ? 0x3479cd : 0x374756, side: T.DoubleSide,
+            polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2,
+          });
+          const region = new T.Mesh(patch, patchMaterial);
+          scene.add(region);
+          // The violin clamp spans two disconnected edges. Label each at its own position.
+          const groups = p.hardware === "violin"
+            ? [-1, 1].map(sign => facets.filter(([i]) => sign * r.points[i][0] > 0))
+            : [facets];
+          for (const group of groups) {
+            if (!group.length) continue;
+            const at = new T.Vector3();
+            for (const i of group.flat()) at.add(new T.Vector3(...r.points[i]));
+            at.divideScalar(group.length * 3);
+            if (cooling) {
+              // Disconnected bands can have their centroid in empty space.
+              const nearest = new T.Vector3(), point = new T.Vector3();
+              let distance = Infinity;
+              for (const facet of group) for (const index of facet) {
+                point.fromArray(r.points[index]);
+                if (point.distanceToSquared(at) < distance) {
+                  nearest.copy(point);
+                  distance = point.distanceToSquared(at);
+                }
+              }
+              at.copy(nearest);
+            }
+            const key = p.hardware === "rover" ? (face === "x_min" ? "terminal" : "ground") :
+              cooling || p.hardware === "webb" ? "sink" : undefined;
+            const field = key ?? (p.hardware === "ada" && face === "z_min" ? "Traction" : "Clamp");
+            const fields = p.hardware === "rover" && key === "terminal" ? [field,"sink"] :
+              p.hardware === "webb" ? [field,"Fixed face"] : [field];
+            const el = symbol("",at,fields,patchMaterial,key);
+            el.classList.add("cad-contact");
+            el.dataset.face = face;
+            if (!region.userData.symbol) {
+              region.userData.symbol = el;
+              targets.push(region);
+            }
+            if (p.hardware === "ada" && face === "z_min") {
+              const load = p.solid!.traction * 1000;
+              el.textContent = numeric(load) + " kPa";
+              if (load) {
+                const direction = new T.Vector3(0, 0, -Math.sign(load));
+                const length = size * .14;
+                const arrow = new T.ArrowHelper(direction, at, length, 0x263344);
+                for (const part of [arrow.line, arrow.cone]) {
+                  const material = part.material as T.Material;
+                  material.depthTest = material.depthWrite = false;
+                  part.renderOrder = 12;
+                }
+                vector(arrow,field);
+                at.addScaledVector(direction, length * 1.6);
+              }
+            } else if (p.hardware === "rover") {
+              el.textContent = face === "x_min" ? numeric(p.voltage * 1000) + " mV · " + sink : "0 V";
+            } else if (cooling) el.textContent = "Sink · " + sink;
+            else el.textContent = p.hardware === "webb" ? "Fixed · " + sink : "Fixed";
+          }
+        }
+        root.dataset.patches = String(tags.length);
+        if (!tags.length) {
+          badge.hidden = false;
+          badge.textContent = "Solve again to display boundary conditions";
+        }
+      } else {
+        root.dataset.reference=surface?.points?"ready":surface?"failed":"loading";
+        if(surface?.points){
+          const geometry=new T.BufferGeometry();
+          geometry.setAttribute("position",new T.BufferAttribute(surface.points,3));
+          if (surface.points.length <= 900000) toCreasedNormals(geometry,Math.PI/4);
+          else geometry.computeVertexNormals();
+          const layers = !surface.fitted && cooling?.layers;
+          const material = {side:T.DoubleSide,roughness:.72};
+          let start = 0;
+          const materials = layers && layers.reduce((n,[count])=>n+9*count,0)===surface.points.length
+            ? layers.map(([count,color],index)=>{
+                geometry.addGroup(start,3*count,index);
+                start+=3*count;
+                return new T.MeshStandardMaterial({...material,color});
+              })
+            : new T.MeshStandardMaterial({...material,color:0xbfc4c9});
+          const object=new T.Mesh(geometry,materials);
+          const original = referenceDimensions[p.hardware].size;
+          object.scale.set(p.size[0]/original[0],p.size[1]/original[1],p.size[2]/original[2]);
+          object.castShadow=object.receiveShadow=true;
+          scene.add(object);
+          if(p.hardware==="rover"){
+            const context=new T.BufferGeometry();
+            context.setAttribute("position",new T.Float32BufferAttribute(routing.flatMap(([x,y,u,v])=>[x,y,0,u,v,0]),3));
+            context.scale(object.scale.x,object.scale.y,object.scale.z);
+            scene.add(new T.LineSegments(context,new T.LineBasicMaterial({color:light?0x626568:0xbfc4c9,transparent:true,opacity:.4})));
+          }
+          if((p.hardware==="ada" || p.hardware==="webb" || cooling) && mode==="Geometry"){
+            const toggle=document.createElement("button");
+            toggle.className="bike-surface";
+            toggle.textContent=showMedium?"Medium mesh ⇄":"Reference geometry ⇄";
+            toggle.setAttribute("aria-label","Show medium solver surface");
+            toggle.setAttribute("aria-pressed",String(showMedium));
+            toggle.onclick=()=>setShowMedium(!showMedium);
+            root.appendChild(toggle);
+            surfaceToggle=toggle;
+          }
+        }else{
+          badge.hidden=false;
+          badge.textContent=surface?"Reference surface unavailable":"Loading design…";
+        }
+      }
+    } else if (p.windTunnel) {
+      root.dataset.reference = bike.geometry ? "ready" : bike.failed ? "failed" : "loading";
+      if (!bike.geometry) {
+        badge.hidden=false;
+        badge.textContent=bike.failed ? "Reference surface unavailable" : "Loading motorcycle…";
+      }
+    } else delete root.dataset.reference;
     const layers = p.items.filter((s) => s.op === "layer");
     const domain = new T.BoxGeometry(...p.size);
-    if (!props.presentation && (frame || physics || !p.items.length || (mode !== "Geometry" && selected === -1))) {
+    if (!p.hardware && !props.presentation && (frame || physics || !p.items.length || (mode !== "Geometry" && selected === -1))) {
       const box = new T.LineSegments(
         new T.EdgesGeometry(domain),
         new T.LineBasicMaterial({
@@ -160,7 +399,7 @@ export function Cad(props: Props) {
     if (editing && grid) {
       const shadow = new T.Mesh(
         new T.PlaneGeometry(size * 1.35, size * 1.35),
-        new T.ShadowMaterial({ opacity: 0.22, depthWrite: false }),
+        new T.ShadowMaterial({ opacity: 0.28, depthWrite: false }),
       );
       shadow.position.z = -p.size[2] / 2 - size * 0.003;
       shadow.receiveShadow = true;
@@ -173,7 +412,8 @@ export function Cad(props: Props) {
         floor.rotateX(Math.PI / 2);
         floor.position.z = -p.size[2] / 2 - layout.offset;
         floor.material.transparent = true;
-        floor.material.opacity = layout.opacity;
+        floor.userData.opacity = floor.material.opacity = layout.opacity;
+        floor.material.depthWrite = false;
         gridLines.push(floor);
         scene.add(floor);
       }
@@ -205,7 +445,7 @@ export function Cad(props: Props) {
       if (operand && !(editing && selected === i)) return;
       const mid = p.media?.findIndex((m) => m.id === s.medium) ?? i;
       const active = mode === "Materials" ? selected === i : selected === i && (editing || physics);
-      const tint = mode === "Materials" ? color(mid) : tints?.[i] ?? color(Math.max(layer - 1, 0) * 2);
+      const tint = mode === "Materials" ? materialColor(mid) : tints?.[i] ?? color(Math.max(layer - 1, 0) * 2);
       const fittedGroup = group && mode !== "Geometry" && r;
       const tools: Body[] = [];
       if (group && !fittedGroup) {
@@ -234,6 +474,7 @@ export function Cad(props: Props) {
       material.shadowSide = T.BackSide;
       solid.castShadow = solid.receiveShadow = mode === "Geometry" && !ghost;
       solid.userData.item = i;
+      solid.userData.ghost = ghost;
       if (!fittedGroup) {
         solid.position.set(...s.center);
         solid.rotation.z = ((s.angle ?? 0) * Math.PI) / 180;
@@ -270,7 +511,45 @@ export function Cad(props: Props) {
           const prefix = round && k === 0 ? "Ø" : "XYZ"[k];
           el.textContent = prefix + " " + numeric(s.size[k]) + " µm";
           if (!s.bindings?.[k]) {
-            el.dataset.help = "Double-click to type a dimension. Enter applies it. Escape cancels.";
+            const commitDimension = (value: number, source = "") => {
+              if (value < 0.001 || value > 1e4 || (!source && value === s.size[k])) return;
+              const next = structuredClone(s);
+              if (source) (next.bindings ??= ["", "", ""])[k] = source;
+              next.size[k] = value;
+              if (round && k === 0) {
+                next.size[1] = value;
+                if (s.kind === "sphere") next.size[2] = value;
+              }
+              handlers.current.commit(i, next);
+            };
+            el.dataset.help = "Drag horizontally to resize. Double-click to enter a dimension. Escape cancels.";
+            el.onpointerdown = (event) => {
+              if (event.button !== 0 || !event.isPrimary || el.querySelector("input")) return;
+              const original = el.textContent;
+              const start = event.clientX;
+              let value = s.size[k];
+              el.setPointerCapture(event.pointerId);
+              const cancel = () => {
+                el.textContent = original;
+                el.onpointermove = el.onpointerup = el.onlostpointercapture = null;
+                window.removeEventListener("keydown", escape);
+                if (el.hasPointerCapture(event.pointerId)) el.releasePointerCapture(event.pointerId);
+              };
+              const escape = (key: KeyboardEvent) => {
+                if (key.key === "Escape") cancel();
+              };
+              window.addEventListener("keydown", escape);
+              el.onlostpointercapture = cancel;
+              el.onpointermove = (move) => {
+                const dx = move.clientX - start;
+                value = Math.abs(dx) < 3 ? s.size[k] : Math.max(0.001, Math.min(1e4, s.size[k] * Math.exp(dx / 180)));
+                el.textContent = prefix + " " + numeric(value) + " µm";
+              };
+              el.onpointerup = () => {
+                cancel();
+                commitDimension(value);
+              };
+            };
             el.ondblclick = () => {
               if (el.querySelector("input")) return;
               const input = document.createElement("input");
@@ -302,16 +581,7 @@ export function Cad(props: Props) {
                 el.textContent = original;
                 let parsed;
                 try { parsed = dimensionInput(input.value, p.parameters); } catch { return; }
-                const { value, source } = parsed;
-                if (value < 0.001 || value > 1e4 || (!source && value === s.size[k])) return;
-                const next = structuredClone(s);
-                if (source) (next.bindings ??= ["", "", ""])[k] = source;
-                next.size[k] = value;
-                if (round && k === 0) {
-                  next.size[1] = value;
-                  if (s.kind === "sphere") next.size[2] = value;
-                }
-                handlers.current.commit(i, next);
+                commitDimension(parsed.value, parsed.source);
               };
             };
           }
@@ -436,31 +706,35 @@ export function Cad(props: Props) {
         transform.addEventListener("change", draw);
       }
     });
-    const targets: T.Mesh[] = [];
-    const contactTag = (key: Contact, at: T.Vector3) => {
-      const el = document.createElement("span");
-      el.className = "cad-contact";
-      el.style.color = "#" + highlight[key].toString(16);
-      el.textContent =
-        key === "ground" ? "⏚  0 V" : key === "terminal" ? numeric(p.voltage) + " V" : numeric(p.temperature) + " K";
-      root.appendChild(el);
-      tags.push({ el, at });
+    const contactTag = (key: Contact, at: T.Vector3, material:T.MeshBasicMaterial | T.MeshStandardMaterial) => {
+      const text = key === "ground" ? "⏚  0 V" : key === "terminal" ? numeric(p.voltage) + " V" : numeric(p.temperature) + " K";
+      symbol(text,at,[key],material,key).classList.add("cad-contact");
     };
     const names = ["x_max", "x_min", "y_max", "y_min", "z_max", "z_min"];
     const faceSets = physics && method !== "surface" && scope >= 0 && r && !wave ? exterior(r, scope) : [];
     const fluid = p.physics==="fluid" ? p.fluid : undefined;
     const solid = p.physics==="solid" ? p.solid : undefined;
     const ports = p.physics==="wave" && p.guidedMode ? p.portFaces ?? ["z_min","z_max"] : undefined;
-    if (physics || (mode==="Study" && (fluid || solid || ports))) {
+    if (!p.hardware && !p.equations && p.analysis?.kind !== "piezo" && (physics || (mode==="Study" && (fluid || solid || ports)))) {
       if (p.physics === "scattering") {
         const [a, e, t] = (p.angles ?? [0, 0, 0]).map((deg) => (deg * Math.PI) / 180);
         const direction = new T.Vector3(Math.cos(a) * Math.cos(e), Math.sin(a) * Math.cos(e), Math.sin(e));
         const polarization = new T.Vector3(-Math.sin(a), Math.cos(a), 0).applyAxisAngle(direction, t);
         const start = direction.clone().multiplyScalar(-size * 0.52);
-        scene.add(
-          new T.ArrowHelper(direction, start, size * 0.28, 0xf5b35e),
-          new T.ArrowHelper(polarization, start, size * 0.22, 0x52d5ef),
-        );
+        if (physics) {
+          const incident = new T.Mesh(new T.PlaneGeometry(size*.38,size*.38),
+            new T.MeshBasicMaterial({color:0xf5b35e,opacity:.18,transparent:true,side:T.DoubleSide,depthWrite:false}));
+          incident.position.copy(start);
+          incident.quaternion.setFromUnitVectors(new T.Vector3(0,0,1),direction);
+          scene.add(incident);
+          symbol("Incident wave",start,["Azimuth","Elevation","Polarization","Ellipticity","Vacuum wavelength"],incident.material);
+          const absorber = new T.Mesh(new T.BoxGeometry(...p.size),
+            new T.MeshBasicMaterial({color:0x5aabdf,opacity:.06,transparent:true,side:T.BackSide,depthWrite:false}));
+          scene.add(absorber);
+          symbol("PML",new T.Vector3(...p.size).multiplyScalar(.5),["PML per side"],absorber.material);
+        }
+        vector(new T.ArrowHelper(direction, start, size * 0.28, 0xf5b35e),"Azimuth");
+        vector(new T.ArrowHelper(polarization, start, size * 0.22, 0x52d5ef),"Polarization");
       } else if (wave && p.pml) {
         const depth = (p.pml * p.size[2]) / p.grid[2];
         const layer = new T.Mesh(
@@ -474,17 +748,90 @@ export function Cad(props: Props) {
         const axis = "xyz".indexOf(solid.face[0]);
         const origin = p.items.find(s => s.name === solid.drive?.body)?.center ?? [0,0,0];
         const sign = Math.sign(solid.drive?.force ?? -solid.acceleration!) * (solid.face.endsWith("max") ? 1 : -1);
-        if (sign) scene.add(new T.ArrowHelper(new T.Vector3().setComponent(axis,sign),
-          new T.Vector3(...origin),size*.2,0xf1a855,size*.05,size*.04));
+        const base=new T.Vector3(...origin);
+        const direction=new T.Vector3().setComponent(axis,sign || 1);
+        const length=size*.2;
+        const arrow=new T.ArrowHelper(direction,base,length,0xf1a855,size*.05,size*.04);
+        arrow.visible=!!sign;
+        vector(arrow,solid.drive ? "Drive force" : "Acceleration");
+        if (physics) {
+          const field = solid.drive ? "Drive force" : "Acceleration";
+          symbol(solid.drive ? numeric(solid.drive.force)+" mN" : numeric(solid.acceleration!)+" m/s²",
+            base.clone().addScaledVector(direction,length*1.6),[field,"Direction","Driven body"],arrow.cone.material as T.MeshBasicMaterial);
+        }
+        if (solid.drive && physics && props.drive && sign) {
+          // The load originates inside the part, so keep its direction visible through the body.
+          for(const part of [arrow.line,arrow.cone]){
+            const material=part.material as T.Material;
+            material.transparent=true;
+            material.depthWrite=material.depthTest=false;
+            part.renderOrder=12;
+          }
+          const force=solid.drive.force;
+          const tip=base.clone().addScaledVector(direction,length);
+          const handle=document.createElement("button");
+          handle.className="drive-tip";
+          handle.title="Drag along the arrow to scale the force or past its base to reverse it";
+          handle.setAttribute("aria-label","Adjust drive force (mN)");
+          handle.setAttribute("aria-description","Arrow keys change the drive force by five percent.");
+          root.appendChild(handle);
+          tags.push({el:handle,at:tip});
+          handle.onkeydown=event=>{
+            if (!["ArrowLeft","ArrowRight","ArrowUp","ArrowDown"].includes(event.key)) return;
+            event.preventDefault();
+            event.stopPropagation();
+            handlers.current.drive?.(+(force+Math.abs(force)*(["ArrowLeft","ArrowDown"].includes(event.key)?-.05:.05)).toPrecision(8));
+          };
+          handle.onpointerdown=event=>{
+            if(event.button!==0 || !event.isPrimary || !handlers.current.drive)return;
+            handle.focus({preventScroll:true});
+            event.stopPropagation();
+            const axis=tip.clone().project(cam).sub(base.clone().project(cam));
+            let x=axis.x*canvas.clientWidth/2, y=-axis.y*canvas.clientHeight/2;
+            if(Math.hypot(x,y)<16){x=0;y=-80}
+            let next=force;
+            handle.setPointerCapture(event.pointerId);
+            handle.onpointermove=e=>{
+              const ratio=1+((e.clientX-event.clientX)*x+(e.clientY-event.clientY)*y)/(x*x+y*y);
+              next=ratio===1?force:+(force*ratio).toPrecision(6);
+              tip.copy(base).addScaledVector(direction,length*ratio);
+              arrow.setDirection(direction.clone().multiplyScalar(ratio<0?-1:1));
+              arrow.setLength(length*Math.abs(ratio));
+              badge.hidden=false;
+              badge.textContent=numeric(next,6)+" mN";
+              draw();
+            };
+            const cancel=(e:KeyboardEvent)=>{
+              if(e.key==="Escape" && handle.hasPointerCapture(event.pointerId)) {
+                e.stopPropagation();
+                handle.releasePointerCapture(event.pointerId);
+              }
+            };
+            handle.addEventListener("keydown",cancel);
+            handle.onlostpointercapture=()=>{
+              handle.removeEventListener("keydown",cancel);
+              handle.onpointermove=handle.onpointerup=null;
+              tip.copy(base).addScaledVector(direction,length);
+              arrow.setDirection(direction);
+              arrow.setLength(length);
+              badge.hidden=true;
+              draw();
+            };
+            handle.onpointerup=()=>{
+              if(next!==force && Number.isFinite(next)) handlers.current.drive?.(next);
+            };
+          };
+        }
       }
       names.forEach((name, j) => {
         const axis = Math.floor(j / 2),
           sign = j % 2 ? -1 : 1;
         const assignedContacts = contacts(p).filter((k) => boundary(p, k) === name);
         const key = assignedContacts.includes(contact) ? contact : assignedContacts[0];
-        const driven = name===ports?.[0] || (fluid?.buoyancy?name==="x_min":name===fluid?.inlet) || (name===solid?.face && !solid.drive && solid.acceleration === undefined);
+        const heated = p.physics==="heat" && name===p.complianceLoad?.face;
+        const driven = heated || name===ports?.[0] || (fluid?.buoyancy?name==="x_min":name===fluid?.inlet) || (name===solid?.face && !solid.modalDensity && !["modes","piezo"].includes(p.analysis?.kind ?? "") && !solid.drive && solid.acceleration === undefined);
         const active = ports ? ports.includes(name) : fluid ? driven || name===(fluid.buoyancy?"x_max":fluid.outlet) :
-          solid ? driven || name===solid.clamp : p.physics === "scattering" ? false : wave ? axis === 2 : !!key;
+          solid ? driven || name===solid.clamp : p.physics === "scattering" ? false : wave ? axis === 2 : heated || !!key;
         if (!plane && !active && name!==solid?.stop) return;
         const g = new T.PlaneGeometry(p.size[(axis + 1) % 3], p.size[(axis + 2) % 3]);
         if (axis === 0) {
@@ -519,6 +866,17 @@ export function Cad(props: Props) {
           wall.add(new T.LineSegments(new T.EdgesGeometry(g),new T.LineBasicMaterial({color:0xe88db0})));
           scene.add(wall);
         }
+        if (heated && p.complianceLoad) {
+          const direction = new T.Vector3().setComponent(axis,-sign);
+          const length = size*.14;
+          for (const f of [-.3,0,.3]) {
+            const origin = side.position.clone().setComponent((axis+1)%3,p.size[(axis+1)%3]*f).addScaledVector(direction,-length);
+            vector(new T.ArrowHelper(direction,origin,length,0xf1a855),"Inward heat flux");
+          }
+          side.userData.symbol = symbol(numeric(p.complianceLoad.flux)+" W/m²",
+            side.position.clone().addScaledVector(direction,-length),["Inward heat flux","Heated face"],side.material);
+          targets.push(side);
+        }
         if (active && !fluid?.buoyancy && (ports || fluid || solid) && name!==solid?.clamp) {
           const direction = new T.Vector3().setComponent(axis,sign);
           if (driven && fluid && !fluid.outlet) direction.set(0,0,0).setComponent((axis+1)%3,1);
@@ -527,17 +885,66 @@ export function Cad(props: Props) {
           // Keep the entire traction arrow outside the solid. Compression
           // ends at the loaded face and tension starts there.
           const offset = solid ? (solid.traction < 0 ? -length : 0) : -length*.5;
-          if(direction.lengthSq()) scene.add(new T.ArrowHelper(direction,side.position.clone().addScaledVector(direction,offset),length,
-            driven ? 0xf1a855 : 0x32b5ce, length*.28, length*.18));
+          if(direction.lengthSq()) vector(new T.ArrowHelper(direction,side.position.clone().addScaledVector(direction,offset),length,
+            driven ? 0xf1a855 : 0x32b5ce, length*.28, length*.18),
+            solid ? "Traction" : fluid ? driven ? "Drive speed" : "Outlet" : driven ? "Input mode" : p.portFaces ? "Output "+ports?.indexOf(name) : "Choose port faces");
+        }
+        if (physics && active && !key) {
+          const at = side.position.clone();
+          const fields: string[] = [];
+          let text = "";
+          if (fluid) {
+            if (fluid.buoyancy) {
+              fields.push(driven ? "Hot wall" : "Cold wall");
+              text = numeric(driven ? fluid.buoyancy.hot : fluid.buoyancy.cold)+" K";
+            } else if (driven) {
+              fields.push("Drive speed",fluid.outlet ? "Inlet" : "Moving wall","Drive");
+              text = (fluid.outlet ? "Inlet " : "Lid ")+numeric(fluid.speed)+" m/s";
+              if (fluid.outlet) {
+                const direction = new T.Vector3().setComponent(axis,-sign);
+                const cross = (axis+1)%3;
+                for (const fraction of [-.8,-.4,.4,.8]) {
+                  const length = size*.25*(1-fraction*fraction);
+                  const origin = at.clone().setComponent(cross,p.size[cross]*fraction*.5).addScaledVector(direction,-length*.5);
+                  vector(new T.ArrowHelper(direction,origin,length,0xf1a855,length*.28,length*.18),"Drive speed");
+                }
+              }
+            } else {
+              fields.push("Outlet");
+              text = "Outlet";
+            }
+          } else if (solid) {
+            if (!driven) {
+              fields.push("Clamp");
+              text = "Fixed support";
+            } else if (!["modes","piezo"].includes(p.analysis?.kind ?? "")) {
+              fields.push("Traction","Loaded face");
+              text = numeric(solid.traction)+" MPa";
+            }
+          } else if (wave) {
+            const launch = ports ? driven : sign < 0;
+            if (ports) fields.push(launch ? "Input mode" : p.portFaces ? "Output "+ports.indexOf(name) : "Choose port faces");
+            else fields.push(launch ? "Vacuum wavelength" : p.twoPort ? "Ports" : "Output");
+            if (launch) fields.push("Launch face","Ports");
+            text = launch ? "Excitation" : !ports && p.pml ? "PML · "+p.pml : "Output";
+          }
+          if (fields.length) {
+            at.setComponent((axis+2)%3,p.size[(axis+2)%3]*.28);
+            side.userData.symbol = symbol(text,at,fields,side.material);
+            targets.push(side);
+          }
         }
         if (plane || (key && !props.mark)) targets.push(side);
         if (key) {
           side.userData.contact = key;
-          contactTag(key, side.position.clone());
+          assignedContacts.forEach((condition,index) => {
+            const at = side.position.clone().setComponent((axis+1)%3,p.size[(axis+1)%3]*.32*(index-(assignedContacts.length-1)/2));
+            contactTag(condition,at,side.material);
+          });
         }
       });
       if (p.physics === "wave" && !ports)
-        scene.add(
+        vector(
           new T.ArrowHelper(
             new T.Vector3(0, 0, 1),
             new T.Vector3(0, 0, -p.size[2] * 0.7),
@@ -545,7 +952,7 @@ export function Cad(props: Props) {
             0xf5b35e,
             size * 0.08,
             size * 0.05,
-          ),
+          ), "Vacuum wavelength",
         );
       if (faceSets.length) {
         const pick = new T.Mesh(
@@ -583,7 +990,7 @@ export function Cad(props: Props) {
             const previous = solid.userData.contact;
             const center = new T.Box3().setFromObject(solid).getCenter(new T.Vector3());
             if (previous) center.z += size * 0.075;
-            contactTag(key, center);
+            contactTag(key, center, solid.material as T.MeshStandardMaterial);
             if (!previous || key === contact) {
               (solid.material as T.MeshStandardMaterial).color.setHex(highlight[key]);
               solid.userData.contact = key;
@@ -599,6 +1006,7 @@ export function Cad(props: Props) {
             side: T.DoubleSide,
             transparent: true,
             opacity: 0.9,
+            depthWrite:false,
             polygonOffset: true,
             polygonOffsetFactor: -1,
             polygonOffsetUnits: -1,
@@ -607,9 +1015,23 @@ export function Cad(props: Props) {
         selection.renderOrder = key === contact ? 2 : 1;
         scene.add(selection);
         selection.geometry.computeBoundingBox();
-        contactTag(key, selection.geometry.boundingBox!.getCenter(new T.Vector3()));
+        contactTag(key, selection.geometry.boundingBox!.getCenter(new T.Vector3()),selection.material);
         selection.userData.contact = key;
         if (!props.mark) targets.push(selection);
+      }
+    }
+    if (physics && (p.physics==="current" || p.physics==="joule") && p.voltage && !p.ac) {
+      // Conventional DC polarity at the contacts, independent of the solved field.
+      const drive = tags.find(({el})=>el.dataset.condition==="terminal");
+      const ground = tags.find(({el})=>el.dataset.condition==="ground");
+      if (drive && ground) {
+        const direction = ground.at.clone().sub(drive.at).normalize().multiplyScalar(Math.sign(p.voltage));
+        if (direction.lengthSq()) for (const tag of [drive,ground]) {
+          const length = size*.16;
+          const enters = (tag === drive) === (p.voltage > 0);
+          const origin = tag.at.clone().addScaledVector(direction,enters ? -length : 0);
+          vector(new T.ArrowHelper(direction,origin,length,tag===drive?0xf1a855:0x32b5ce),tag.el.dataset.condition!);
+        }
       }
     }
     canvas.setAttribute("aria-busy", String(!!props.mark && scope >= 0 && !faceSets.length));
@@ -859,6 +1281,10 @@ export function Cad(props: Props) {
         if(sample)return {point:sample.point.toArray()};
       }
     });
+    const unbindDrop = mode==="Materials" ? bindMaterialDrop(canvas,event=>{
+      const index=hit(event)?.item;
+      return p.fittedRegions?.[index] || p.items[index]?.op==="layer" ? index : undefined;
+    }, (from,to)=>handlers.current.dropMaterial?.(from,to)) : undefined;
     canvas.ondblclick = (e) => {
       if (physics) {
         openSurface(e);
@@ -966,13 +1392,14 @@ export function Cad(props: Props) {
       const face = hovered?null:editableFace(intersection);
       const direct = sameFace(face) && !transform.axis;
       previewFace(sameFace(face) ? null : face);
-      const item = intersection && p.items[intersection.item];
+      const primitive = intersection && p.items[intersection.item];
+      const item = primitive ?? (intersection && p.fittedRegions?.[intersection.item]);
       tooltip.hidden = !item;
       if (item) {
         const rect = canvas.getBoundingClientRect();
         tooltip.textContent =
           item.name + (hovered&&detail?" · "+detail:"") +
-          (direct && face ? " · " + (face.sign > 0 ? "+" : "−") + "XYZ"[face.axis] + " · " + numeric(item.size[face.axis]) + " µm" : "") +
+          (direct && face && primitive ? " · " + (face.sign > 0 ? "+" : "−") + "XYZ"[face.axis] + " · " + numeric(primitive.size[face.axis]) + " µm" : "") +
           (mode === "Materials" ? " · " + (p.media?.find((m) => m.id === item.medium)?.name ?? "Custom") : "");
         tooltip.style.left = Math.max(0, Math.min(rect.width - tooltip.offsetWidth, e.clientX - rect.left + 14)) + "px";
         tooltip.style.top = Math.max(0, e.clientY - rect.top - 34) + "px";
@@ -1064,6 +1491,13 @@ export function Cad(props: Props) {
       // The first click can enter surface picking. Do not assign a face
       // on the second click before the double-click menu opens.
       if (e.detail > 1) return;
+      if (!props.mark && arrows.length) {
+        ray.params.Line.threshold = 9*halfHeight()/(cam.zoom*canvas.clientHeight);
+        const arrow = ray.intersectObjects(arrows.filter(item=>item.visible),true)[0]?.object.parent;
+        const target = arrow && conditions.find(entry => entry.fields.includes(arrow.userData.field));
+        if (target) return target.button.click();
+      }
+      if (h?.object.userData.symbol) return h.object.userData.symbol.click();
       if (h?.object.userData.contact && !handlers.current.mark) {
         handlers.current.editContacts(h.object.userData.contact);
         return;
@@ -1169,7 +1603,7 @@ export function Cad(props: Props) {
       for (const solid of objects) {
         const index = solid.userData.item;
         const emphasized = ids.length ? ids.includes(index) : selected === index;
-        const ghost = !emphasized && (ids.length > 0 || selected >= 0);
+        const ghost = ids.length && !p.fittedRegions ? !emphasized : solid.userData.ghost;
         const material = solid.material as T.MeshStandardMaterial;
         material.emissive.setHex(ids.length && emphasized ? 0x333333 : 0);
         material.opacity = ghost ? 0.23 : 1;
@@ -1178,9 +1612,25 @@ export function Cad(props: Props) {
       }
       draw();
     };
-    if (mode === "Materials") workspace?.addEventListener("material-preview",previewMaterial);
+    const unlink = physics && linkBoundaries(root, field => {
+      for (const entry of conditions) {
+        entry.button.toggleAttribute("data-highlight",entry.fields.includes(field));
+        if (entry.material && entry.color) {
+          entry.material.color.copy(entry.color);
+          entry.material.opacity = entry.opacity!;
+        }
+      }
+      for (const {fields,material} of conditions) {
+        if (!material || !fields.includes(field)) continue;
+        material.color.setHex(0xffad48);
+        material.opacity = Math.max(.68,material.opacity);
+      }
+      draw();
+    });
+    if (mode === "Materials" || physics) workspace?.addEventListener("material-preview",previewMaterial);
     refresh.current();
     return () => {
+      if (unlink) unlink();
       workspace?.removeEventListener("material-preview",previewMaterial);
       renderer.clippingPlanes = [];
       badge.remove();
@@ -1190,10 +1640,12 @@ export function Cad(props: Props) {
       canvas.removeEventListener("pointerup", finishFace, true);
       canvas.removeEventListener("pointercancel", finishFace, true);
       unregister();
+      unbindDrop?.();
       canvas.ondblclick = null;
       resize.disconnect();
       transform.removeEventListener("change", draw);
       transform.detach();
+      surfaceToggle?.remove();
       transform.dispose();
       orbit.dispose();
       scene.traverse((o) => {
@@ -1215,6 +1667,7 @@ export function Cad(props: Props) {
           null;
     };
   }, [
+    surface, bike.geometry, bike.failed,
     p,
     r,
     mode,
@@ -1229,6 +1682,7 @@ export function Cad(props: Props) {
     contact,
     scope,
     method,
+    props.materialMesh, props.isolated,
     props.perspective,
     props.presentation,
     props.measuring,

@@ -94,7 +94,7 @@ def execute(*, request, cache):
                            reductionMs=1000 * (perf_counter() - started),
                            elements=len(result["cells"]), workerPeak=measured.get("peakBytes"),
                            reused=bool(result.get("reusedThermalSystem") or result.get("reusedElectricField")))
-            write_frame(sys.stdout.buffer, projection, profile, request.get("previousMesh"))
+            write_frame(sys.stdout.buffer, projection, profile, request.get("previousMesh"), compact=request.get("stream") is True)
             return
         print(
             json.dumps({"result": result}, allow_nan=False, separators=(",", ":")),

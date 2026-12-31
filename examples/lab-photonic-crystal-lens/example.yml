@@ -1,0 +1,415 @@
+schema_version: 2
+catalog_order: 325
+new: true
+name: Photonic crystal lens
+category: Maxwell
+description: Engineering showcase · Follow the field across three rows of index-graded
+  posts. Matched guide test, without free-space radiation.
+kind: volume
+thumbnail: thumbnail.webp
+thumbnail_caption: '|E|'
+visualization:
+  default: solution
+  plots:
+    solution:
+      display: Slice
+      field: '|E|'
+      palette: Inferno
+      axis: 1
+      position: 0.5
+      direction:
+      - 0.32
+      - -1
+      - 0.4
+      up: x
+      zoom: 1.38
+      opacity: 0.32
+validation:
+  finite_fields: true
+  required_fields:
+  - '|E|'
+  metrics:
+  - name: Transmission
+    expected: 0.7369911271004237
+    tolerance: 0.007369911271004237
+model:
+  project_format_version: 3
+  name: Photonic crystal lens
+  size_micrometers:
+  - 600
+  - 240
+  - 1800
+  grid:
+  - 14
+  - 3
+  - 24
+  physics: wave
+  background_material:
+    refractive_index: 1
+    loss: 0
+    thermal_conductivity: 1.4
+    volumetric_heat_source: 0
+    electrical_conductivity: 1
+    relative_permittivity: 1
+  items:
+  - name: Site -2.-1
+    kind: box
+    operation: layer
+    center_micrometers:
+    - -240
+    - 0
+    - -218
+    size_micrometers:
+    - 82
+    - 240
+    - 110
+    material:
+      refractive_index: 2.07
+      loss: 0
+      thermal_conductivity: 1.4
+      volumetric_heat_source: 0
+      electrical_conductivity: 1
+      relative_permittivity: 1
+    points: []
+  - name: Site -2.0
+    kind: box
+    operation: layer
+    center_micrometers:
+    - -240
+    - 0
+    - 0
+    size_micrometers:
+    - 82
+    - 240
+    - 110
+    material:
+      refractive_index: 2.07
+      loss: 0
+      thermal_conductivity: 1.4
+      volumetric_heat_source: 0
+      electrical_conductivity: 1
+      relative_permittivity: 1
+    points: []
+  - name: Site -2.1
+    kind: box
+    operation: layer
+    center_micrometers:
+    - -240
+    - 0
+    - 218
+    size_micrometers:
+    - 82
+    - 240
+    - 110
+    material:
+      refractive_index: 2.07
+      loss: 0
+      thermal_conductivity: 1.4
+      volumetric_heat_source: 0
+      electrical_conductivity: 1
+      relative_permittivity: 1
+    points: []
+  - name: Site -1.-1
+    kind: box
+    operation: layer
+    center_micrometers:
+    - -120
+    - 0
+    - -218
+    size_micrometers:
+    - 82
+    - 240
+    - 110
+    material:
+      refractive_index: 2.45
+      loss: 0
+      thermal_conductivity: 1.4
+      volumetric_heat_source: 0
+      electrical_conductivity: 1
+      relative_permittivity: 1
+    points: []
+  - name: Site -1.0
+    kind: box
+    operation: layer
+    center_micrometers:
+    - -120
+    - 0
+    - 0
+    size_micrometers:
+    - 82
+    - 240
+    - 110
+    material:
+      refractive_index: 2.45
+      loss: 0
+      thermal_conductivity: 1.4
+      volumetric_heat_source: 0
+      electrical_conductivity: 1
+      relative_permittivity: 1
+    points: []
+  - name: Site -1.1
+    kind: box
+    operation: layer
+    center_micrometers:
+    - -120
+    - 0
+    - 218
+    size_micrometers:
+    - 82
+    - 240
+    - 110
+    material:
+      refractive_index: 2.45
+      loss: 0
+      thermal_conductivity: 1.4
+      volumetric_heat_source: 0
+      electrical_conductivity: 1
+      relative_permittivity: 1
+    points: []
+  - name: Site 0.-1
+    kind: box
+    operation: layer
+    center_micrometers:
+    - 0
+    - 0
+    - -218
+    size_micrometers:
+    - 82
+    - 240
+    - 110
+    material:
+      refractive_index: 2.83
+      loss: 0
+      thermal_conductivity: 1.4
+      volumetric_heat_source: 0
+      electrical_conductivity: 1
+      relative_permittivity: 1
+    points: []
+  - name: Site 0.0
+    kind: box
+    operation: layer
+    center_micrometers:
+    - 0
+    - 0
+    - 0
+    size_micrometers:
+    - 82
+    - 240
+    - 110
+    material:
+      refractive_index: 2.83
+      loss: 0
+      thermal_conductivity: 1.4
+      volumetric_heat_source: 0
+      electrical_conductivity: 1
+      relative_permittivity: 1
+    points: []
+  - name: Site 0.1
+    kind: box
+    operation: layer
+    center_micrometers:
+    - 0
+    - 0
+    - 218
+    size_micrometers:
+    - 82
+    - 240
+    - 110
+    material:
+      refractive_index: 2.83
+      loss: 0
+      thermal_conductivity: 1.4
+      volumetric_heat_source: 0
+      electrical_conductivity: 1
+      relative_permittivity: 1
+    points: []
+  - name: Site 1.-1
+    kind: box
+    operation: layer
+    center_micrometers:
+    - 120
+    - 0
+    - -218
+    size_micrometers:
+    - 82
+    - 240
+    - 110
+    material:
+      refractive_index: 2.45
+      loss: 0
+      thermal_conductivity: 1.4
+      volumetric_heat_source: 0
+      electrical_conductivity: 1
+      relative_permittivity: 1
+    points: []
+  - name: Site 1.0
+    kind: box
+    operation: layer
+    center_micrometers:
+    - 120
+    - 0
+    - 0
+    size_micrometers:
+    - 82
+    - 240
+    - 110
+    material:
+      refractive_index: 2.45
+      loss: 0
+      thermal_conductivity: 1.4
+      volumetric_heat_source: 0
+      electrical_conductivity: 1
+      relative_permittivity: 1
+    points: []
+  - name: Site 1.1
+    kind: box
+    operation: layer
+    center_micrometers:
+    - 120
+    - 0
+    - 218
+    size_micrometers:
+    - 82
+    - 240
+    - 110
+    material:
+      refractive_index: 2.45
+      loss: 0
+      thermal_conductivity: 1.4
+      volumetric_heat_source: 0
+      electrical_conductivity: 1
+      relative_permittivity: 1
+    points: []
+  - name: Site 2.-1
+    kind: box
+    operation: layer
+    center_micrometers:
+    - 240
+    - 0
+    - -218
+    size_micrometers:
+    - 82
+    - 240
+    - 110
+    material:
+      refractive_index: 2.07
+      loss: 0
+      thermal_conductivity: 1.4
+      volumetric_heat_source: 0
+      electrical_conductivity: 1
+      relative_permittivity: 1
+    points: []
+  - name: Site 2.0
+    kind: box
+    operation: layer
+    center_micrometers:
+    - 240
+    - 0
+    - 0
+    size_micrometers:
+    - 82
+    - 240
+    - 110
+    material:
+      refractive_index: 2.07
+      loss: 0
+      thermal_conductivity: 1.4
+      volumetric_heat_source: 0
+      electrical_conductivity: 1
+      relative_permittivity: 1
+    points: []
+  - name: Site 2.1
+    kind: box
+    operation: layer
+    center_micrometers:
+    - 240
+    - 0
+    - 218
+    size_micrometers:
+    - 82
+    - 240
+    - 110
+    material:
+      refractive_index: 2.07
+      loss: 0
+      thermal_conductivity: 1.4
+      volumetric_heat_source: 0
+      electrical_conductivity: 1
+      relative_permittivity: 1
+    points: []
+  voltage: 2
+  electrodes: x
+  sink: z_min
+  temperature: 293.15
+  absorbing_layer: 0
+  wavelength_micrometers: 1550
+  linear_solver: direct
+studies:
+- id: lab-photonic-crystal-lens
+  hint: Compare transmitted and reflected power at the two guide ports.
+  order: 325
+  plan:
+    version: 1
+    title: Photonic crystal lens · wavelength
+    method: Sweep
+    axes:
+    - key: wavelength
+      low: 1380
+      high: 1720
+      count: 8
+      spacing: Linear
+    metric: Transmission
+    monitors:
+    - Reflection
+    goal: Minimize
+    target: 0
+    constraint: ''
+    direction: ≤
+    limit: 35000
+    seed: 42
+    draws: 12
+    plots:
+    - kind: Line
+      x: wavelength
+      y: Transmission
+      widget: Model
+    - kind: Line
+      x: wavelength
+      y: Transmission
+    - kind: Line
+      x: wavelength
+      y: Transmission
+      widget: Model
+      view:
+        mode: Field
+        camera: iso
+        overlay: false
+        display: Slice
+        field: '|E|'
+        axis: 1
+        position: 0.5
+    - kind: Line
+      x: wavelength
+      y: Reflection
+    layout: Grid
+refinement:
+  quantity: Transmission
+  levels:
+  - grid:
+    - 10
+    - 2
+    - 18
+    cells: 4608
+    value: 0.733605208726676
+  - grid:
+    - 14
+    - 3
+    - 24
+    cells: 8064
+    value: 0.7369911271004237
+  - grid:
+    - 15
+    - 3
+    - 26
+    cells: 11340
+    value: 0.7373374423954776

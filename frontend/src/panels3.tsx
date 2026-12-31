@@ -1,7 +1,9 @@
+import { coolingModel } from "./hardware";
+import { fittedDomain } from "./solid";
 import { ScientificPlot } from "../vendor/scientific-studio/plots";
 import studyLimits from "../../optifem_studio/limits.json";
 import { InspectorCard } from "./InspectorCard";
-import { MeshSlot } from "./StudioInspector";
+import { LocalRefinement, MeshSlot } from "./StudioInspector";
 import { StudyModes } from "./StudyModes";
 import { formatIntegral, formatQuantity } from "./quantities";
 import { parameterInputs } from "./parameters";
@@ -22,7 +24,7 @@ import {
   Scalar,
 } from "./solid";
 import {
-  largeScalarMesh, memorySized,
+  largeScalarMesh,
   prepare,
   exterior,
   boundary,
@@ -70,13 +72,14 @@ export function Boundaries({
   const side =
     typeof value === "string" ? !layer && value : "plane" in value && layer && contactLayer(p, value) === layer && value.plane;
   const keys = contacts(p);
+  const domain = fittedDomain(p);
   return (
     <Group name="Boundary conditions">
       {keys.map((k) => {
         const target = boundary(p, k);
         const summary =
           typeof target === "string"
-            ? "Domain · " + faces[target as keyof typeof faces]
+            ? domain?.faces[target] ?? "Domain · " + faces[target as keyof typeof faces]
             : "body" in target
               ? !contactLayer(p, target) ? "Reselect · " + target.body : target.body +
                 " · " +
@@ -96,13 +99,15 @@ export function Boundaries({
         return (
           <div
             className="bc3"
+            data-condition={k}
+            data-field={k}
             key={k}
             data-active={keys.length > 1 && contact === k}
             onFocus={(event) => {
               if (event.target.tagName === "INPUT" && contact !== k) pick(k);
             }}
           >
-            {keys.length > 1 ? (
+            {keys.length > 1 && !domain ? (
               <button
                 aria-pressed={contact === k}
                 onClick={() => pick(k)}
@@ -154,7 +159,7 @@ export function Boundaries({
           onChange={(v) => setPicking({ scope: +v, method: layers[+v - 1]?.kind === "sphere" ? null : "flat" })}
         />
       )}
-      <div className="boundary-options" role="group" aria-label="Apply boundary to">
+      {!domain && <div className="boundary-options" role="group" aria-label="Apply boundary to">
         <strong>Apply boundary to</strong>
         {layer && (
           <button
@@ -200,7 +205,7 @@ export function Boundaries({
           <Triangle size={16} />
           Individual triangles
         </button>
-      </div>
+      </div>}
       {p.contacts && Object.keys(p.contacts).length > 0 && (
         <button
           onClick={() => {
@@ -215,6 +220,7 @@ export function Boundaries({
   );
 }
 export function Sizing({
+  limit, limitReason,
   adaptiveMetric,
   p,
   edit,
@@ -224,15 +230,18 @@ export function Sizing({
   checking,
   notice,
 }: VolumeSelection & {
+  limit?: number;
+  limitReason?: string;
   adaptiveMetric?: string;
   targets?: number[];
   checking: boolean;
   notice: { region?: number; message: React.ReactNode; limited: boolean } | null;
 }) {
   const scalable = largeScalarMesh(p);
-  const maxIntervals = memorySized(p) ? 2147483647 : 48;
-  const steps = p.order === 2 ? [3, 4, 5, 6] : [5, 6.5, 8, 10];
-  const grids: Vec[] =
+  const maxIntervals = 2147483647;
+  const steps = p.order === 2 ? [3, 4, 5, 6, 8] : [5, 6.5, 8, 10, 12];
+  const domain = fittedDomain(p);
+  const grids: Vec[] = domain?.levels.map(level => level.grid) ?? (
     p.physics === "scattering"
       ? steps.map((n) => wavelengthGrid(p, n))
       : p.physics === "wave"
@@ -240,53 +249,63 @@ export function Sizing({
             [3, 3, 12],
             [5, 5, 20],
             [6, 6, 28],
-            [7, 7, 32],
+            [7, 7, 32], [8, 8, 40],
           ]
         : scalable ? [
             [16, 12, 10],
             [24, 18, 16],
             [40, 32, 26],
-            [64, 52, 48],
+            [64, 52, 48], [80, 64, 60],
           ] : [
             [8, 6, 6],
             [16, 12, 10],
             [24, 18, 14],
-            [28, 22, 18],
-          ];
+            [28, 22, 18], [32, 28, 22],
+          ]);
   const spacing = Math.max(...p.size.map((v, i) => v / p.grid[i]));
   const overrides = p.items.filter((s) => s.meshSize).length;
   const layers = p.items.filter((s) => s.op === "layer");
   return (
     <fieldset className="mesh-sizing" disabled={checking} aria-busy={checking}>
-      <InspectorCard className="mesh-block" title="Mesh density">
+      <InspectorCard className="mesh-block" title="Grid settings">
         <MeshPresets
-          adaptive={adaptiveMetric ? !!p.adaptiveTarget : undefined}
+          setAdaptive={enabled=>edit(d=>{
+            if (enabled) {
+              d.adaptiveTarget=1;
+              d.featureSizing=true;
+            } else {
+              delete d.adaptiveTarget;
+              delete d.featureSizing;
+            }
+          })}
+          adaptiveUnavailable={domain ? "This geometry uses prebuilt meshes. Adaptive refinement requires a generated mesh." : undefined}
+          adaptive={!domain && adaptiveMetric ? !!p.adaptiveTarget : undefined}
           active={
             p.physics === "scattering"
               ? steps.findIndex((n) => p.waveSteps === n)
               : grids.findIndex((grid) => grid.every((n, k) => p.grid[k] === n))
           }
-          hints={grids.map((grid, i) =>
+          blocked={grids.map(([x,y,z],i) => {
+            const shell = p.physics === "scattering" ? 2*(p.shell ?? 2) : 0;
+            const cells = domain?.levels[i].cells ?? (x+shell)*(y+shell)*(z+shell+(p.physics==="wave"?p.pml:0))*6;
+            return limit && cells > limit
+              ? `Needs ${domain ? "" : "at least "}${cells.toLocaleString("en-US")} tetrahedra. Limit: ${limit.toLocaleString("en-US")}${limitReason ? " ("+limitReason+")" : ""}.`
+              : undefined;
+          })}
+          hints={grids.map((grid, i) => domain ? domain.levels[i].cells.toLocaleString("en-US") + " tetrahedra" :
             p.physics === "scattering"
               ? steps[i] + " intervals per host wavelength."
               : "Use " + grid.join(" × ") + " base intervals. Local spacings scale with the grid.",
           )}
           apply={(i) =>
             edit((d) => {
-              if (i===4) {
-                d.adaptiveTarget=1;
-                d.featureSizing=true;
-                return;
-              }
-              if(d.adaptiveTarget) delete d.featureSizing;
-              delete d.adaptiveTarget;
               rescaleGrid(d, grids[i]);
               if (d.physics === "scattering") d.waveSteps = steps[i];
             })
           }
         />
         {notice && notice.region === undefined && (
-          <MeshSlot><small className="mesh-note" role="status">{notice.message}</small></MeshSlot>
+          <MeshSlot presets><small className="mesh-note" role="status">{notice.message}</small></MeshSlot>
         )}
         {p.physics === "scattering" && (
           <>
@@ -303,7 +322,9 @@ export function Sizing({
         )}
         {p.adaptiveTarget && <NumberBox label="Maximum meshes" integer min={3} max={studyLimits.refinementMax} value={p.adaptiveLevels ?? 4} onChange={v => edit(d => { d.adaptiveLevels = v; })}/>}
         {p.physics !== "scattering" && <NumberBox label="Available RAM share" unit="%" min={5} max={80}
+          help="Sets the memory allowance for one job. Increase mesh density separately to use more elements."
           value={p.ramPercent ?? 40} onChange={v => edit(d => { d.ramPercent = v; })}/>}
+        {!domain && <>
         <NumberBox
           label="Target spacing"
           help={p.physics === "wave"
@@ -345,8 +366,9 @@ export function Sizing({
             />
           ))}
         </fieldset>
+        </>}
       </InspectorCard>
-      {p.physics !== "wave" && p.physics !== "scattering" && (
+      {!domain && p.physics !== "wave" && p.physics !== "scattering" && (
         <InspectorCard className="mesh-block" title="Features and layers">
           {!(adaptiveMetric && p.adaptiveTarget) && <Check label="Resolve fine features" value={!!p.featureSizing}
             help="Resolve planar gaps and thin extrusions along their normal. Refine curved interfaces and gaps between spheres. Skip mesh smoothing when wall layers are active."
@@ -366,17 +388,16 @@ export function Sizing({
           </>}
         </InspectorCard>
       )}
-      {p.items.length > 0 && (
-        <InspectorCard className="mesh-block" title="Local refinement"
-          help="Use + for a finer mesh and − for a coarser one. Reset returns the region to automatic sizing."
-          status={overrides ? overrides + (overrides === 1 ? " override" : " overrides") : undefined}>
+      {!domain && <LocalRefinement items={p.items} selected={selected} select={select}>
+        {overrides > 0 && <small>{overrides} {overrides === 1 ? "override" : "overrides"}</small>}
           {p.items.map((solid, i) => {
+            if (selected !== i) return null;
             // Axis-aligned boxes have no extra automatic target. Start at the base spacing.
             const target = solid.meshSize || targets?.[i] || spacing;
             const pending = !solid.meshSize && targets?.[i] === undefined;
             const coarser = Math.min(spacing, target * 1.25);
             const finer = target / 1.25;
-            const row = (
+            return (
               <div className="refinement" role="group" aria-label={solid.name + " refinement"} key={i}>
                 <button
                   className="mesh-region"
@@ -435,10 +456,8 @@ export function Sizing({
                 )}
               </div>
             );
-            return selected===i ? <MeshSlot key={i} busy={checking}>{row}</MeshSlot> : row;
           })}
-        </InspectorCard>
-      )}
+      </LocalRefinement>}
     </fieldset>
   );
 }
@@ -465,6 +484,9 @@ export function parameters(p: Volume) {
 export function variants(p: Volume, study: Series):Volume[] {
   const { kind, key, count, start, end } = study;
   if (kind === "single") return [p];
+  const domain = fittedDomain(p);
+  if (kind === "convergence" && domain)
+    return domain.levels.map(({grid}) => ({...structuredClone(p), grid: [...grid] as Vec}));
   if ((kind === "sweep" || kind === "optimization") && (!Number.isInteger(count) || count < 2 || count > studyLimits.sweepMax))
     throw Error(`Choose 2–${studyLimits.sweepMax} samples.`);
   if(kind==="optimization" && study.second){
@@ -600,7 +622,7 @@ export function Study3({ p, study, setStudy, edit, openDesign, series }: { serie
     scattering:["Scattering (µm²)","Absorption (µm²)","Extinction (µm²)"],
   }[p.physics];
   const previousTime = useRef(p.transient);
-  const timed = !p.equations && ["heat","joule"].includes(p.physics);
+  const timed = !p.equations && !coolingModel(p.hardware) && ["heat","joule"].includes(p.physics);
   const params = parameters(p);
   const key = study.key in params ? study.key : Object.keys(params)[0];
   function update(k: string, kind: StudyKind) {
@@ -630,7 +652,7 @@ export function Study3({ p, study, setStudy, edit, openDesign, series }: { serie
       />}
       {series && study.kind==="single" && <small>Choose Sweep or Optimize to configure a series of field solutions.</small>}
       {!series && study.kind==="single" && !timed && <div className="metric">
-        Solution <b>{p.equations ? "Stationary" : ["wave","scattering"].includes(p.physics) ? "Frequency domain" : "Steady state"}</b>
+        Solution <b>{p.equations?.[0]?.evolution || p.fluid?.duration ? "Transient" : p.analysis?.kind==="modes" ? "Eigenmodes" : p.equations ? "Stationary" : ["wave","scattering"].includes(p.physics) ? "Frequency domain" : "Steady state"}</b>
       </div>}
       {!p.equations && p.physics==="wave" && !p.twoPort && !p.guidedMode && (study.kind==="sweep" || study.kind==="pml") &&
         <Choice label="Vary" value={study.kind} choices={{sweep:"Parameter", pml:"PML layers"}}
@@ -784,7 +806,7 @@ export function Profile({ points, r, field, reference, companion }: {
 export function Integrals({ r, p, field, region, select }: {
   r: VolumeResult; p: Volume; field: Scalar; region: number; select: (region: number) => void;
 }) {
-  const layers = p.items.filter((item) => item.op === "layer");
+  const layers = p.fittedRegions ?? p.items.filter((item) => item.op === "layer");
   const [surface,pickSurface]=useState("all");
   const total = useMemo(() => {
     let volume = 0,
@@ -810,36 +832,30 @@ export function Integrals({ r, p, field, region, select }: {
     return { volume, area, bulk, border };
   }, [region, field, r, surface,p.size]);
   return (
-    <Group name="Integrals" help="Choose a domain face, a named contact or the entire region surface. Integrals use fitted triangles and nodal interpolation.">
-      {layers.length > 0 && (
-        <Choice
-          label="Region"
-          value={String(region)}
-          choices={{ "-1": "Domain", ...Object.fromEntries([...new Set(r.labels)].map(label=>[label,layers[label-1]?.name??"Background"])) }}
-          onChange={(s) => select(+s)}
-        />
-      )}
+    <div className="volume-integrals" data-help="Integrals use fitted triangles and nodal interpolation.">
       <div role="group" aria-label="Volume" className="integral-measure">
-        <div className="metric">
-          Volume <b>{numeric(total.volume, 6)} µm³</b>
-        </div>
-        <div className="metric">
-          Mean <b>{total.volume ? formatQuantity(total.bulk / total.volume, field.unit, 6) : "—"}</b>
-        </div>
-        <div className="metric">
-          Integral <b>{formatIntegral(total.bulk, field.unit, 3)}</b>
-        </div>
+        {layers.length > 0 ? (
+          <Choice
+            label="Region"
+            value={String(region)}
+            choices={{ "-1": "Domain", ...Object.fromEntries([...new Set(r.labels)].map(label=>[label,layers[label-1]?.name??"Background"])) }}
+            onChange={(s) => select(+s)}
+          />
+        ) : <div className="metric">Region <b>Domain</b></div>}
+        <div className="metric">Volume <b>{numeric(total.volume, 6)} µm³</b></div>
+        <div className="metric">Mean <b>{total.volume ? formatQuantity(total.bulk / total.volume, field.unit, 6) : "—"}</b></div>
+        <div className="metric">Integral <b>{formatIntegral(total.bulk, field.unit, 3)}</b></div>
       </div>
-      <Choice label="Surface selection" value={surface} choices={{all:"Region boundary",...Object.fromEntries(["x","y","z"].flatMap(a=>["min","max"].map(side=>[a+"_"+side,"Domain "+(side==="min"?"−":"+")+a.toUpperCase()]))),...Object.fromEntries(Object.keys(r.selections??{}).map(k=>["contact:"+k,"Contact · "+k]))}} onChange={pickSurface}/>
       <div role="group" aria-label="Surface" className="integral-measure">
-        <div className="metric">
-          Surface area <b>{numeric(total.area, 6)} µm²</b>
-        </div>
-        <div className="metric">
-          Integral <b>{formatIntegral(total.border, field.unit, 2)}</b>
-        </div>
+        <Choice label="Surface selection" value={surface} choices={{
+          all:"Region boundary",
+          ...Object.fromEntries(["x","y","z"].flatMap(a=>["min","max"].map(side=>[a+"_"+side,"Domain "+(side==="min"?"−":"+")+a.toUpperCase()]))),
+          ...Object.fromEntries(Object.keys(r.selections??{}).map(k=>["contact:"+k,"Contact · "+k])),
+        }} onChange={pickSurface}/>
+        <div className="metric">Surface area <b>{numeric(total.area, 6)} µm²</b></div>
+        <div className="metric">Integral <b>{formatIntegral(total.border, field.unit, 2)}</b></div>
       </div>
-    </Group>
+    </div>
   );
 }
 

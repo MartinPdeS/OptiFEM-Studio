@@ -1,0 +1,506 @@
+schema_version: 2
+catalog_order: 353
+new: true
+name: Porous oxygen scaffold
+category: Transport
+description: Engineering showcase · Inspect concentration behind a close-packed array
+  of oxygen sinks. Microscale tracer analogue.
+kind: volume
+thumbnail: thumbnail.webp
+thumbnail_caption: Tracer
+visualization:
+  default: solution
+  plots:
+    solution:
+      mesh: false
+      mesh_opacity: 0.35
+      field: Tracer
+      display: Slice
+      axis: 2
+      position: 0.5
+      palette: Viridis
+      direction:
+      - 0.24
+      - -0.58
+      - 1
+      up: z
+      zoom: 1.32
+      opacity: 0.19
+      paths: false
+validation:
+  finite_fields: true
+  required_fields:
+  - Tracer
+  metrics:
+  - name: Mean Tracer (1)
+    expected: 0.537278318656377
+    tolerance: 0.0053727831865637695
+model:
+  project_format_version: 3
+  name: Porous oxygen scaffold
+  size_micrometers:
+  - 4
+  - 2
+  - 0.6
+  grid:
+  - 28
+  - 14
+  - 3
+  physics: heat
+  background_material:
+    refractive_index: 1
+    loss: 0
+    thermal_conductivity: 1.4
+    volumetric_heat_source: 0
+    electrical_conductivity: 1
+    relative_permittivity: 1
+  items:
+  - name: Uptake 1
+    kind: cylinder
+    operation: layer
+    center_micrometers:
+    - -1.5
+    - -0.42
+    - 0
+    size_micrometers:
+    - 0.42
+    - 0.42
+    - 0.6
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 1.4
+      volumetric_heat_source: 0
+      electrical_conductivity: 1
+      relative_permittivity: 4.0
+    points: []
+  - name: Uptake 2
+    kind: cylinder
+    operation: layer
+    center_micrometers:
+    - -1.5
+    - 0.14
+    - 0
+    size_micrometers:
+    - 0.42
+    - 0.42
+    - 0.6
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 1.4
+      volumetric_heat_source: 0
+      electrical_conductivity: 1
+      relative_permittivity: 4.1
+    points: []
+  - name: Uptake 3
+    kind: cylinder
+    operation: layer
+    center_micrometers:
+    - -1.5
+    - 0.7
+    - 0
+    size_micrometers:
+    - 0.42
+    - 0.42
+    - 0.6
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 1.4
+      volumetric_heat_source: 0
+      electrical_conductivity: 1
+      relative_permittivity: 4.2
+    points: []
+  - name: Uptake 4
+    kind: cylinder
+    operation: layer
+    center_micrometers:
+    - -0.8
+    - -0.7
+    - 0
+    size_micrometers:
+    - 0.42
+    - 0.42
+    - 0.6
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 1.4
+      volumetric_heat_source: 0
+      electrical_conductivity: 1
+      relative_permittivity: 4.3
+    points: []
+  - name: Uptake 5
+    kind: cylinder
+    operation: layer
+    center_micrometers:
+    - -0.8
+    - -0.14
+    - 0
+    size_micrometers:
+    - 0.42
+    - 0.42
+    - 0.6
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 1.4
+      volumetric_heat_source: 0
+      electrical_conductivity: 1
+      relative_permittivity: 4.4
+    points: []
+  - name: Uptake 6
+    kind: cylinder
+    operation: layer
+    center_micrometers:
+    - -0.8
+    - 0.42
+    - 0
+    size_micrometers:
+    - 0.42
+    - 0.42
+    - 0.6
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 1.4
+      volumetric_heat_source: 0
+      electrical_conductivity: 1
+      relative_permittivity: 4.5
+    points: []
+  - name: Uptake 7
+    kind: cylinder
+    operation: layer
+    center_micrometers:
+    - -0.1
+    - -0.42
+    - 0
+    size_micrometers:
+    - 0.42
+    - 0.42
+    - 0.6
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 1.4
+      volumetric_heat_source: 0
+      electrical_conductivity: 1
+      relative_permittivity: 4.6
+    points: []
+  - name: Uptake 8
+    kind: cylinder
+    operation: layer
+    center_micrometers:
+    - -0.1
+    - 0.14
+    - 0
+    size_micrometers:
+    - 0.42
+    - 0.42
+    - 0.6
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 1.4
+      volumetric_heat_source: 0
+      electrical_conductivity: 1
+      relative_permittivity: 4.7
+    points: []
+  - name: Uptake 9
+    kind: cylinder
+    operation: layer
+    center_micrometers:
+    - -0.1
+    - 0.7
+    - 0
+    size_micrometers:
+    - 0.42
+    - 0.42
+    - 0.6
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 1.4
+      volumetric_heat_source: 0
+      electrical_conductivity: 1
+      relative_permittivity: 4.8
+    points: []
+  - name: Uptake 10
+    kind: cylinder
+    operation: layer
+    center_micrometers:
+    - 0.6
+    - -0.7
+    - 0
+    size_micrometers:
+    - 0.42
+    - 0.42
+    - 0.6
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 1.4
+      volumetric_heat_source: 0
+      electrical_conductivity: 1
+      relative_permittivity: 4.9
+    points: []
+  - name: Uptake 11
+    kind: cylinder
+    operation: layer
+    center_micrometers:
+    - 0.6
+    - -0.14
+    - 0
+    size_micrometers:
+    - 0.42
+    - 0.42
+    - 0.6
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 1.4
+      volumetric_heat_source: 0
+      electrical_conductivity: 1
+      relative_permittivity: 5.0
+    points: []
+  - name: Uptake 12
+    kind: cylinder
+    operation: layer
+    center_micrometers:
+    - 0.6
+    - 0.42
+    - 0
+    size_micrometers:
+    - 0.42
+    - 0.42
+    - 0.6
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 1.4
+      volumetric_heat_source: 0
+      electrical_conductivity: 1
+      relative_permittivity: 5.1
+    points: []
+  - name: Uptake 13
+    kind: cylinder
+    operation: layer
+    center_micrometers:
+    - 1.3
+    - -0.42
+    - 0
+    size_micrometers:
+    - 0.42
+    - 0.42
+    - 0.6
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 1.4
+      volumetric_heat_source: 0
+      electrical_conductivity: 1
+      relative_permittivity: 5.2
+    points: []
+  - name: Uptake 14
+    kind: cylinder
+    operation: layer
+    center_micrometers:
+    - 1.3
+    - 0.14
+    - 0
+    size_micrometers:
+    - 0.42
+    - 0.42
+    - 0.6
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 1.4
+      volumetric_heat_source: 0
+      electrical_conductivity: 1
+      relative_permittivity: 5.3
+    points: []
+  - name: Uptake 15
+    kind: cylinder
+    operation: layer
+    center_micrometers:
+    - 1.3
+    - 0.7
+    - 0
+    size_micrometers:
+    - 0.42
+    - 0.42
+    - 0.6
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 1.4
+      volumetric_heat_source: 0
+      electrical_conductivity: 1
+      relative_permittivity: 5.4
+    points: []
+  voltage: 2
+  electrodes: x
+  sink: z_min
+  temperature: 293.15
+  absorbing_layer: 0
+  wavelength_micrometers: 1.3
+  equations:
+  - name: Tracer
+    unit: '1'
+    diffusion: 2.0e-09
+    reaction: 0
+    source: 0
+    drift:
+    - 0.01
+    - 0
+    - 0
+    coupling:
+    - 0
+    regions:
+      '1':
+        diffusion: 1.3e-09
+        reaction: 11400.0
+        source: 0
+      '2':
+        diffusion: 1.3e-09
+        reaction: 13680.0
+        source: 0
+      '3':
+        diffusion: 1.3e-09
+        reaction: 15960.0
+        source: 0
+      '4':
+        diffusion: 1.3e-09
+        reaction: 11400.0
+        source: 0
+      '5':
+        diffusion: 1.3e-09
+        reaction: 13680.0
+        source: 0
+      '6':
+        diffusion: 1.3e-09
+        reaction: 15960.0
+        source: 0
+      '7':
+        diffusion: 1.3e-09
+        reaction: 11400.0
+        source: 0
+      '8':
+        diffusion: 1.3e-09
+        reaction: 13680.0
+        source: 0
+      '9':
+        diffusion: 1.3e-09
+        reaction: 15960.0
+        source: 0
+      '10':
+        diffusion: 1.3e-09
+        reaction: 11400.0
+        source: 0
+      '11':
+        diffusion: 1.3e-09
+        reaction: 13680.0
+        source: 0
+      '12':
+        diffusion: 1.3e-09
+        reaction: 15960.0
+        source: 0
+      '13':
+        diffusion: 1.3e-09
+        reaction: 11400.0
+        source: 0
+      '14':
+        diffusion: 1.3e-09
+        reaction: 13680.0
+        source: 0
+      '15':
+        diffusion: 1.3e-09
+        reaction: 15960.0
+        source: 0
+    faces:
+    - kind: fixed
+      value: 1
+    - kind: flux
+      value: 0
+    - kind: flux
+      value: 0
+    - kind: flux
+      value: 0
+    - kind: flux
+      value: 0
+    - kind: flux
+      value: 0
+    evolution:
+      duration: 0.00055
+      steps: 24
+studies:
+- id: lab-porous-oxygen-scaffold
+  hint: Compare mean concentration as the imposed exposure grows.
+  order: 353
+  plan:
+    version: 1
+    title: Porous oxygen scaffold · Integration duration
+    method: Sweep
+    axes:
+    - key: Integration duration
+      low: 0.00016
+      high: 0.00076
+      count: 8
+      spacing: Linear
+    metric: Mean Tracer (1)
+    monitors:
+    - Peak Tracer at +X (1)
+    goal: Minimize
+    target: 0
+    constraint: ''
+    direction: ≤
+    limit: 35000
+    seed: 42
+    draws: 12
+    plots:
+    - kind: Line
+      x: Integration duration
+      y: Mean Tracer (1)
+      widget: Model
+    - kind: Line
+      x: Integration duration
+      y: Mean Tracer (1)
+    - kind: Line
+      x: Integration duration
+      y: Mean Tracer (1)
+      widget: Model
+      view:
+        mode: Field
+        camera: iso
+        overlay: false
+        field: Tracer
+        display: Slice
+        axis: 2
+        position: 0.5
+    - kind: Line
+      x: Integration duration
+      y: Peak Tracer at +X (1)
+    layout: Grid
+refinement:
+  quantity: Mean Tracer (1)
+  levels:
+  - grid:
+    - 21
+    - 10
+    - 2
+    cells: 23213
+    value: 0.5402906083003941
+  - grid:
+    - 28
+    - 14
+    - 3
+    cells: 49975
+    value: 0.537278318656377
+  - grid:
+    - 35
+    - 18
+    - 4
+    cells: 87850
+    value: 0.5361074243241536

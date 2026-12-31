@@ -1,4 +1,5 @@
-import { ViewportToolbar } from "../vendor/scientific-studio/components";
+import { ResultSlot } from "./ResultsPanel";
+import { ViewportToolbar } from "./StudioControls";
 import { fieldRange, peakMagnitude } from "./fieldScale";
 import { AnimationOptions, type ExportFrames } from "./AnimationOptions";
 import { downloadCanvas } from "../vendor/scientific-studio";
@@ -247,7 +248,7 @@ export function Lab({
   return (
     <div ref={lab} className="field-lab">
       {vectors && <ViewportToolbar zoom={{value:zoom,set:setZoom,fit:()=>setZoom(1)}}>{exports}</ViewportToolbar>}
-      <div className="lab-tools">
+      <ResultSlot name="plane" enabled={!delta}><div className="lab-tools">
         {vectors ? (
           <>
             <Options label="Vector field" value={component} onPick={nextValue => vectorField?.select(nextValue)}>
@@ -279,7 +280,7 @@ export function Lab({
         <div className="grow"/>
         {exportError && <span role="alert">{exportError}</span>}
         {delta && exports}
-      </div>
+      </div></ResultSlot>
       <small className="field-caption">{vectors
         ? "Mode "+(mode+1)+" · "+component+"⊥ · arrow scale "+numeric(scale)+(component==="E"?" V/m":" A/m")
         : delta ? "100 × (current − reference) / |reference| · masked below 10⁻⁹ of peak" : f.name+" · "+unit}</small>

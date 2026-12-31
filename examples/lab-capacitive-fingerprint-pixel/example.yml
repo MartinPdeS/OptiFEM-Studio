@@ -1,0 +1,443 @@
+schema_version: 2
+catalog_order: 337
+new: true
+name: Capacitive fingerprint pixel
+category: Electrical
+description: Engineering showcase · Compare interleaved electrode fingers under a
+  patterned dielectric surface.
+kind: volume
+thumbnail: thumbnail.webp
+thumbnail_caption: Potential
+visualization:
+  default: solution
+  plots:
+    solution:
+      mesh: true
+      mesh_opacity: 0.08
+      field: Potential
+      display: Slice
+      axis: 2
+      position: 0.52
+      palette: Viridis
+      direction:
+      - 0.27
+      - -0.55
+      - 1.55
+      up: z
+      zoom: 1.14
+      opacity: 0.36
+validation:
+  finite_fields: true
+  required_fields:
+  - Potential
+  metrics:
+  - name: Stored energy (J)
+    expected: 1.8308916088192135e-13
+    tolerance: 1.8308916088192134e-15
+model:
+  project_format_version: 3
+  name: Capacitive fingerprint pixel
+  size_micrometers:
+  - 900
+  - 600
+  - 120
+  grid:
+  - 22
+  - 16
+  - 4
+  physics: static
+  background_material:
+    refractive_index: 1
+    loss: 0
+    thermal_conductivity: 1.4
+    volumetric_heat_source: 0
+    electrical_conductivity: 1
+    relative_permittivity: 3
+  items:
+  - name: Anode
+    kind: box
+    operation: layer
+    center_micrometers:
+    - 0
+    - -263
+    - 0
+    size_micrometers:
+    - 800
+    - 48
+    - 120
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 1.4
+      volumetric_heat_source: 0
+      electrical_conductivity: 1
+      relative_permittivity: 2
+    points: []
+  - name: Anode finger 0
+    kind: box
+    operation: union
+    center_micrometers:
+    - -350
+    - -58
+    - 0
+    size_micrometers:
+    - 40
+    - 370
+    - 120
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 1.4
+      volumetric_heat_source: 0
+      electrical_conductivity: 1
+      relative_permittivity: 4
+    points: []
+  - name: Anode finger 1
+    kind: box
+    operation: union
+    center_micrometers:
+    - -195
+    - -58
+    - 0
+    size_micrometers:
+    - 40
+    - 370
+    - 120
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 1.4
+      volumetric_heat_source: 0
+      electrical_conductivity: 1
+      relative_permittivity: 4
+    points: []
+  - name: Anode finger 2
+    kind: box
+    operation: union
+    center_micrometers:
+    - -40
+    - -58
+    - 0
+    size_micrometers:
+    - 40
+    - 370
+    - 120
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 1.4
+      volumetric_heat_source: 0
+      electrical_conductivity: 1
+      relative_permittivity: 4
+    points: []
+  - name: Anode finger 3
+    kind: box
+    operation: union
+    center_micrometers:
+    - 115
+    - -58
+    - 0
+    size_micrometers:
+    - 40
+    - 370
+    - 120
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 1.4
+      volumetric_heat_source: 0
+      electrical_conductivity: 1
+      relative_permittivity: 4
+    points: []
+  - name: Anode finger 4
+    kind: box
+    operation: union
+    center_micrometers:
+    - 270
+    - -58
+    - 0
+    size_micrometers:
+    - 40
+    - 370
+    - 120
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 1.4
+      volumetric_heat_source: 0
+      electrical_conductivity: 1
+      relative_permittivity: 4
+    points: []
+  - name: Cathode
+    kind: box
+    operation: layer
+    center_micrometers:
+    - 0
+    - 263
+    - 0
+    size_micrometers:
+    - 800
+    - 48
+    - 120
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 1.4
+      volumetric_heat_source: 0
+      electrical_conductivity: 1
+      relative_permittivity: 2
+    points: []
+  - name: Cathode finger 0
+    kind: box
+    operation: union
+    center_micrometers:
+    - -274
+    - 58
+    - 0
+    size_micrometers:
+    - 40
+    - 370
+    - 120
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 1.4
+      volumetric_heat_source: 0
+      electrical_conductivity: 1
+      relative_permittivity: 4
+    points: []
+  - name: Cathode finger 1
+    kind: box
+    operation: union
+    center_micrometers:
+    - -119
+    - 58
+    - 0
+    size_micrometers:
+    - 40
+    - 370
+    - 120
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 1.4
+      volumetric_heat_source: 0
+      electrical_conductivity: 1
+      relative_permittivity: 4
+    points: []
+  - name: Cathode finger 2
+    kind: box
+    operation: union
+    center_micrometers:
+    - 36
+    - 58
+    - 0
+    size_micrometers:
+    - 40
+    - 370
+    - 120
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 1.4
+      volumetric_heat_source: 0
+      electrical_conductivity: 1
+      relative_permittivity: 4
+    points: []
+  - name: Cathode finger 3
+    kind: box
+    operation: union
+    center_micrometers:
+    - 191
+    - 58
+    - 0
+    size_micrometers:
+    - 40
+    - 370
+    - 120
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 1.4
+      volumetric_heat_source: 0
+      electrical_conductivity: 1
+      relative_permittivity: 4
+    points: []
+  - name: Cathode finger 4
+    kind: box
+    operation: union
+    center_micrometers:
+    - 346
+    - 58
+    - 0
+    size_micrometers:
+    - 40
+    - 370
+    - 120
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 1.4
+      volumetric_heat_source: 0
+      electrical_conductivity: 1
+      relative_permittivity: 4
+    points: []
+  - name: Ridge 0
+    kind: box
+    operation: layer
+    center_micrometers:
+    - -306
+    - 0
+    - 52
+    size_micrometers:
+    - 115
+    - 600
+    - 16
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 1.4
+      volumetric_heat_source: 0
+      electrical_conductivity: 1
+      relative_permittivity: 21
+    points: []
+  - name: Ridge 1
+    kind: box
+    operation: layer
+    center_micrometers:
+    - -102
+    - 0
+    - 52
+    size_micrometers:
+    - 115
+    - 600
+    - 16
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 1.4
+      volumetric_heat_source: 0
+      electrical_conductivity: 1
+      relative_permittivity: 21
+    points: []
+  - name: Ridge 2
+    kind: box
+    operation: layer
+    center_micrometers:
+    - 102
+    - 0
+    - 52
+    size_micrometers:
+    - 115
+    - 600
+    - 16
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 1.4
+      volumetric_heat_source: 0
+      electrical_conductivity: 1
+      relative_permittivity: 21
+    points: []
+  - name: Ridge 3
+    kind: box
+    operation: layer
+    center_micrometers:
+    - 306
+    - 0
+    - 52
+    size_micrometers:
+    - 115
+    - 600
+    - 16
+    material:
+      refractive_index: 1
+      loss: 0
+      thermal_conductivity: 1.4
+      volumetric_heat_source: 0
+      electrical_conductivity: 1
+      relative_permittivity: 21
+    points: []
+  voltage: 1
+  electrodes: x
+  sink: z_min
+  temperature: 293.15
+  absorbing_layer: 0
+  contacts:
+    terminal:
+      body: Anode
+      surface: true
+    ground:
+      body: Cathode
+      surface: true
+  compute: cpu
+  wavelength_micrometers: 1
+studies:
+- id: lab-capacitive-fingerprint-pixel
+  hint: Compare stored energy with peak field as the applied voltage increases.
+  order: 337
+  plan:
+    version: 1
+    title: Capacitive fingerprint pixel · voltage
+    method: Sweep
+    axes:
+    - key: voltage
+      low: 0.25
+      high: 2
+      count: 8
+      spacing: Linear
+    metric: Stored energy (J)
+    monitors:
+    - Peak |Electric field| (V/m)
+    goal: Minimize
+    target: 0
+    constraint: ''
+    direction: ≤
+    limit: 35000
+    seed: 42
+    draws: 12
+    plots:
+    - kind: Line
+      x: voltage
+      y: Stored energy (J)
+      widget: Model
+    - kind: Line
+      x: voltage
+      y: Stored energy (J)
+    - kind: Line
+      x: voltage
+      y: Stored energy (J)
+      widget: Model
+      view:
+        mode: Field
+        camera: iso
+        overlay: false
+        field: Potential
+        display: Slice
+        axis: 2
+        position: 0.52
+    - kind: Line
+      x: voltage
+      y: Peak |Electric field| (V/m)
+    layout: Grid
+refinement:
+  quantity: Stored energy (J)
+  levels:
+  - grid:
+    - 16
+    - 12
+    - 3
+    cells: 13392
+    value: 1.8343349532662811e-13
+  - grid:
+    - 22
+    - 16
+    - 4
+    cells: 20790
+    value: 1.8308916088192135e-13
+  - grid:
+    - 28
+    - 20
+    - 5
+    cells: 44100
+    value: 1.766894468078712e-13

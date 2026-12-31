@@ -40,7 +40,7 @@ Issues = "https://github.com/MartinPdeS/OptiFEM-Studio/issues"
 packages = ["optifem_studio"]
 
 [tool.setuptools.package-data]
-optifem_studio = ["assets/*", "assets/gallery/*", "materials.json", "limits.json", "archive.json"]
+optifem_studio = ["assets/*", "assets/gallery/*", "physics.json", "materials.json", "limits.json", "archive.json", "hardware.json", "study_preview.json"]
 
 [dependency-groups]
 readme = ["martinpdes-maintenance==0.2.9"]

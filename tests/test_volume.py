@@ -82,7 +82,7 @@ def test_joule_volume(volume):
     np.testing.assert_allclose(fields[1]["values"], 5e5, rtol=1e-10)
 
 
-def test_construction(volume):
+def test_construction(volume, monkeypatch):
     """Check extrusion, subtraction, material ordering and the interactive budget."""
     solid = dict(
         kind="extrusion",
@@ -102,6 +102,7 @@ def test_construction(volume):
     assert np.any(masks == 3)
     np.testing.assert_array_equal(perforated["labels"], masks == 1)
     assert 0 < np.dot(perforated["volumes"], perforated["labels"]) < original
+    monkeypatch.setattr("optifem_studio.volume.available_memory", lambda: (1024, False))
     volume["grid"] = [48, 48, 48]
     with pytest.raises(ValueError, match="Reduce"):
         calculate(project=volume, solve=True)
@@ -122,8 +123,10 @@ def test_large_guide_budget(volume, monkeypatch):
     monkeypatch.setattr("optifem_studio.volume.available_memory", lambda: (8000, False))
     volume.update(physics="wave", size=[0.3, 0.25, 1], wavelength=1, pml=0, grid=[10, 10, 28], linearSolver="matrix_free")
     assert len(calculate(project=volume, solve=False)["cells"]) == 16800
-    with pytest.raises(ValueError,match="bricks"):
-        calculate(project=volume | {"linearSolver":"direct"}, solve=False)
+    direct = calculate(project=volume | {"linearSolver":"direct"}, solve=False)
+    assert direct["tetrahedronLimit"] >= len(direct["cells"]) == 16800
+    with pytest.raises(ValueError, match="Automatic"):
+        calculate(project=volume | {"linearSolver":"direct", "ramPercent":20}, solve=False)
     monkeypatch.setattr("optifem_studio.volume.available_memory", lambda: (512, False))
     with pytest.raises(ValueError,match="memory allowance"):
         calculate(project=volume, solve=False)
@@ -172,7 +175,7 @@ def test_boolean_materials(volume):
     np.testing.assert_allclose(measures, [24 - 1.7**3, 1.7**3 - 1.3**3 + 0.6**3, 1.3**3 - 0.6**3])
 
 
-def test_sphere_refinement(volume):
+def test_sphere_refinement(volume, monkeypatch):
     """Measure geometric convergence against the analytical sphere volume."""
     sphere = dict(kind="sphere", center=[0, 0, 0], size=[1.6] * 3, op="layer", mat=volume["bg"])
     volume["items"] = [sphere]
@@ -184,7 +187,9 @@ def test_sphere_refinement(volume):
     assert errors[1] < errors[0]
     assert errors[1] < 0.05
     sphere["meshSize"] = 1e-6
-    with pytest.raises(ValueError, match="100,000"):
+    # 40% of 1280 MiB, minus 128 MiB reserved, allows 49,152 cells at 8 KiB each.
+    monkeypatch.setattr("optifem_studio.volume.available_memory", lambda: (1280, False))
+    with pytest.raises(ValueError, match="49,152 tetrahedra"):
         calculate(project=volume, solve=False)
 
 
@@ -261,7 +266,8 @@ def test_feedback_and_heat_balance(volume):
     fixed = calculate(project=dict(volume, feedback=0.004, bg=dict(volume["bg"], alpha=0)), solve=True)
     assert dict(fixed["metrics"])["Joule power (W)"] == pytest.approx(dict(initial["metrics"])["Joule power (W)"])
     assert result["heatImbalance"] < 1e-6
-    assert dict(result["metrics"])["Temperature defect (K)"] <= 1e-4
+    assert len(result["temperatureDefects"]) == dict(result["metrics"])["Feedback iterations"]
+    assert result["temperatureDefects"][-1] == dict(result["metrics"])["Temperature defect (K)"] <= 1e-4
     assert dict(result["metrics"])["Joule power (W)"] < dict(initial["metrics"])["Joule power (W)"]
 
 
@@ -463,7 +469,7 @@ def test_large_steady_budget(volume, monkeypatch):
         calculate(project=volume, solve=True)
     preview = calculate(project=dict(volume,ramPercent=70),solve=False)
     assert preview["tetrahedronLimit"] == (1024*70//100-128)*256
-    with pytest.raises(ValueError, match="bricks"):
+    with pytest.raises(ValueError, match="memory allowance|scalar budget"):
         calculate(project=dict(volume, compute="direct"), solve=False)
 
 
@@ -1009,6 +1015,9 @@ def test_tetrahedral_flow(volume):
     metrics = dict(calculate(project=volume,solve=True)["metrics"])
     assert metrics["Peak viscosity ratio"] > 1
     assert "Inflow (m³/s)" not in metrics
+    volume["fluid"].update(model="sst", duration=0.0001)
+    metrics = dict(calculate(project=volume,solve=True)["metrics"])
+    assert metrics["Peak viscosity ratio"] > 1
 
 
 @pytest.mark.parametrize("tolerance", [None, .05])
@@ -1219,3 +1228,32 @@ def test_wave_residual(volume, monkeypatch):
     report = refine_study(project=volume, quantity="Transmission", tolerance=5, levels=3)["data"]["refinement"]
     assert not report["passed"]
     assert report["history"][1]["residual"] == pytest.approx(0.06)
+
+@pytest.mark.parametrize("options", [
+    {"compute": "direct"}, {"compute": "metal"}, {"compute": "cuda"},
+    {"physics": "solid", "solid": {}}, {"physics": "fluid"},
+    {"physics": "wave", "linearSolver": "direct", "pml": 0},
+])
+def test_volume_ram_share(volume, monkeypatch, options):
+    """Changing the allowance alone preserves the fitted mesh across solver families."""
+    monkeypatch.setattr("optifem_studio.volume.available_memory", lambda: (8192, False))
+    volume.update(options, grid=[50, 2, 2])
+    low, high = [calculate(project=dict(volume, ramPercent=n), solve=False) for n in (40, 80)]
+    assert low["meshId"] == high["meshId"]
+    assert low["tetrahedronLimit"] < high["tetrahedronLimit"]
+    assert low["planningMiB"] == high["planningMiB"] <= low["budgetMiB"]
+    assert high["limitReason"] == "available RAM"
+
+
+def test_volume_caps(volume, monkeypatch):
+    """Explain a plateau when the deployment or a coupled solver sets the limit."""
+    monkeypatch.setattr("optifem_studio.volume.available_memory", lambda: (8192, False))
+    coupled = calculate(project=dict(volume, compute="cpu", structural={}), solve=False)
+    assert coupled["tetrahedronLimit"] == 120000
+    assert coupled["limitReason"] == "Thermal expansion"
+    monkeypatch.setenv("OPTIFEM_MAX_MEMORY_MIB", "512")
+    for share in (40, 80):
+        mesh = calculate(project=dict(volume, compute="cpu", ramPercent=share), solve=False)
+        assert mesh["limitReason"] == "Server RAM cap"
+        assert mesh["budgetMiB"] == 512
+        assert mesh["tetrahedronLimit"] == (512 - 128) * 256

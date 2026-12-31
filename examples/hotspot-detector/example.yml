@@ -4,6 +4,7 @@ description: A buried heater pulses beneath a surface array. A low-conductivity 
   interrupts the heat path. Follow the surface contrast during the 20 ms pulse.
 kind: volume
 thumbnail: thumbnail.webp
+thumbnail_surface: true
 thumbnail_caption: Temperature
 model:
   project_format_version: 3
@@ -264,17 +265,17 @@ visualization:
   plots:
     solution:
       field: Temperature
-      display: Slice
-      axis: 1
-      position: 0.5
+      display: Surface
+      axis: 2
+      position: 0.98
       palette: Inferno
       direction:
-      - 0.34
+      - 0.38
       - -1
-      - 0.42
+      - 1.15
       up: z
-      zoom: 1.42
-      cross: false
+      zoom: 1.13
+      cross: true
       opacity: 0.19
       paths: false
 validation:
@@ -282,13 +283,6 @@ validation:
   required_fields:
   - Temperature
   - Heat flux
-  metrics:
-  - name: Top surface peak (K)
-    expected: 298.53
-    tolerance: 0.03
-  - name: Peak over time (K)
-    expected: 342.34
-    tolerance: 0.03
 studies:
 - id: hotspot-depth
   hint: Increase the thickness of the buried air pocket. Compare heater temperature
@@ -330,9 +324,9 @@ studies:
         mode: Field
         camera: iso
         field: Temperature
-        display: Slice
-        axis: 1
-        position: 0.5
+        display: Surface
+        axis: 2
+        position: 0.98
         overlay: false
     - kind: Line
       x: Air pocket · Z

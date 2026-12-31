@@ -1,3 +1,4 @@
+import routing from "./rover-routing.json";
 import { StreamSeeds, type SeedOptions } from "./streamlines";
 import { meshAppearance, shellOpacity } from "../vendor/scientific-studio";
 import studyLimits from "../../optifem_studio/limits.json";
@@ -21,10 +22,10 @@ const skins = new WeakMap<VolumeResult, { triangles: number[][]; exterior: numbe
 // The result is immutable. Reuse connectivity across selections, and keep
 // at most one full mesh representation per result in the run history.
 const displayedMesh = new WeakMap<VolumeResult, {
-  poor: number[][]; flaggedCells: number[]; kind: string; faces: number[][]; solid: number[][]; wire: Vec[]; background: Vec[];
+  poor: number[][]; flaggedCells: number[]; kind: string; faces: number[][]; solid: number[][]; background: Vec[];
 }>();
 const shells = new WeakMap<VolumeResult, number[][]>();
-const lattices = new WeakMap<VolumeResult, { values: number[]; dimensions: Vec; samples: Float32Array }>();
+const lattices = new WeakMap<VolumeResult, { values: number[]; corner?: DisplayField["corner"]; dimensions: Vec; samples: Float32Array }>();
 
 // Intersect the actual tetrahedra. In the two-against-two case the
 // crossings form a quad, ordered around its perimeter.
@@ -88,7 +89,9 @@ export function volumeFigure(
     local: boolean;
     revision: number;
     quality: string;
+    latticeMinimum?: number;
     meshView?: string;
+    revealPoor?: boolean;
     range?: number[];
     thresholdRange?: [number,number];
     log: boolean;
@@ -102,6 +105,7 @@ export function volumeFigure(
     arrows: number;
     ghost?: boolean;
     shellOpacity?: number;
+    shellBehind?: boolean;
     nestedLevels?: boolean;
     crop?: Crop;
     normal?: Vec;
@@ -114,12 +118,18 @@ export function volumeFigure(
 
   const round = view === "Surface" && (field?.corner || options.overlay) ? [] : roundLayers(p);
   const surfaceView = view === "Surface";
+  if (surfaceView && p.hardware==="rover") {
+    const traces: Vec[]=[];
+    for(const [x,y,u,v] of routing) traces.push([x,y,0],[u,v,0],[NaN,NaN,NaN]);
+    data.push({type:"lines",points:traces,line:{width:1,color:ink},opacity:.35});
+  }
   const size = Math.max(...p.size);
   const corners = Array.from({ length: 8 }, (_, i) => p.size.map((s, k) => s * (((i >> k) & 1) - 0.5)) as Vec);
   const edges: Vec[] = [];
   for (let i = 0; i < 8; i++)
     for (let d = 0; d < 3; d++) if (!(i & (1 << d))) edges.push(corners[i], corners[i | (1 << d)], [NaN, NaN, NaN]);
-  if (options.frame)
+  const objectOnly = view === "Mesh" && !!p.windTunnel && options.meshView === "Object";
+  if (options.frame && !objectOnly)
     data.push({
       type: "lines",
       points: edges,
@@ -166,8 +176,18 @@ export function volumeFigure(
   const deformObjects = view === "Deformation" && layers.length > 0 && p.structural?.regionExpansion === undefined;
   const showShell = view === "Wavefield" || (view === "Streamlines" ? options.ghost !== false :
     (view === "Slice" || view === "Isosurface") && options.ghost);
-  let contextShell;
-  if (deformObjects || (showShell && labels?.length)) {
+  let contextShell: import("./geometryShell").Shell | undefined;
+  // The box and the inner no-slip wall are both exterior faces of the fluid.
+  // Reverse the latter so normals point away from the motorcycle.
+  let obstacle: number[][] | undefined;
+  if (p.windTunnel) {
+    const faces = shells.get(r) ?? meshFaces(r, () => 1);
+    shells.set(r,faces);
+    obstacle=faces.filter(face=>face.slice(0,3).every(i=>
+      points[i].every((x,k)=>Math.abs(x)<p.size[k]/2-1e-6)
+    )).map(([a,b,c,...rest])=>[a,c,b,...rest]);
+    if (showShell) contextShell={points,triangles:obstacle,light,opacity:options.shellOpacity ?? .45};
+  } else if (deformObjects || (showShell && labels?.length)) {
     let skin = skins.get(r);
     if (!skin) {
       const triangles = meshFaces(r, (i) => labels[i] || -1);
@@ -235,29 +255,32 @@ export function volumeFigure(
       });
     });
   }
+  const foregroundMesh:number[]=[];
   function addMesh(wire: Vec[]) {
+    if(view==="Slice" && contextShell && options.shellBehind) foregroundMesh.push(data.length);
     data.push({ type: "lines", line: { width: 1, color: options.meshColor ?? ink }, opacity: options.meshOpacity ?? meshAppearance(light).meshOpacity, points: wire });
   }
   let flaggedCells: number[] = [];
   let shell: number[][] = [];
   const whole = view === "Mesh" && options.meshView !== "Section";
   const elements = options.quality === "wire";
-  const kind = elements ? options.meshView === "Solids" ? "parts-only" : "parts" : options.meshView === "Solids" ? "solid" : "domain";
+  const partsOnly = whole && (objectOnly || options.meshView === "Solids");
+  const kind = objectOnly ? "obstacle" : elements ? partsOnly ? "parts-only" : "parts" : partsOnly ? "solid" : "domain";
   let topology = whole ? displayedMesh.get(r) : undefined;
   if (whole && topology?.kind !== kind) {
-    const faces = meshFaces(r, c => elements ? labels[c] : kind === "solid" && !labels[c] ? -1 : 1);
-    const solid = elements ? faces.filter(f => f[3] !== 0) : faces;
-    // Expose interior slivers through the surrounding solids. Only build the
-    // exterior of the flagged cells, and reuse it while rotating the mesh.
+    const faces = objectOnly ? obstacle! : meshFaces(r, c => elements ? labels[c] : kind === "solid" && !labels[c] ? -1 : 1);
+    const solid = elements && !objectOnly ? faces.filter(f => f[3] !== 0) : faces;
+    // The diagnostic layer is independent of the depth-writing part surfaces.
     const poor = elements && r.quality.minimum < studyLimits.poorQuality
-      ? meshFaces(r, i => {
-          if (r.ratios[i] >= studyLimits.poorQuality || (options.meshView === "Solids" && !labels[i])) return -1;
+      ? objectOnly ? faces.filter(face => r.ratios[face[4]] < studyLimits.poorQuality) : meshFaces(r, i => {
+          if (r.ratios[i] >= studyLimits.poorQuality || (partsOnly && !labels[i])) return -1;
           flaggedCells.push(i);
           return 1;
         })
       : [];
-    topology = {kind, faces, solid, poor, flaggedCells, wire:meshEdges(points,solid),
-      background:elements ? meshEdges(points,faces.filter(f => !f[3])) : []};
+    if (objectOnly) flaggedCells = [...new Set(poor.map(face => face[4]))];
+    topology = {kind, faces, solid, poor, flaggedCells,
+      background:elements && !partsOnly ? meshEdges(points,faces.filter(f => !f[3])) : []};
     displayedMesh.set(r,topology);
   }
   const faces = topology?.faces ?? [];
@@ -277,8 +300,8 @@ export function volumeFigure(
       shell = shells.get(r) ?? meshFaces(r, () => 1);
       shells.set(r, shell);
     }
-  } else if ((geometry && elements) || surfaceView) {
-    const surface = topology
+  } else if ((geometry && elements && (view !== "Mesh" || whole)) || surfaceView) {
+    const surface = surfaceView && obstacle ? obstacle : topology
       ? topology.solid
       : meshFaces(r, (c) => {
           if (surfaceView && !layers.length) return 1;
@@ -297,13 +320,15 @@ export function volumeFigure(
         intensity: indices.map((node, i) => corner(surface[Math.floor(i / 3)][4], node)),
         scale,
       });
+    } else if (objectOnly && surface.length) {
+      data.push({type:"surface",name:"Motorcycle wall",points,triangles:surface,color:"#86b5d8"});
     } else if (geometry && surface.length) {
       // A material can contain several independently refinable primitives.
       // Compare both cells at the interface so even a removed bore is pickable.
       const bases = layers.map(layer => p.items.indexOf(layer));
       const parts = new Map<number, number[][]>();
       for (const face of surface) {
-        const base = bases[face[3] - 1];
+        const base = p.fittedRegions ? face[3] - 1 : bases[face[3] - 1];
         let item = base;
         if (r.primitiveBits && view === "Mesh") {
           const inside = r.primitiveBits[face[4]];
@@ -325,11 +350,11 @@ export function volumeFigure(
         data.push({
           type: "surface",
           meta: item,
-          name: p.items[item].name,
+          name: (p.fittedRegions ?? p.items)[item].name,
           points: nodes.map((n) => points[n]),
           triangles: part.map((f) => f.slice(0, 3).map((n) => indices.get(n)!)),
           color: item === selected ? "#f6b95e" : tints?.[item] ?? color((part[0][3] - 1) * 2),
-          opacity: whole && !topology?.poor.length ? 1 : 0.28,
+          opacity: whole ? 1 : 0.28,
         });
       }
     } else if (surface.length)
@@ -337,6 +362,7 @@ export function volumeFigure(
         type: "surface",
         points: points,
         triangles: surface,
+        relief: r.heatedVolume !== undefined,
         scale,
         intensity: values,
       });
@@ -348,27 +374,40 @@ export function volumeFigure(
           vertices: points,
           intensity: [],
           owners: elements ? [] : faces.map((f) => f[4]),
-          wire: topology.wire,
+          wire: [],
         }
       : (cut = view === "Clip" && options.crop
           ? boxSection(r, values, options.crop, field?.corner)
           : section(r, values, axis, plane, position === 0, shell, field?.corner, normal));
     if (view === "Mesh") {
+      if (!whole && elements && triangles.length) {
+        // Preserve the actual section polygons. The diagonal used to fill a
+        // four-sided intersection is not a tetrahedron edge.
+        const bases = layers.map(layer => p.items.indexOf(layer));
+        data.push({
+          type: "surface", points: vertices, triangles,
+          facecolor: owners.map(i => {
+            if (r.ratios[i] < studyLimits.poorQuality) return "#ff4056";
+            const label = labels[i];
+            if (!label) return light ? "#e1e9f1" : "#889db2";
+            return (p.fittedRegions ? label - 1 : bases[label-1]) === selected ? "#f6b95e" : color((label-1)*2);
+          }),
+        });
+      }
       if (elements && r.quality.minimum < studyLimits.poorQuality) {
         // A section can intersect a tetrahedron in two triangles.
         flaggedCells = topology ? topology.flaggedCells : [...new Set(owners.filter(i => r.ratios[i] < studyLimits.poorQuality))];
-        const flagged = topology ? topology.poor : triangles.filter((_, i) => r.ratios[owners[i]] < studyLimits.poorQuality);
-        if (flagged.length) data.push({
-          type: "surface", points: vertices, triangles: flagged, color: "#ff4056", name: "Low quality",
+        if (topology?.poor.length) data.push({
+          type: "surface", points: vertices, triangles: topology.poor, color: "#ff4056", name: "Low quality",
         });
       }
-      if (topology && elements && options.meshView !== "Solids") {
+      if (topology && elements && !partsOnly) {
         const domain = topology.background;
         if (domain.length)
           data.push({
             type: "lines",
             line: { width: 1.2, color: ink },
-            opacity: topology.solid.length ? 0.19 : 0.65,
+            opacity: topology.solid.length ? 0.075 : 0.65,
             points: domain,
           });
       }
@@ -402,8 +441,8 @@ export function volumeFigure(
       if (wire.length)
         data.push({
           type: "lines",
-          line: { width: whole ? 2.4 : 1.3, color: whole ? "#102339" : ink },
-          opacity: whole ? 1 : elements ? 0.72 : 0.35,
+          line: { width: 1.3, color: elements ? "#102339" : ink },
+          opacity: elements ? 0.82 : 0.35,
           points: wire,
         });
     } else {
@@ -549,18 +588,19 @@ export function volumeFigure(
         if(surface.triangles.length) data.push({type:"surface",...surface,relief:true,opacity:offsets.length===1?1:[0.18,0.42,1][offset+1],intensity:surface.points.map(()=>value),scale});
       }
     } else {
+      const minimum=options.latticeMinimum??28;
+      const dimensions=grid.map(n=>Math.max(minimum,n)+1) as Vec;
       let sampled = lattices.get(r);
-      if (!sampled || sampled.values !== values) {
-        const dimensions = grid.map((n) => Math.max(28, n) + 1) as Vec;
+      if (!sampled || sampled.values !== values || sampled.corner !== field?.corner || dimensions.some((n,k)=>sampled!.dimensions[k]!==n)) {
         const [nx, ny, nz] = dimensions;
         const samples = new Float32Array(nx * ny * nz);
         for (let z = 0; z < nz; z++)
           for (let y = 0; y < ny; y++)
             for (let x = 0; x < nx; x++) {
               const pt = [x, y, z].map((v, k) => p.size[k] * (v / (dimensions[k] - 1) - 0.5)) as Vec;
-              samples[x + nx * (y + ny * z)] = interpolate(r, values, pt);
+              samples[x + nx * (y + ny * z)] = interpolate(r, values, pt, field?.corner);
             }
-        sampled = { values, dimensions, samples };
+        sampled = { values, corner:field?.corner, dimensions, samples };
         lattices.set(r, sampled);
       }
       data.push({ type: "volume", dimensions: sampled.dimensions, samples: sampled.samples, transfer:options.transfer, threshold, scale, plane: normal ? [...normal,-plane] : undefined });
@@ -597,7 +637,7 @@ export function volumeFigure(
         for (let k = 0; k < 3; k++) velocity[j][k] += vectors[i][k] * r.volumes[i];
       }),
     );
-    const step = Math.min(...p.size.map((s, i) => s / grid[i])) * 0.35;
+    const step = Math.min(...p.size.map((s, i) => s / grid[i])) * (p.windTunnel ? .08 : .35);
     const paths: Vec[] = [],
       colors: number[] = [];
     const cutoff = Math.max(1e-10,options.seeding?.minimum ?? 0)*peak;
@@ -637,11 +677,14 @@ export function volumeFigure(
       opacity: layeredFlow ? 0.66 : 1,
     });
   }
-  const marks: {at:Vec;text:string;contour?:boolean}[] = geometry || view==="Deformation" ? [] : probes.map((at, i) => ({ at, text: String(i + 1) }));
+  const marks: {at:Vec;text:string;contour?:boolean;reading?:string}[] = geometry || view==="Deformation" ? [] : probes.map((at, i) => {
+    const value=field && i===probes.length-1 ? interpolate(r,field.values,at,field.corner) : undefined;
+    return {at,text:String(i+1),reading:field && value!==undefined && Number.isFinite(value) ? formatQuantity(value,field.unit,5) : undefined};
+  });
   if (field && !geometry && high > low && (options.showMax ?? defaultMaximumMarker(view, field.name))) {
     const peak = extremePoint(r, field, high);
     if (peak) marks.push({ at: peak, text: "Max · " + Number(high.toPrecision(5)) + " " + field.unit });
   }
   for(const [iso,at] of labelsByValue)marks.push({at,text:formatQuantity(iso,field?.unit??"",4),contour:true});
-  return { data, lineSource:scalarLines ? flux?.name : undefined, contextShell, deformationMesh, marks, flaggedCells, domain: p.size, grid: options.grid, ink, cut, trajectories, scaleFactor:scale.scaleFactor, palette, bottom, top, plane };
+  return { obstacle, data, foregroundMesh, meshView:view==="Mesh", meshEdges:whole, revealPoor:whole && options.revealPoor, lineSource:scalarLines ? flux?.name : undefined, contextShell, deformationMesh, marks, flaggedCells, domain: p.size, grid: options.grid, ink, cut, trajectories, scaleFactor:scale.scaleFactor, palette, bottom, top, plane };
 }

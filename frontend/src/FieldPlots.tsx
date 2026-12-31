@@ -1,5 +1,5 @@
 import { ScientificPlot } from "../vendor/scientific-studio/plots";
-import { ViewportToolbar } from "../vendor/scientific-studio/components";
+import { ViewportToolbar } from "./StudioControls";
 import { useLayoutEffect, useMemo, useRef, useState, useId } from "react";
 import { StudioCamera } from "../vendor/scientific-renderer";
 import { SceneView, type SceneData } from "./SceneView";
