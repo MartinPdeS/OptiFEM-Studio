@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.45.3] - 2026-12-31
+
 - Follow heat from the combustor and turbine into 28 blade cooling passages and the shaft in the cutaway turbofan. Edit fluid temperatures and film coefficients, inspect heat balance and animate thermal expansion.
 - Explain illustrative deformation playback in hover help and keep recorded displacement labels for time histories.
 
@@ -543,7 +545,8 @@
 - Extract the browser workspace and local server from OptiFEM v0.12.0.
 - Add an independent launcher, application wheel and end-to-end checks.
 
-[Unreleased]: https://github.com/MartinPdeS/OptiFEM-Studio/compare/v0.45.2...HEAD
+[Unreleased]: https://github.com/MartinPdeS/OptiFEM-Studio/compare/v0.45.3...HEAD
+[0.45.3]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.45.3
 [0.45.2]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.45.2
 [0.45.1]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.45.1
 [0.45.0]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.45.0
