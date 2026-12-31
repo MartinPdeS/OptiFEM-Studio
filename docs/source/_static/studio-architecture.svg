@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1080" height="570" viewBox="0 0 1080 570" role="img" aria-labelledby="title description">
   <title id="title">How OptiFEM Studio runs a study</title>
-  <desc id="description">The browser scheduler checks saved samples in IndexedDB. A miss goes through the local server and Python worker to OptiFEM. Results return to the scheduler for checkpointing. The workspace reads measurements and loads fields as needed.</desc>
+  <desc id="description">The browser scheduler checks saved samples in IndexedDB. A miss goes through the local server and Python worker to OptiFEM. Results return to the scheduler for checkpointing. Fixed designs can also run through the local SQLite queue and return a results table. The workspace reads measurements and loads fields as needed.</desc>
   <defs>
     <marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto-start-reverse"><path d="M0 0L8 4L0 8Z" fill="#365576"/></marker>
     <marker id="reuse" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto-start-reverse"><path d="M0 0L8 4L0 8Z" fill="#007668"/></marker>
@@ -28,10 +28,10 @@
     <rect x="410" y="70" width="260" height="126" rx="12" class="card"/>
     <text x="540" y="105" class="heading">Run scheduler</text>
     <text x="540" y="138" class="detail">Frozen plan and queue</text>
-    <text x="540" y="165" class="detail">Sample reuse checks</text>
+    <text x="540" y="165" class="detail">Exact sample lookup</text>
     <rect x="784" y="70" width="260" height="126" rx="12" fill="#fff" stroke="#52a99d" stroke-width="1.5"/>
     <text x="914" y="105" class="heading green">Study storage</text>
-    <text x="914" y="138" class="detail">IndexedDB checkpoints</text>
+    <text x="914" y="138" class="detail">Indexed readings</text>
     <text x="914" y="165" class="detail">Shared mesh cache</text>
     <path d="M296 114H407" class="link"/><path d="M410 160H299" class="link"/>
     <text x="353" y="103" class="label">Plan</text>
@@ -51,11 +51,13 @@
     <text x="540" y="506" class="detail">Result reduction</text>
     <rect x="784" y="410" width="260" height="124" rx="12" class="card"/>
     <text x="914" y="446" class="heading">Local server</text>
-    <text x="914" y="479" class="detail">FastAPI and WebSocket</text>
+    <text x="914" y="479" class="detail">SQLite job queue</text>
     <text x="914" y="506" class="detail">Worker allocation</text>
     <path d="M410 471H299" marker-start="url(#arrow)" class="link"/><path d="M784 471H673" marker-start="url(#arrow)" class="link"/>
     <text x="353" y="458" class="label">Solve</text>
     <text x="727" y="458" class="label">Job</text>
+    <path d="M166 196V252H1008V407" class="link"/>
+    <text x="378" y="238" class="label">Background · submit fixed design or retrieve results</text>
     <path d="M640 196V290H963V407" class="link"/>
     <path d="M865 410V333H566V199" class="link"/>
     <text x="797" y="277" class="label">Miss · submit sample</text>

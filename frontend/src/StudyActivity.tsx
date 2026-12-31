@@ -87,6 +87,19 @@ export function StudyActivity({
     return { failed, unchecked };
   }, [rows, plan.verify, plan.checks]);
   const numericalFailures = useMemo(()=>rows.filter(r=>r.metrics["Numerical checks"]===0).length,[rows]);
+  const distribution = useMemo(() => {
+    if (plan.method !== "Monte Carlo" || rows.length < 2) return;
+    let mean = 0, m2 = 0;
+    for (const [i, row] of rows.entries()) {
+      const value = row.metrics[plan.metric];
+      if (!Number.isFinite(value)) return;
+      const delta = value - mean;
+      mean += delta / (i + 1);
+      m2 += delta * (value - mean);
+    }
+    const sd = Math.sqrt(m2 / (rows.length - 1));
+    return Number.isFinite(sd) ? { mean, sd } : undefined;
+  }, [plan.method, plan.metric, rows]);
   const attention = !!(problems.length || failed.length || unchecked || numericalFailures);
   const status = stage
     ? stage.split(" · ")[0]
@@ -154,6 +167,14 @@ export function StudyActivity({
                 <strong>{run.plan.title} · {run.state}</strong>
                 <p>{run.count} / {run.total} · {run.plan.workers??1} requested workers · {run.reused??0} reused · {numeric(run.elapsed/1000,4)} s elapsed</p>
                 {run.error&&<p role="alert">{run.error}</p>}
+                {run.timing && <details>
+                  <summary>Browser timings · {numeric(run.elapsed / 1000, 4)} s active</summary>
+                  <p>Queue and startup {numeric(run.timing.queueMs, 4)} ms ·
+                    Lookup {numeric(run.timing.lookupMs, 4)} ms ·
+                    Solve round trips {numeric(run.timing.requestMs, 4)} ms ·
+                    Checkpoint writes {numeric(run.timing.checkpointMs, 4)} ms</p>
+                  <small>Round trips include solver and delivery. Parallel samples overlap. Saved totals exclude the final write.</small>
+                </details>}
                 {run.performance && <details>
                   <summary>Performance · {run.performance.profiled} profiled samples</summary>
                   <p>Solver {numeric(run.performance.executionMs, 5)} ms ·
@@ -201,6 +222,14 @@ export function StudyActivity({
               ))}
               {numericalFailures>0 && <section className="diagnostic-issue">
                 Review numerical limits for {numericalFailures} samples. Design limits are checked separately.
+              </section>}
+              {distribution && <section>
+                <strong>Sample spread · {plan.metric}</strong>
+                <p>{rows.length} readings · Mean {numeric(distribution.mean, 6)} ·
+                  Sample SD {numeric(distribution.sd, 5)}</p>
+                {plan.strategy !== "Sobol" && plan.strategy !== "Latin hypercube" &&
+                  <p>Standard error of the mean {numeric(distribution.sd / Math.sqrt(rows.length), 5)} assuming independent draws.</p>}
+                <small>Describes the sampled inputs. Mesh and model errors are separate.</small>
               </section>}
               {checksEnabled && (
                 <section className={failed.length || unchecked ? "diagnostic-issue" : ""}>

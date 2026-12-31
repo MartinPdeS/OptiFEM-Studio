@@ -1,3 +1,4 @@
+import { BackgroundStudies } from "./BackgroundStudies";
 import { About } from "./About";
 import { StartRun, StudyTabs, ThemeButton, useStudioLight } from "../vendor/scientific-studio/components";
 import { StudyInspector } from "./StudyInspector";
@@ -148,6 +149,7 @@ export function StudyBuilder({
   }
   const [setup, showSetup] = useState(true);
   const [defining, design] = useState(!!book || origin.format === "preset");
+  const [backgroundOpen, showBackground] = useState(false);
   const [tool, openTool] = useState<"Analyze samples" | "Python exchange">();
   const [managing, history] = useState(false);
   const [selected, select] = useState<RunSamples>();
@@ -243,7 +245,12 @@ export function StudyBuilder({
       : defining
         ? preview
         : [];
-  const [cursor, pick] = useState<number>();
+  const [cursor, setCursor] = useState<number>();
+  const picking = useRef<number | undefined>(undefined);
+  const pick = useMemo(() => (sample: number | undefined) => {
+    picking.current = sample === undefined ? undefined : performance.now();
+    setCursor(sample);
+  }, []);
   const index = rows.length ? Math.min(cursor ?? rows.length - 1, rows.length - 1) : 0;
 
   const [position, move] = useState<Readings>({});
@@ -339,12 +346,30 @@ export function StudyBuilder({
   const immediate = snapshot?.key === sampleKey ? snapshot.data :
     displayedRun && index === rows.length - 1 ? live?.data : undefined;
   const currentData: StudyData | undefined = immediate ?? (stored?.key === sampleKey ? stored.data : undefined);
+  const ahead = useRef<{ id: string; index: number; load: Promise<StudyData | undefined> } | undefined>(undefined);
+  const lastView = useRef<{ id: string; index: number } | undefined>(undefined);
   const loadingView = !!(active && runId && !immediate && stored?.key !== sampleKey);
   useEffect(() => {
+    const next = ahead.current;
+    ahead.current = undefined;
     if (!active || !runId || immediate) return;
     let cancelled = false;
-    savedView(runId,index).then(data => {
-      if (!cancelled) restoreView({key:sampleKey,data});
+    const direction = lastView.current?.id === runId && lastView.current.index > index ? -1 : 1;
+    lastView.current = { id: runId, index };
+    const predicted = next?.id === runId && next.index === index;
+    const start = performance.now();
+    const load = predicted ? next.load.then(d => d ?? savedView(runId,index)) : savedView(runId,index);
+    load.then(data => {
+      if (cancelled) return;
+      const label = predicted ? "studio.playback.predicted" : "studio.playback.read";
+      performance.clearMeasures(label);
+      performance.measure(label, {start});
+      restoreView({key:sampleKey,data});
+      const neighbor = index + direction;
+      if (data && displayedRun?.state === "Completed" && neighbor >= 0 && neighbor < displayedRun.count &&
+          viewBytes(data) <= 8 * 1024 ** 2) {
+        ahead.current = { id: runId, index: neighbor, load: savedView(runId,neighbor).catch(() => undefined) };
+      }
     }, () => {
       if (!cancelled) {
         restoreView({key:sampleKey});
@@ -353,6 +378,19 @@ export function StudyBuilder({
     });
     return () => { cancelled = true; };
   },[runId,index,sampleKey,immediate,active]);
+  useEffect(() => {
+    const start = picking.current;
+    if (start === undefined || loadingView || !active) return;
+    let frame = requestAnimationFrame(() => {
+      frame = requestAnimationFrame(() => {
+        if (picking.current !== start) return;
+        picking.current = undefined;
+        performance.clearMeasures("studio.selection.frame");
+        performance.measure("studio.selection.frame", { start });
+      });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [sampleKey, loadingView, active]);
   const deltaData = useMemo(() => {
     if (!pinned || !currentData || !difference) return;
     const base = pinned.data;
@@ -882,6 +920,32 @@ export function StudyBuilder({
     {label:"Execution queue",run:()=>panel("Queue")},
     {label:"Diagnostics",run:()=>panel("Diagnostics")},
     {label:"Run history",run:()=>history(true)},
+    {label:"Background studies",run:()=>{play(false);openTool("Python exchange")},disabled:!!issue},
+    {label:"Branch from selected sample",disabled:!active || !!book || optimizing || source.format === "preset",run:()=>{
+      try {
+        const resolved = adapter.model({ ...plan.fixed, ...active.point });
+        const branch = studyAdapter(resolved, catalog);
+        const copy = newPlan(resolved, branch);
+        const axis = branch.axes.find(a => a.key === plan.axes[0].key);
+        if (axis && axis.key !== "$mesh") {
+          copy.method = "Sweep";
+          copy.axes = [defaultRange(axis)];
+        }
+        if (branch.metrics.includes(plan.metric)) copy.metric = plan.metric;
+        copy.title = plan.title.slice(0, 60) + " · sample " + (index + 1);
+        const checked = readPlan(JSON.stringify(copy), catalog);
+        reset();
+        move({});
+        identify(undefined);
+        describe("");
+        discover([]);
+        select(undefined);
+        compare(undefined);
+        switchTo(true);
+        edit(checked);
+        setExpanded([true, false]);
+      } catch (e) { fail((e as Error).message); }
+    }},
     {label:"Toggle selected sample",run:()=>mark(marked.includes(index)?marked.filter(i=>i!==index):[...marked,index]),disabled:!active},
     {label:"Set reference",run:()=>pin(index),disabled:!active},
     {label:"Save dashboard layout",run:()=>{
@@ -1107,7 +1171,7 @@ export function StudyBuilder({
               {label:"Explore", disabled:!rows.length, action:()=>{play(false);openTool("Analyze samples");},
                 help:"Inspect linked measurements, select a range and export figures."},
               {label:"Python", disabled:busy || !!issue, action:()=>{play(false);openTool("Python exchange");},
-                help:"Export resolved models or import a completed Python study."},
+                help:"Run a fixed design in the background, export models or import a Python study."},
               {label:"Runs", disabled:busy, action:()=>history(true)},
             ]}/>
             <div className="analysis-tools" data-count={rows.length}>
@@ -1167,6 +1231,10 @@ export function StudyBuilder({
       {managing && (
         <Sheet title="Runs" close={() => history(false)}>
           <div className="study-runs-panel">
+            <details open={backgroundOpen} onToggle={e => showBackground(e.currentTarget.open)}>
+              <summary>Background studies</summary>
+              {backgroundOpen && <BackgroundStudies />}
+            </details>
             <StudyRunsView
               source={draft.source}
               restrict={!!book || !!catalog}
@@ -1576,7 +1644,7 @@ export function StudyBuilder({
                       </select>
                     </label>
                   )}
-                  <label data-help="Look in the four latest compatible runs for samples with identical inputs and settings. Leave this off for timing measurements.">
+                  <label data-help="Look up matching samples across all compatible completed runs. Leave this off for timing measurements.">
                     <input
                       type="checkbox"
                       checked={!!plan.reuse}
@@ -1586,7 +1654,7 @@ export function StudyBuilder({
                   </label>
                   <small>
                     Runs continue in this tab after leaving Studies. Open Runs to recover saved readings.
-                    Closing this tab stops computation.
+                    For fixed designs, Python → Run in background can continue after closing this tab.
                   </small>
                 </details>
               </fieldset>

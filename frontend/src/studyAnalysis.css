@@ -180,3 +180,23 @@
     align-items: center;
   }
 }
+
+.server-studies,
+.server-studies article {
+  display: grid;
+  gap: 7px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.server-studies article {
+  border: 1px solid var(--line);
+  padding: 12px;
+  border-radius: 8px;
+}
+.server-studies progress {
+  width: 100%;
+  height: 6px;
+}
+.server-studies small {
+  color: var(--mute);
+}

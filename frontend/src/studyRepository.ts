@@ -19,12 +19,24 @@ export function clearMeshCache() {
 let opening: Promise<IDBDatabase> | undefined;
 async function database() {
   return (opening ??= new Promise<IDBDatabase>((resolve, reject) => {
-    const req = indexedDB.open("ofem-study-runs", 2);
+    const req = indexedDB.open("ofem-study-runs", 3);
     req.onupgradeneeded = (event) => {
-      req.result.createObjectStore("views", { keyPath: ["id", "index"] });
-      if (event.oldVersion > 0) return;
-      req.result.createObjectStore("runs", { keyPath: "id" });
-      req.result.createObjectStore("samples", { keyPath: ["id", "index"] });
+      if (event.oldVersion < 2) req.result.createObjectStore("views", { keyPath: ["id", "index"] });
+      if (!event.oldVersion) {
+        req.result.createObjectStore("runs", { keyPath: "id" });
+        req.result.createObjectStore("samples", { keyPath: ["id", "index"] });
+      }
+      const samples = req.transaction!.objectStore("samples");
+      samples.createIndex("coordinates", "coordinates");
+      // Backfill readings only. Field arrays live in a different store.
+      const scan = samples.openCursor();
+      scan.onsuccess = () => {
+        const row = scan.result;
+        if (!row) return;
+        const entry = row.value;
+        row.update({ ...entry, coordinates: JSON.stringify(entry.sample.point) });
+        row.continue();
+      };
     };
     req.onerror = () => {
       opening = undefined;
@@ -55,6 +67,26 @@ export async function readings(id: string): Promise<Sample[]> {
     const req = db.transaction("samples").objectStore("samples").getAll(sampleRange(id));
     req.onerror = () => reject(req.error);
     req.onsuccess = () => resolve(req.result.map((r: Entry) => r.sample));
+  });
+}
+
+// Inspect only keys for unrelated studies, even when many sweeps share a point.
+export async function matchingSamples(coordinates: string, priority: Map<string, number>): Promise<Entry[]> {
+  const db = await database();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction("samples");
+    const samples = tx.objectStore("samples");
+    const request = samples.index("coordinates").getAllKeys(coordinates);
+    const hits: Entry[] = [];
+    request.onsuccess = () => {
+      for (const key of request.result as [string, number][]) {
+        if (!priority.has(key[0])) continue;
+        const match = samples.get(key);
+        match.onsuccess = () => hits.push(match.result);
+      }
+    };
+    tx.onabort = () => reject(tx.error);
+    tx.oncomplete = () => resolve(hits.sort((a,b) => priority.get(a.id)! - priority.get(b.id)!));
   });
 }
 
@@ -151,7 +183,7 @@ export async function checkpoint(run: Run, entries: Entry[], remove = false) {
         records.put({ ...run, revision });
         const pending = new Set<string>();
         for (const { id, index, sample, data } of entries) {
-          samples.add({ id, index, sample });
+          samples.add({ id, index, sample, coordinates: JSON.stringify(sample.point) });
           if (!data) continue;
           const views = tx.objectStore("views");
           const geometry = data.profile?.geometry;

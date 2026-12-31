@@ -109,6 +109,23 @@ class Study:
             raise ValueError("Incompatible model and study")
         start = perf_counter()
         project = model.inputs()
+        # Browser workers and batch designs share one bounded solver cache per process.
+        # Release incompatible operators before allocating the next mesh.
+        if cache is not None and self.operation == "solve":
+            physics = project.get("physics")
+            if (
+                project.get("format") != 3 or physics not in ("heat", "joule", "current", "static")
+                or project.get("transient") or project.get("equations") or project.get("feedback") is not None
+                or project.get("compute", "direct") not in ("cpu", "direct", "schwarz")
+            ):
+                cache.clear()
+                cache = None
+            elif physics == "heat":
+                cache.pop("electricKey", None)
+                cache.pop("unitBias", None)
+            elif physics in ("current", "static"):
+                cache.pop("key", None)
+                cache.pop("heat", None)
         details = {}
         if self.operation == "inverse":
             from .inverse import inverse_report

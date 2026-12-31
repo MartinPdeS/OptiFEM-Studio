@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+- Run fixed designs on the local server, resume interrupted jobs and import checked results after closing the tab.
+- Index saved samples across compatible runs and preload neighboring fields during playback.
+- Inspect browser timings and Monte Carlo sample spread. Compare large scalar fields in a worker.
+- Reuse compatible steady transport systems in Python designs and optionally start an interactive worker at launch.
+
 ## [0.45.3] - 2026-12-31
 
 - Follow heat from the combustor and turbine into 28 blade cooling passages and the shaft in the cutaway turbofan. Edit fluid temperatures and film coefficients, inspect heat balance and animate thermal expansion.

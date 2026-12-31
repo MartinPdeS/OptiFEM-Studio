@@ -25,22 +25,9 @@ def checkpoint(data):
 def execute(*, request, cache, saved=None):
     """Emit one terminal result or error after any progress messages."""
     try:
-        # Do not keep a sparse factorization resident alongside an
-        # unrelated high-memory study on the same worker.
         model = request["project"]
-        if request["action"] != "mesh" and (
-            request["action"] != "solve" or not isinstance(model, dict) or model.get("format") != 3
-            or model.get("physics") not in ("heat", "joule", "current", "static") or model.get("transient") or model.get("equations")
-            or model.get("feedback") is not None or model.get("compute", "direct") not in ("cpu", "direct", "schwarz")
-        ):
+        if request["action"] not in ("mesh", "solve"):
             cache.clear()
-        elif request["action"] == "solve":
-            if model["physics"] == "heat":
-                cache.pop("electricKey", None)
-                cache.pop("unitBias", None)
-            elif model["physics"] in ("current", "static"):
-                cache.pop("key", None)
-                cache.pop("heat", None)
         if request["action"] == "flagship":
             from .flagships import export_study, run_flagship
 

@@ -73,11 +73,17 @@ def solve_archive(*, project: dict, output: Path, quantity: str | None = None, r
         Reuse a completed archive only when the submitted model, observable
         and runtime fingerprint match.
 
+
     Returns
     -------
     dict
         Numerical results including mesh, fields and metrics.
     """
+    return _solve_archive(project=project, output=output, quantity=quantity, resume=resume, cache=None)
+
+
+def _solve_archive(*, project, output, quantity, resume, cache):
+    """Keep process-local solver state private to one resolved design."""
     source = Model(project=project)
     study = Study() if quantity is None else Study("refine", quantity, project.get("adaptiveTarget", 1))
     if output.suffix.lower() != ".ofem":
@@ -116,7 +122,7 @@ def solve_archive(*, project: dict, output: Path, quantity: str | None = None, r
         ):
             raise ValueError("Missing batch fields or metrics. Choose a new revision directory.")
         return data
-    result = study.run(source)
+    result = study.run(source, cache=cache)
     project, data = result.model, result.data
     data["verification"] = result.verify()
     data["runtime"] = result.runtime

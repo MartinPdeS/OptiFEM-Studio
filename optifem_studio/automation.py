@@ -13,7 +13,7 @@ from uuid import uuid4
 import numpy as np
 
 from .environment import runtime_manifest
-from .batch import _read_archive, solve_archive
+from .batch import _read_archive, _solve_archive
 from ._formats import CONTRACT, DESIGN, PLAN_VERSION, RUN, TABLE
 from .execution import Model
 from .limits import setting
@@ -149,11 +149,12 @@ def run_design(design, directory, *, resume=False, progress=None):
     directory = Path(directory)
     directory.mkdir(exist_ok=True, parents=True)
     records = []
+    cache = {}
     start = perf_counter()
     for i, case in enumerate(cases, 1):
         output = directory / f"sample-{i:05d}.ofem"
         try:
-            data = solve_archive(project=case["model"], output=output, resume=resume)
+            data = _solve_archive(project=case["model"], output=output, quantity=None, resume=resume, cache=cache)
         except Exception as error:
             error.add_note(f"Sample {i}: {case['point']}")
             raise

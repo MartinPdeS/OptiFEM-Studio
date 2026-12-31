@@ -104,6 +104,24 @@ export function SceneView({
     };
     const viewport = mountViewport(root, { rig, size, comparison, perspective, afterDraw: positionTags });
     const { gl, canvas, scene, camera, draw, objects } = viewport;
+    // Bound fragment work during a drag on dense study surfaces. Keep the
+    // scientific mesh and picking coordinates intact and restore export quality.
+    let restoreResolution: ReturnType<typeof setTimeout> | undefined;
+    let dense = false;
+    const moving = () => {
+      if (!dense) return;
+      if (restoreResolution === undefined && gl.getPixelRatio() > 1) gl.setPixelRatio(1);
+      clearTimeout(restoreResolution);
+      restoreResolution = setTimeout(() => {
+        restoreResolution = undefined;
+        const ratio = displayRatio(root);
+        if (gl.getPixelRatio() !== ratio) {
+          gl.setPixelRatio(ratio);
+          draw();
+        }
+      }, 140);
+    };
+    canvas.addEventListener("wheel", moving, { passive: true });
     const framing = new ResizeObserver(()=>{
       // Reserve space above the two rows of mesh controls.
       const dock = fig.meshView && root.clientWidth > 640 ? Math.min(42, root.clientHeight * .06) : 0;
@@ -244,6 +262,8 @@ export function SceneView({
       viewport.clear();
       clearTags();
       const layers = next.data;
+      dense = !!root.closest(".study-builder") &&
+        layers.reduce((n, layer) => n + (layer.type === "surface" ? layer.triangles.length : 0), 0) >= 50000;
       scene.add(...guides);
       if (shell) scene.add(shell);
       const foreground=next.foregroundMesh?.length ? new T.Group() : undefined;
@@ -541,6 +561,7 @@ export function SceneView({
     canvas.onpointermove = e => {
       cancelAnimationFrame(pending);
       if (!e.buttons) pending = requestAnimationFrame(()=>inspectPointer(e));
+      else moving();
     };
     canvas.onpointerleave = () => {cancelAnimationFrame(pending);tooltip.hidden=true;sampleAt(root)};
     return () => {
@@ -549,6 +570,8 @@ export function SceneView({
       root.onpointermove = root.onpointerup = root.onlostpointercapture = null;
       cancelAnimationFrame(animation);
       framing.disconnect();
+      clearTimeout(restoreResolution);
+      canvas.removeEventListener("wheel", moving);
       shell?.dispose();
       window.removeEventListener("studio-render",reblend);
       releaseShells?.();

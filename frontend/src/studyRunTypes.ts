@@ -12,6 +12,7 @@ export type Run = {
   state: "Queued" | "Running" | "Paused" | "Failed" | "Completed";
   error?: string;
   reused?: number;
+  timing?: { queueMs: number; lookupMs: number; requestMs: number; checkpointMs: number };
   performance?: {
     profiled: number;
     executionMs: number;

@@ -62,6 +62,23 @@ export function ModelTree({
     "center" in s ? [...(s.bindings ?? []), ...(s.centerBindings ?? [])] : Object.values(s.bind ?? {}),
   );
   const domain = model.format === 3 ? model.bindings : Object.values(model.domainBindings ?? {});
+  const [trace, follow] = useState("");
+  const names = inputs.map(line => line.split("=")[0].trim());
+  const dependencies = inputs.map(line =>
+    new Set((line.split("=")[1] ?? "").match(/[A-Za-z_]\w*/g) ?? []));
+  const affected = new Set([trace]);
+  // One level per edge so indirect changes remain visible even for forward references.
+  const paths: string[][] = [];
+  if (trace && names.includes(trace)) {
+    let level = [trace];
+    while (level.length) {
+      paths.push(level);
+      level = names.filter((name, i) => !affected.has(name) &&
+        level.some(input => dependencies[i].has(input)));
+      for (const name of level) affected.add(name);
+    }
+  }
+  const usesAffected = (text: string) => text.match(/[A-Za-z_]\w*/g)?.some(name => affected.has(name));
   const physics =
     model.equations?.map((row) => row.name) ??
     (model.format === 3
@@ -197,11 +214,27 @@ export function ModelTree({
             <button disabled={busy} onClick={parameters}>
               Edit expressions
             </button>
+            {!!inputs.length && <details>
+              <summary>Trace dependencies</summary>
+              <select aria-label="Trace parameter" value={trace} onChange={event => follow(event.target.value)}>
+                <option value="">Select a parameter</option>
+                {names.map(name => <option key={name}>{name}</option>)}
+              </select>
+              {!!paths.length && <div className="parameter-trace">
+                {paths.map((level, depth) => <div key={depth}>
+                  {level.map(name => <button key={name} onClick={() => follow(name)}
+                    title={inputs[names.indexOf(name)]}>{name}</button>)}
+                </div>)}
+                {domain?.some(usesAffected) && <button onClick={() => pick(-1, false)}>Domain</button>}
+                {model.items.map((item, i) => links[i].some(usesAffected) &&
+                  <button key={i} onClick={() => pick(i, false)}>{item.name}</button>)}
+              </div>}
+            </details>}
             {inputs.map((line, j) => {
               const name = line.split("=")[0].trim();
               const uses = (text: string) => text.match(/[A-Za-z_]\w*/g)?.includes(name);
               const dependent = [
-                ...inputs.filter((x) => uses(x.split("=")[1] ?? "")).map((x) => x.split("=")[0]),
+                ...names.filter((_, i) => dependencies[i].has(name)),
                 ...(domain?.some(uses) ? ["Domain"] : []),
                 ...model.items.filter((_, i) => links[i].some(uses)).map((x) => x.name),
               ];

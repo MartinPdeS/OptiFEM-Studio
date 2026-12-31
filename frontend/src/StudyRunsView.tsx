@@ -41,6 +41,7 @@ export function StudyRunsView({
   const local = useSyncExternalStore(subscribeRuns, runSnapshot);
   const [history, setHistory] = useState<Run[]>([]);
   const [owners, setOwners] = useState(new Set<string>());
+  const [page, turn] = useState(0);
   const [search, filter] = useState("");
   const [error, fail] = useState("");
   const [storage, warn] = useState("");
@@ -89,6 +90,8 @@ export function StudyRunsView({
       [r.plan.title, r.plan.source.name, r.state, r.id].some((value) => value.toLowerCase().includes(query)),
     )
     .sort((a, b) => Number(jobs.has(b.id)) - Number(jobs.has(a.id)) || b.started - a.started);
+  const lastPage = Math.max(0, Math.ceil(list.length / 30) - 1);
+  const visible = Math.min(page, lastPage);
   const current = selected ? all.get(selected) : undefined;
   const details =
     local.find((item) => item.run === current) ?? (saved?.run.id === current?.id ? saved : undefined);
@@ -152,7 +155,7 @@ export function StudyRunsView({
             placeholder="Find a run…"
             type="search"
             value={search}
-            onChange={(e) => filter(e.target.value)}
+            onChange={(e) => { filter(e.target.value); turn(0); }}
           />
         </header>
         <p>Keep this tab open while solving. Runs keep their setup, readings and requested views in this browser.</p>
@@ -163,7 +166,12 @@ export function StudyRunsView({
             {query ? "No runs match this filter." : "Choose Start run in Define to solve the first study."}
           </div>
         )}
-        {list.map((r) => {
+        {lastPage > 0 && <nav className="run-line" aria-label="Run pages">
+          <button disabled={!visible} onClick={() => turn(visible - 1)}>Newer</button>
+          <span>{visible * 30 + 1}–{Math.min(list.length, (visible + 1) * 30)} of {list.length}</span>
+          <button disabled={visible === lastPage} onClick={() => turn(visible + 1)}>Older</button>
+        </nav>}
+        {list.slice(visible * 30, (visible + 1) * 30).map((r) => {
           const job = jobs.get(r.id);
           const item = local.find((entry) => entry.run === r);
           const remote =

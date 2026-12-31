@@ -87,7 +87,7 @@ import { assessment, refineStudy, correlation, insideBrush, gridEffects, interpo
   assert.equal(interpolateGrid(grid,[2,1]),undefined);
 }
 
-// Only read another history entry on a miss. Concurrent workers share each scan.
+// Only read matching coordinates. Concurrent workers share the candidate list.
 {
   const runtime = { fingerprint: "mesh-v1", engine: "1", studio: "2" };
   const plan = { reuse: true, source: { format: 2 }, fixed: { z: 1 }, metric: "T", monitors: ["T"] };
@@ -102,11 +102,12 @@ import { assessment, refineStudy, correlation, insideBrush, gridEffects, interpo
   let lists = 0, loads = 0;
   const store = {
     runs: async () => { lists++; return history; },
-    readings: async id => {
-      scanned.push(id);
-      return id === "latest" ? [
-        {point:{x:1}, metrics:{T:300}}, {point:{x:2}, metrics:{T:NaN}},
-      ] : [{point:{x:1}, metrics:{T:299}}, {point:{x:2}, metrics:{T:310}}];
+    matchingSamples: async (key,priority) => {
+      scanned.push(key);
+      assert.deepEqual([...priority.keys()],["latest","older","third","fourth","fifth"]);
+      const point = JSON.parse(key);
+      return (point.x === 1 ? [["latest",300],["older",299]] :
+        point.x === 2 ? [["latest",NaN],["fifth",310]] : []).map(([id,T])=>({id,index:0,sample:{point,metrics:{T}}}));
     },
     savedView: async id => { loads++; return id === "latest" ? {...section, fields:[]} : saved; },
   };
@@ -114,11 +115,11 @@ import { assessment, refineStudy, correlation, insideBrush, gridEffects, interpo
   const reuse = new StudyReuse(current, [], store, controller.signal);
   const hits = await Promise.all([reuse.find({x:1}), reuse.find({x:2})]);
   assert.deepEqual(hits.map(hit => hit.metrics.T), [300,310]);
-  assert.deepEqual(scanned, ["latest","older"]);
+  assert.deepEqual(scanned.map(k=>JSON.parse(k).x), [1,2]);
   assert.equal(lists,1);
   assert.equal(loads,0);
   assert.equal(await reuse.find({x:1.00001}), undefined);
-  assert.deepEqual(scanned, ["latest","older","third","fourth"]);
+  assert.equal(scanned.length,3);
   const withField = new StudyReuse(current,[field],store,controller.signal);
   assert.equal((await withField.find({x:1})).id, "older");
   assert.equal(loads,2);

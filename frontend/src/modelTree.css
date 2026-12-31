@@ -254,3 +254,20 @@ dialog:has(.compare-models),
 .model-tree .feature-history form button {
   white-space: normal;
 }
+
+.model-tree .parameter-trace > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-block: 4px;
+}
+.model-tree .parameter-trace > div + div::before {
+  content: "↓";
+  width: 100%;
+  color: var(--mute);
+}
+.model-tree .parameter-trace > div button {
+  background: #528fdb20;
+  border-radius: 4px;
+  color: var(--accent);
+}

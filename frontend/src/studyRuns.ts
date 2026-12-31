@@ -1,7 +1,7 @@
 import {
   Changed,
   checkpoint,
-  readings,
+  matchingSamples,
   runs,
   savedView,
   writeRecoveredView,
@@ -163,6 +163,7 @@ export function enqueue(
   previous?: Run,
   retained: Sample[] = []
 ) {
+  const queued = performance.now();
   const controller = new AbortController();
   // Resumes always use the frozen definition. Later edits belong to a new run.
   plan = structuredClone(previous?.plan ?? plan);
@@ -188,6 +189,7 @@ export function enqueue(
   if (jobs.has(run.id)) throw Error("This run is already active.");
   if (run.memoryOnly && !live.some((item) => item.run.id === run.id && item.run.count === run.count))
     throw new Changed();
+  const timing = run.timing = { ...(previous?.timing ?? { queueMs: 0, lookupMs: 0, requestMs: 0, checkpointMs: 0 }) };
   const rows = structuredClone(retained);
   const signal = controller.signal;
   const pending: Entry[] = [];
@@ -198,7 +200,7 @@ export function enqueue(
   let visibleRows = rows.slice();
   function update() {
     if (visibleRows.length !== rows.length) visibleRows = rows.slice();
-    const item = { run: { ...run }, rows: visibleRows, stage, warning: alert, data: latest };
+    const item = { run: { ...run, timing: { ...timing } }, rows: visibleRows, stage, warning: alert, data: latest };
     live = [
       item,
       ...live
@@ -213,6 +215,7 @@ export function enqueue(
   }
   const save = async () => {
     if (!run.memoryOnly) {
+      const writing = performance.now();
       try {
         await checkpoint(run, pending);
       } catch (e) {
@@ -231,6 +234,8 @@ export function enqueue(
         }
         run.memoryOnly = true;
         alert = "Browser storage unavailable. Export readings before closing.";
+      } finally {
+        timing.checkpointMs += performance.now() - writing;
       }
     }
     pending.length = 0;
@@ -249,6 +254,7 @@ export function enqueue(
     await Promise.race([preceding, paused]);
     const began = performance.now(),
       elapsed = run.elapsed;
+    timing.queueMs += began - queued;
     try {
       signal.throwIfAborted();
       const runtime: Record<string, string> = await fetch("/api/runtime", { signal })
@@ -269,9 +275,8 @@ export function enqueue(
       const cache = new StudyReuse(
         run,
         views,
-        { runs, readings, savedView },
-        signal,
-        sequential(plan) ? undefined : initial
+        { runs, matchingSamples, savedView },
+        signal
       );
       rows.forEach((row, i) => cache.remember(row, i));
       run.state = "Running";
@@ -289,12 +294,15 @@ export function enqueue(
         const results = await Promise.allSettled(
           batch.map(async (point, k) => {
             const prefix = offset + k + 1 + " / " + total + " · ";
+            const checking = performance.now();
             const hit = await cache.find(point);
+            timing.lookupMs += performance.now() - checking;
             if (hit) return { ...hit, point, reused: true };
             signal.throwIfAborted();
             report(prefix + "Solving");
             let data: StudyData | undefined;
             let evidence: Sample["evidence"];
+            const sending = performance.now();
             const metrics = measured(
               await adapter.solve(
                 { ...plan.fixed, ...point },
@@ -311,6 +319,7 @@ export function enqueue(
               ),
               plan
             );
+            timing.requestMs += performance.now() - sending;
             const primary = metric || Object.keys(metrics)[0];
             if (!primary || !Number.isFinite(metrics[primary]))
               throw Error("Measurement unavailable. Select another monitor.");

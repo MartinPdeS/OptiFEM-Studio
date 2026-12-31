@@ -6,6 +6,7 @@ from contextlib import asynccontextmanager
 import numpy as np
 import OptiFEM
 from OptiFEM import laboratory
+from .background import Background
 from .bands import study_bands
 from .limits import STEP_BYTES, SWEEP_MAX, setting
 from .splitter import splitter_report
@@ -45,15 +46,24 @@ def application():
             pass
         await process.wait()
 
+    async def new_worker():
+        return await asyncio.create_subprocess_exec(
+            sys.executable, "-m", "optifem_studio.worker",
+            stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE,
+        )
+
     @asynccontextmanager
     async def lifespan(app):
         """Keep subprocesses local to this server and event loop."""
         nonlocal running
         running = True
         try:
+            if os.environ.get("OPTIFEM_WARM_WORKER") == "1":
+                idle.append((await new_worker(), 0))
             yield
         finally:
             running = False
+            await background.close()
             if reaping:
                 await asyncio.gather(*reaping)
             while idle:
@@ -82,6 +92,9 @@ def application():
                 active -= 1
                 reserved = 0 if not active else reserved - share
                 condition.notify_all()
+
+    background = Background(slot)
+    app.include_router(background.router)
 
     study_timeout = setting("CAD_STUDY_SECONDS", 120, 86400)
     cad_timeout = setting("CAD_SECONDS", 60, 86400)
@@ -349,10 +362,7 @@ def application():
                     if idle:
                         process, completed = idle.pop()
                     else:
-                        process = await asyncio.create_subprocess_exec(
-                            sys.executable, "-m", "optifem_studio.worker",
-                            stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE,
-                        )
+                        process = await new_worker()
                         completed = 0
                     recycle = False
                     try:

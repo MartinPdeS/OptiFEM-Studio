@@ -138,3 +138,8 @@
     border-top: 1px solid var(--line);
   }
 }
+
+.study-runs-main > article {
+  content-visibility: auto;
+  contain-intrinsic-block-size: auto 160px;
+}

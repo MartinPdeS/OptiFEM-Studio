@@ -10,8 +10,8 @@ diagram. The green path is playback.
    :alt: The browser checks local storage, sends missing samples to Python and OptiFEM, then loads saved views for display.
    :width: 100%
 
-   The browser owns the interactive queue and saved runs. Python owns worker
-   processes. The OptiFEM engine owns numerical kernels.
+   The browser owns interactive runs. Python owns the background queue and
+   worker processes. The OptiFEM engine owns numerical kernels.
 
 From input to result
 --------------------
@@ -25,8 +25,9 @@ From input to result
    the previous readings before proposing the next point. A paused or failed
    run retains its completed prefix. Keep the tab open during execution.
 #. **Check prior work.** With **Reuse matching readings** enabled, the scheduler
-   searches up to four compatible completed runs, newest first. It loads the
-   next table of readings only on a miss. Workers share each lookup. See the
+   looks up exact sample coordinates in an IndexedDB index. It checks matching
+   readings from compatible completed runs, newest first. Workers share
+   simultaneous lookups for the same coordinates. See the
    eligibility rules below.
 #. **Solve.** On a miss, the browser sends a job over the local WebSocket.
    The server allocates a worker subject to resource limits. The worker routes
@@ -41,6 +42,14 @@ From input to result
 #. **Inspect.** Select another sample or pin a reference. Studio loads the
    saved field on demand. A missing view can be computed explicitly without
    changing the saved readings. See :doc:`create_study` for the controls.
+
+For **Python → Run in background**, the browser resolves the full design before
+submission. The local server stores job state in SQLite, validates each
+model and reserves the largest RAM share requested by any sample. This uses
+the same job and memory limits as interactive workers. Each admitted design
+runs in a separate Python process. The process writes one portable project
+per sample and publishes a results table when all samples finish.
+See :doc:`create_study` for recovery and storage controls.
 
 Python automation uses its own execution and storage path. It can run without
 the browser. See :doc:`automation` and :doc:`binary_studies` for those formats.
@@ -85,8 +94,8 @@ Code boundaries
   ``studyRunTypes.ts`` defines the persisted run metadata.
 * ``studyRepository.ts`` owns IndexedDB transactions and the in-memory mesh
   cache. ``studyStorage.ts`` selects the field data required by a saved view.
-  The database stays at version 2. Earlier views with inline geometry still
-  load without conversion.
+  Version 3 indexes sample coordinates during the first open. Earlier
+  inline geometry and shared views stay in place.
 * ``optifem_studio/server.py`` manages local processes. ``worker.py`` executes
   requests, ``execution.py`` dispatches model calculations and ``delivery.py``
   packs the response. The public planar and volume calculation entry points
@@ -134,12 +143,53 @@ and the first read from the pass statistics. Timings exclude rendering,
 network transfer and numerical solves. Use the browser test
 ``test_study_saved_views`` to check the real solver and playback together.
 
+Measure transport reuse
+-----------------------
+
+Run the following command on an idle machine with a fixed thread budget.
+
+.. code-block:: console
+
+   OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 python tools/benchmark_transport.py
+
+The benchmark warms the Python process, then alternates seven pairs of
+five-point steady Joule sweeps. The cold pass solves each point independently.
+The reuse pass starts with an empty cache and shares it within the sweep.
+Both include model execution and result construction, excluding archive
+writes, network traffic and rendering. The script compares nodal fields,
+units and the analytical power of a uniform conductor outside the timed
+interval. Compare the median and range on the same machine.
+
+Measure interactive work
+------------------------
+
+The Queue panel reports time before execution, sample lookup, solve round
+trips and checkpoint writes. Round trips include worker scheduling, the
+solver, packing, transfer and browser decoding. Parallel samples overlap.
+The last write cannot include its own duration in the saved record.
+
+Use the browser Performance panel to inspect the most recent
+``studio.playback.read`` and ``studio.playback.predicted`` measurements.
+With a completed run, Studio requests one neighboring view in the direction
+of travel when the current view has at most 8 MiB of estimated numeric data.
+``studio.selection.frame`` measures from selection to the second animation
+frame after the selected data is available. This is a browser latency proxy,
+not a GPU completion timestamp. The largest scalar comparisons run in a
+dedicated worker. Dense study surfaces temporarily reduce pixel density
+during camera motion without decimating the numerical mesh.
+
+To start one interactive Python worker when launching the server, set
+``OPTIFEM_WARM_WORKER=1``. This reserves memory before the first solve.
+Workers retain eligible steady thermal operators and unit voltage solutions
+across compatible loads. Resolved Python designs use the same eligibility
+rules within one job. Mesh, coefficients and boundary conditions remain
+part of the validation.
+
 Future decisions
 ----------------
 
 Measure solver, transfer, storage and rendering costs separately before
-changing backends. Remote scheduling would require durable job ownership and
-cancellation outside the tab. A new GPU or WebAssembly kernel would need a
+changing backends. Remote scheduling would also require authentication and remote storage. A new GPU or WebAssembly kernel would need a
 representative workload and numerical comparison with the CPU path. These
 are possible extensions to the diagram.
 
@@ -151,7 +201,6 @@ so users can launch the local server without installing Node.js or a desktop
 runtime. The optional PyInstaller launcher for an individual ``.ofapp``
 simulation also opens the browser.
 
-A browser tab currently owns its interactive queue. Keeping a job running
-after the tab closes would require a server-owned queue, durable checkpoints
-and a way to reconnect to a run by ID. The browser could then display
-progress or request cancellation after reconnecting.
+Interactive searches need their tab. Background jobs keep running after
+the tab closes while the local server is alive. After server shutdown,
+reopen the queue and explicitly resume interrupted work.

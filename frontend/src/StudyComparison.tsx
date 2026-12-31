@@ -1,3 +1,4 @@
+import { subtract, type Pair } from "./fieldDifference";
 import { useEffect, useMemo, useState } from "react";
 import type { StudioCamera } from "../vendor/scientific-renderer";
 import { IndependentModel } from "./StudyModel";
@@ -69,7 +70,7 @@ export function StudyComparison({
   const common =
     data?.fields.filter((f) => base?.fields.some((g) => g.name === f.name && g.unit === f.unit)) ?? [];
   const name = common.some((f) => f.name === field) ? field : "";
-  const comparison = useMemo(() => {
+  const inputs = useMemo(() => {
     if (!base || !data || !name) return;
     const a = base.fields.find((f) => f.name === name)!,
       b = data.fields.find((f) => f.name === name)!;
@@ -80,8 +81,10 @@ export function StudyComparison({
       base.points.length === data.points.length &&
       base.cells.length === data.cells.length &&
       a.values.length === b.values.length &&
-      base.points.every((p, i) => p.every((v, j) => v === data.points[i][j])) &&
-      base.cells.every((p, i) => p.every((v, j) => v === data.cells[i][j]));
+      (base.points === data.points || base.points.every((p, i) =>
+        p.length === data.points[i].length && p.every((v, j) => v === data.points[i][j]))) &&
+      (base.cells === data.cells || base.cells.every((p, i) =>
+        p.length === data.cells[i].length && p.every((v, j) => v === data.cells[i][j])));
     if (
       !aligned ||
       ("imaginary" in a && a.imaginary) ||
@@ -89,21 +92,30 @@ export function StudyComparison({
       /phase|complex|argument/i.test(name)
     )
       return { range };
-    const values = b.values.map((v, i) => v - a.values[i]);
-    if (!values.every(Number.isFinite)) return { range };
-    const result = { name: "Δ " + name, unit: b.unit, values };
-    if (
-      "cellValues" in a &&
-      "cellValues" in b &&
-      a.cellValues &&
-      b.cellValues &&
-      a.cellValues.length === b.cellValues.length
-    ) {
-      const previous = a.cellValues;
-      Object.assign(result, { cellValues: b.cellValues.map((v, i) => v - previous[i]) });
-    }
-    return { range, change: { ...data, fields: [result], primaryField: result.name } };
+    const pair: Pair = {
+      before: { values: a.values, cellValues: "cellValues" in a ? a.cellValues : undefined },
+      after: { values: b.values, cellValues: "cellValues" in b ? b.cellValues : undefined },
+    };
+    return { range, pair, unit: b.unit };
   }, [base, data, name]);
+  const [computed, finish] = useState<{ pair: Pair; result: ReturnType<typeof subtract> }>();
+  const pair = inputs?.pair;
+  const large = pair && pair.after.values.length + (pair.after.cellValues?.length ?? 0) >= 50000;
+  useEffect(() => {
+    if (!pair || !large) return;
+    const worker = new Worker("/assets/differenceWorker.js");
+    worker.onmessage = e => { finish({ pair, result: e.data }); worker.terminate(); };
+    worker.onerror = () => { worker.terminate(); finish({ pair, result: subtract(pair) }); };
+    worker.postMessage(pair);
+    return () => worker.terminate();
+  }, [pair, large]);
+  const comparison = useMemo(() => {
+    if (!inputs || !data || !pair) return { range: inputs?.range };
+    const values = !large ? subtract(pair) : computed?.pair === pair ? computed.result : undefined;
+    if (!values) return { range: inputs.range };
+    const result = { name: "Δ " + name, unit: inputs.unit!, ...values };
+    return { range: inputs.range, change: { ...data, fields: [result], primaryField: result.name } };
+  }, [inputs, data, pair, large, computed, name]);
   const models = useMemo(
     () =>
       [reference, index].map((i) => {
@@ -304,7 +316,7 @@ export function StudyComparison({
               {index !== reference && <button onClick={() => pick(reference)}>Inspect reference</button>}
             </div>
           )}
-          {name && !comparison?.change && (
+          {large && computed?.pair !== pair ? <small>Computing field difference…</small> : name && !comparison?.change && (
             <small>
               Subtraction needs matching mesh coordinates and connectivity, and a real scalar field.
             </small>

@@ -10,6 +10,10 @@ choose **Center x**. Enter ``700 nm * ($i - 0.5)``. The preview should show
 −0.35 µm and +0.35 µm. Choose **Apply selection** to commit both changes in
 one undo step.
 
+In the model tree, open **Parameters → Trace dependencies** and select a
+parameter. Each row shows another level of affected parameters. Select a
+parameter to follow it, or select an affected part to inspect its geometry.
+
 For a sweep, first define ``pitch = 700 nm`` in **Parameters → Edit expressions**.
 Use ``pitch * ($i - 0.5)`` for the center. Studio fixes each zero-based index
 in model order at apply time. Changing the pitch updates both centers.

@@ -1,5 +1,27 @@
 async ({ side, samples, repeats }) => {
-  const { checkpoint, savedView } = repository;
+  const { checkpoint, savedView, matchingSamples } = repository;
+  // Seed the previous database before the first call to the current repository.
+  await new Promise((resolve, reject) => {
+    const req = indexedDB.open("ofem-study-runs", 2);
+    req.onupgradeneeded = () => {
+      const db = req.result;
+      db.createObjectStore("runs", { keyPath: "id" }).add({id:"old", count:1, revision:1});
+      db.createObjectStore("samples", { keyPath: ["id","index"] }).add({
+        id:"old", index:0, sample:{ point:{index:0}, metrics:{peak:271} }
+      });
+      db.createObjectStore("views", { keyPath: ["id","index"] }).add({
+        id:"old", index:0, data:{ fields:[{ values:[271] }] }
+      });
+    };
+    req.onerror = () => reject(req.error);
+    req.onsuccess = () => { req.result.close(); resolve(); };
+  });
+  const pointKey = JSON.stringify({index:0});
+  const priority = new Map([["old",1],["sweep",0]]);
+  const old = await matchingSamples(pointKey, priority);
+  if (old.length !== 1 || old[0].sample.metrics.peak !== 271 ||
+      (await savedView("old",0)).fields[0].values[0] !== 271)
+    throw Error("Version 2 checkpoint did not survive the index migration");
   const id = "sweep",
     geometry = "grid";
   const points = Array.from({ length: side ** 2 }, (_, i) => [i % side, Math.floor(i / side)]);
@@ -27,6 +49,12 @@ async ({ side, samples, repeats }) => {
     if (this.name === "views" && key[1] === geometry) reads++;
     return original.call(this, key);
   };
+  const matches = await matchingSamples(pointKey, priority);
+  if (matches.length !== 2 || matches[0].id !== id || matches[1].id !== "old")
+    throw Error("Wrong sample priority");
+  await checkpoint({id:"old",count:1,revision:1}, [], true);
+  if ((await matchingSamples(pointKey, priority)).length !== 1 || await savedView("old",0))
+    throw Error("Deleted readings or views survived");
   const timings = { uncached: [], cached: [] };
   const meshReads = { uncached: 0, cached: 0 };
   let firstMs;

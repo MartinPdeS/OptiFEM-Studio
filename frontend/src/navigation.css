@@ -9,8 +9,13 @@
   .float-host:has(.mesh-dock:not(:empty)) > .v-center > .v-tools[data-dock=true]:not([hidden]) {
     --tool-dock-bottom: 90px;
   }
+  /* The mesh quality legend shares the visible canvas with the camera dock. */
+  .float-host > .v-center:has(> .v-tools[data-dock=true]:not([hidden])) .v-canvas .flow-scale {
+    bottom: 76px;
+    left: var(--center);
+  }
   /* Leave room for both the mesh display controls and density presets. */
-  .float-host:has(.mesh-dock:not(:empty)) > .v-center .flow-scale {
+  .float-host:has(.mesh-dock:not(:empty)) > .v-center:has(> .v-tools[data-dock=true]:not([hidden])) .v-canvas .flow-scale {
     bottom: 144px;
     left: var(--center);
   }

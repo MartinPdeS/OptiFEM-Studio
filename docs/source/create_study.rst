@@ -341,11 +341,15 @@ Runs and recovery
   group. A normal stop flushes pending readings. An environment change
   can require a new run. If browser storage is unavailable, the run
   stays in the current tab only. Export the readings before leaving.
+* From a gallery sweep, select a sample, open **Study commands** and choose
+  **Branch from selected sample**. Studio resolves the selected model and opens
+  a fresh setup around its values. Review the new default range and monitors.
+  The original run stays in **Runs**.
 * **Reproduce** copies the selected run's setup into the designer. Save
   your current draft before confirming the replacement. Review the
   original inputs, seed and checks. Choose **Open study** and then **Start run** for a new
   evaluation. The original run and its readings stay unchanged.
-* **Reuse matching readings** searches up to four completed runs, newest first,
+* **Reuse matching readings** searches indexed samples in completed runs, newest first,
   with the same source, fixed settings, measurements, checks and runtime versions.
   Reuse requires identical sample inputs and all requested views.
   Studio solves a sample if no match contains every requested view. Leave reuse off for timing measurements.
@@ -353,6 +357,37 @@ Runs and recovery
   ``.ofstudy`` file. **Export readings** saves the run and its completed
   samples as JSON. Export important results before clearing site data
   or using **Delete** to remove a checkpoint.
+
+Run a fixed design in the background
+------------------------------------
+
+#. Save the setup under **Files** so you can reopen the same inputs.
+   Choose **Python → Run in background**. Studio resolves all points
+   and requested verification meshes before submission. The job starts
+   from the saved submission even if you edit your workspace later.
+#. Keep the local server and computer running. You can close the tab.
+   In **Runs → Background studies**, review the completed case count,
+   pause a job or resume from saved projects. After restarting the server,
+   resume interrupted jobs manually. Choose **Download setup** to recover
+   the submitted definition as an ``.ofstudy`` file. Studio rechecks saved inputs and
+   runtime versions before accepting earlier work.
+#. Reopen the same setup. Under **Python**, choose **Import into this study**.
+   Studio checks each model and coordinate, then applies the study formulas
+   and limits. The imported table contains readings. Use the individual
+   project files to inspect fields. Download the JSON before deleting the job.
+
+The background path supports fixed 2D and 3D designs accepted by the Python
+exporter. Adaptive searches, presets, topology and port design, and custom
+field monitors require **Start run** with the tab open. Background jobs
+run independently subject to the server's memory and worker limits. Each
+job processes its cases in order. A mesh check can add several cases per point.
+
+The server stores inputs, a project per case and the final table under
+``~/.optifem/jobs``. Set ``OPTIFEM_JOB_DIR`` before launch to choose a
+private directory with enough free space. Only one server can own a directory.
+The default limit is 32 retained jobs (``OPTIFEM_SAVED_JOBS``). Both design
+and results JSON are limited to 64 MiB each. Project files can be much larger.
+Deleting a job removes its files permanently. Browser history stays separate.
 
 Measure a field
 ---------------

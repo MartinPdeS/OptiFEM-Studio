@@ -1,7 +1,7 @@
 Experiments in 2D and 3D
 ========================
 
-The bundled catalog contains 181 examples and 77 studies. For a first
+The bundled catalog contains 310 examples and 191 studies. For a first
 optical calculation, :ref:`check a cavity sweep <cavity-check>`. To change a
 design parameter and plot its effect, follow :doc:`create_study`.
 
