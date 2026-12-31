@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Require OptiFEM 0.39.4 or later in the 0.39 series for the new device, flow and optical solvers.
+
 - Inspect memory budgets, residuals and load attempts in Solver, export solver reports and select Newton–Krylov for coupled scalar fields.
 - Resize fitted hardware along each axis while retaining its mesh patches. Use fixed-step SST for transient rectangular flow volumes.
 - Compare pulse spectra with higher-order dispersion or study pump depletion in a single-mode second-harmonic calculation.
