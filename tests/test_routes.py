@@ -331,12 +331,19 @@ def test_tracked_optical_sweep(blank_project):
         np.testing.assert_allclose(initial, repeated, atol=1e-12 if name == "Mode splitting" else 0)
 
 
-def test_worker_session():
-    """Check that complete WebSocket jobs reuse a worker and isolate invalid requests."""
+def test_worker_session(monkeypatch, tmp_path):
+    """Reuse workers across jobs, but retire stale ones after a Studio rebuild."""
+    from optifem_studio import server
+
+    monkeypatch.setattr(server, "_ASSETS", tmp_path)
+    bundle = tmp_path / "app.js"
+    bundle.write_text("first build")
     model = dict(format=3, physics="heat", grid=[6, 4, 4], size=[4, 3, 2], items=[],
                  bg=dict(k=1, q=1e12), temperature=300, sink="z_min")
     with TestClient(create_app()) as client:
-        for index in range(3):
+        for index in range(5):
+            if index == 3:
+                bundle.write_text("updated Studio build")
             with client.websocket_connect("/api/run") as socket:
                 if index == 1:
                     socket.send_text("{bad json")
@@ -349,7 +356,7 @@ def test_worker_session():
                     message = socket.receive_json()
                 data = message["result"]
                 assert socket.receive()["type"] == "websocket.close"
-                assert bool(data.get("reusedThermalSystem")) == bool(index)
+                assert bool(data.get("reusedThermalSystem")) == (index in (2, 4))
                 cold = calculate(project=model, solve=True)
                 assert dict(data["metrics"])["Peak above sink (K)"] == pytest.approx(dict(cold["metrics"])["Peak above sink (K)"], abs=1e-8)
 

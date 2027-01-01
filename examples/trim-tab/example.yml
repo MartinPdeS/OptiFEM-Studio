@@ -5,6 +5,7 @@ description: Load a flexible trim tab with uniform pressure. Compare the free co
   travel limit.
 kind: volume
 thumbnail: thumbnail.webp
+thumbnail_motion: rotate
 thumbnail_caption: Displacement
 model:
   project_format_version: 3

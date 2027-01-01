@@ -1,0 +1,64 @@
+name: C3X cooled turbine vane
+schema_version: 2
+catalog_order: 499
+new: true
+category: Heat transfer
+description: Explore conduction from a heated outer layer to ten isothermal passages
+  in the NASA C3X profile. The passage layout is simplified.
+kind: volume
+thumbnail: thumbnail.webp
+thumbnail_caption: Temperature
+visualization:
+  default: solution
+  plots:
+    solution:
+      field: Temperature
+      palette: Inferno
+      display: Surface
+      axis: 1
+      position: 0.5
+      direction:
+      - 1.9
+      - -0.35
+      - 1.55
+      up: z
+      zoom: 1.19
+      mesh: false
+validation:
+  finite_fields: true
+  required_fields:
+  - Temperature
+  - Heat flux
+  metrics:
+  - name: Peak above sink (K)
+    expected: 180.239209593969
+    tolerance: 0.9011960479698451
+model:
+  project_format_version: 3
+  name: C3X cooled turbine vane
+  size_micrometers:
+  - 78131
+  - 133090
+  - 76201
+  grid:
+  - 10
+  - 10
+  - 10
+  physics: heat
+  background_material:
+    refractive_index: 1
+    loss: 0
+    thermal_conductivity: 24
+    volumetric_heat_source: 120000000.0
+    electrical_conductivity: 1
+    relative_permittivity: 1
+  items: []
+  voltage: 0.01
+  electrodes: x
+  sink: z_max
+  temperature: 520
+  absorbing_layer: 0
+  wavelength_micrometers: 1
+  hardware_design: c3x
+studies: []
+thumbnail_motion: rotate

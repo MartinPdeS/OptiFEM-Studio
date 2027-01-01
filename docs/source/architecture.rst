@@ -185,6 +185,26 @@ across compatible loads. Resolved Python designs use the same eligibility
 rules within one job. Mesh, coefficients and boundary conditions remain
 part of the validation.
 
+Interactive rendering
+---------------------
+
+Studio imports pinned Scientific-Renderer sources. Continuous nodal
+surfaces can share vertices and stream scalar updates independently of
+geometry. Per-cell data and barycentric wireframe shading use separate
+face vertices to preserve discontinuities and triangle edges.
+
+The viewport builds a bounding volume hierarchy for large mesh layers in
+a worker. Until it arrives, Three.js performs the original ray intersection.
+Both paths keep the face index and interpolation weights for probe readings.
+During deformation the vertex shader applies displacement for display
+and picking is suspended. Volume playback can replace grid values without
+reallocating matching textures. The opacity lookup table and clipping
+plane also control which samples can be probed.
+
+Enable diagnostics to compare CPU submission time with asynchronous GPU
+timing on supported browsers. The data size counts visible attribute and
+texture payloads. Driver memory and transient render targets are separate.
+
 Future decisions
 ----------------
 

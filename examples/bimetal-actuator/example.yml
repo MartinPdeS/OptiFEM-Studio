@@ -5,6 +5,7 @@ description: Heat a bonded brass and steel strip from within. Compare its curvat
   effective elastic modulus.
 kind: volume
 thumbnail: thumbnail.webp
+thumbnail_motion: rotate
 thumbnail_caption: Displacement
 model:
   project_format_version: 3

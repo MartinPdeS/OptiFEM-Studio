@@ -7,6 +7,7 @@ description: Engineering showcase · Inspect the shortening of a tapered tower u
   an axial mast load. Scaled extruded section.
 kind: volume
 thumbnail: thumbnail.webp
+thumbnail_motion: rotate
 thumbnail_caption: Displacement
 visualization:
   default: solution

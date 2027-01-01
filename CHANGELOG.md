@@ -2,6 +2,30 @@
 
 ## [Unreleased]
 
+- Open 3D temperature results on surfaces and show wave propagation for unguided Maxwell examples, including the split-ring metamaterial.
+- Refresh the model gallery with solved phase cycles, time histories and rotating views of steady fields.
+
+- Remove overlapping end faces from nested cylinder previews and pick the exposed material at shared boundaries.
+
+- Reuse optical grids across component changes and accelerate grid lookup with WebAssembly.
+- Animate signed wavefields and power-flow markers on the GPU, with full-quality paused contours.
+- Inspect saved HDF5 nodal fields in bounded pages with the `?result` viewer.
+
+- Inspect scalar plots with a draggable histogram, percentile and symmetric limits, and adjustable contours on maps, slices and surfaces.
+- Open metallic scattering results in scattered wave propagation with a fixed phase-cycle scale and an adjustable saturation limit.
+- Refresh the example and study gallery with higher-resolution previews and animated gold nanostructures.
+
+- Choose initial plots by physics in 2D and 3D and restore them with Physics defaults in the Plot panel.
+
+- Hold selected bodies fixed during assembly previews and lock the rotor angle independently of airflow playback.
+
+- Compose independent scalar layers and vector textures, inspect swirl and vorticity, and animate particles, smoke and ribbons.
+- Add camera keyframes, tiled PNG export up to 16K and 4K recording on supported encoders.
+
+- Show gas-driven turbines in a cutaway test cell with animated inlet and exhaust paths.
+
+- Accelerate mesh probes and deformation playback, stream field updates and edit volume opacity against a histogram.
+
 - Run fixed designs on the local server, resume interrupted jobs and import checked results after closing the tab.
 - Index saved samples across compatible runs and preload neighboring fields during playback.
 - Inspect browser timings and Monte Carlo sample spread. Compare large scalar fields in a worker.

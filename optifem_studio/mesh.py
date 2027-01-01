@@ -103,6 +103,18 @@ def fitted_mesh(*, extent, size, grid, spacing, mode, layers, order, solids, pro
                 patches={key[6:]: data[key] for key in data.files if key.startswith("patch_")},
                 heated=data.get("heated"), cooled=data.get("cooled"), regions=data.get("regions"),
             )
+        kind = project.get("analysis", {}).get("kind")
+        if kind == "rotation" and not spec.get("shaft"):
+            raise ValueError("Use a fitted solid with a shaft support for centrifugal loads.")
+        if kind in ("swirlDrive", "axialStage"):
+            if "bladeRoot" not in spec:
+                raise ValueError("Use a fitted rotor with exposed blade surfaces for gas loads.")
+            if not np.isclose(stretch[0], stretch[1]):
+                raise ValueError("Keep the turbine circular by scaling X and Y equally.")
+            # Replace the static tip patch
+            # with the exposed blade skins for both display and loading.
+            centers = mesh.points[mesh.boundary_facets].mean(axis=1)
+            mesh.patches["z_min"] = np.linalg.norm(centers[:, :2], axis=1) > spec["bladeRoot"] * 1e-6 * stretch[0]
         return mesh, np.zeros(len(mesh.cells), dtype=np.int64), {}, []
 
     if "windTunnel" in project:

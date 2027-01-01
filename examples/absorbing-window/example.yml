@@ -3,7 +3,8 @@ category: Maxwell
 description: Measure how a lossy optical film changes reflection and transmission.
 kind: volume
 thumbnail: thumbnail.webp
-thumbnail_caption: "|E|"
+thumbnail_caption: Wave propagation
+thumbnail_motion: wavefield
 model:
   project_format_version: 3
   name: Absorbing window
@@ -56,10 +57,8 @@ visualization:
   default: solution
   plots:
     solution:
-      mesh: true
-      mesh_opacity: 0.35
       field: '|E|'
-      display: Slice
+      display: Wavefield
       axis: 1
       position: 0.5
       palette: Auto

@@ -131,23 +131,22 @@ edited model's name to refresh its images.
 
 The gallery requests animated WebP files only for visible solution cards.
 ``preview_motion`` in ``tools/catalog_receipts.py`` chooses a simulation
-timeline when available. Mechanical previews use the deformation view
-with the mesh hidden. The renderer moves the surface using solved nodal
-vectors and the editor's displacement magnification.
+timeline when available. Shaft and mode previews use solved displacement
+vectors. For static mechanical results the camera orbits the fixed shape.
 
 For steady planar fields, set ``thumbnail_motion: directions`` only when
 the companion vector field helps explain the result. Use
-``thumbnail_motion: rotate`` sparingly for a volume or planar height plot
+``thumbnail_motion: rotate`` for a volume or planar height plot
 where a change of viewing angle reveals extra detail.
 Keep the solution poster as a fallback for paused and offscreen cards.
 
 For a 3D Maxwell wave example, set ``thumbnail_motion: wavefield`` to
 capture one full phase cycle of the strongest electric component in the
-Wavefield view. The camera stays fixed and the isosurfaces use 60% of
-the component peak. The still shows the zero-degree phase.
+Wavefield view. Use the Propagation quantity with a fixed camera and
+amplitude scale. The still shows the zero-degree phase.
 For a TEM model with optical contrast, use ``thumbnail_motion: redistribution``
 and set the default plot to ``display: Wavefield``. The preview captures
-the same scattering lines and geometry outlines as the first solve.
+scattering lines and geometry outlines instead of a phase cycle.
 Set ``line_width`` in the plot to a percentage from 25 to 200.
 The paused preview uses the initial camera. Animated previews orbit from
 that angle.
@@ -160,12 +159,7 @@ does not change the editor, the length scale or the numerical checks.
 
 Set ``thumbnail_surface: true`` alongside ``thumbnail_caption`` to show a
 volume field on the model surfaces in the gallery. The still and animated
-previews share this setting. For a TEM model with optical contrast, use ``thumbnail_motion: redistribution``
-and set the default plot to ``display: Wavefield``. The preview captures
-the same scattering lines and geometry outlines as the first solve.
-Set ``line_width`` in the plot to a percentage from 25 to 200.
-The paused preview uses the initial camera. Animated previews orbit from
-that angle.
+previews share this setting.
 Set ``paths: true`` in the solution plot to include vector lines.
 Choose at most one thumbnail mode per example.
 

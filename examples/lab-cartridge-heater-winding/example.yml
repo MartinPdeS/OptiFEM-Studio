@@ -7,13 +7,14 @@ description: Engineering showcase · Inspect current and temperature in an unwra
   folded heating foil.
 kind: volume
 thumbnail: thumbnail.webp
+thumbnail_motion: rotate
 thumbnail_caption: Temperature
 visualization:
   default: solution
   plots:
     solution:
       field: Temperature
-      display: Slice
+      display: Surface
       axis: 2
       position: 0.96
       palette: Inferno

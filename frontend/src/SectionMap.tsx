@@ -16,7 +16,7 @@ export function SectionMap({
   overlay,
   meshOpacity,
   meshColor,
-  contours,
+  contours, intervals,
   log,
 }: {
   domain: Vec;
@@ -28,7 +28,7 @@ export function SectionMap({
   overlay: boolean;
   meshOpacity?: number;
   meshColor?: string;
-  contours?: boolean;
+  contours?: boolean; intervals?:number;
   log: boolean;
 }) {
   const panel = useRef<HTMLCanvasElement>(null);
@@ -54,7 +54,7 @@ export function SectionMap({
     const project = (p: Vec) => [u.dot(new Vector3(...p)), v.dot(new Vector3(...p))];
     const xy = vertices.map(project);
     const samples = triangles.map((tri) => tri.map((i) => intensity[i]));
-    const lines = contours ? levels(bottom, top, log,figure.scaleFactor) : [];
+    const lines = contours ? levels(bottom, top, log,figure.scaleFactor, intervals) : [];
     // Fit the projected domain once per orientation, independent of the moving cut.
     const size = [u, v].map((direction) =>
       domain.reduce((sum, length, i) => sum + Math.abs(direction.getComponent(i)) * length / 2, 0),
@@ -162,7 +162,7 @@ export function SectionMap({
       resize.disconnect();
       canvas.onclick = null;
     };
-  }, [domain, figure, axis, normal, probes, place, overlay, meshOpacity, meshColor, contours, log]);
+  }, [domain, figure, axis, normal, probes, place, overlay, meshOpacity, meshColor, contours, intervals, log]);
   return (
     <div>
       <canvas

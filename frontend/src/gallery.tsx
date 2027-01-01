@@ -10,7 +10,7 @@ const cards = new Map(exampleData.map((entry) => [entry.name, entry]));
 const previewLabels = {
   redistribution: "Rotating view",
   wavefield: "Wavefield · one phase cycle",
-  deformation: "Magnified static displacement cycle",
+  deformation: "Shaft motion or vibration mode",
   timeline: "Time playback",
   streamlines: "Direction markers",
   directions: "Direction markers",

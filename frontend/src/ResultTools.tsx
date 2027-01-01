@@ -1,3 +1,4 @@
+import {ChartColumn, Crosshair, Activity, Calculator, ChartSpline, Sigma, Waves, Route, CircleDot, ScanLine} from "lucide-react";
 import {ResultSlot, useResultsDock} from "./ResultsPanel";
 import { AnalysisTabs } from "../vendor/scientific-studio/components";
 import { usePrecision } from "./displayPrecision";
@@ -40,6 +41,12 @@ export function Swipe() {
   );
 }
 
+const measurementIcons:Record<string,typeof Calculator>={
+  Evaluate:Calculator, Distribution:ChartColumn, Probes:Crosshair, Integrals:Sigma,
+  Profile:Route, Convergence:ChartSpline, Spectrum:Activity, "Time history":Activity,
+  Polarization:CircleDot, "Mode analysis":Waves,
+};
+
 export function MeasurementPanel({
   panels,
   active,
@@ -57,8 +64,10 @@ export function MeasurementPanel({
     <section className="results-drawer">
       {docked ? <>
         <ResultSlot name="measureTools"><div className="measure-tools" role="group" aria-label="Measurements">
-          {visible.map(name=><button type="button" key={name} aria-expanded={name===active}
-            onClick={()=>select(name===active?"":name)}>{name}</button>)}
+          {visible.map(name=>{
+            const Icon=measurementIcons[name]??ScanLine;
+            return <button type="button" key={name} aria-expanded={name===active}
+            onClick={()=>select(name===active?"":name)}><Icon size={16}/>{name}</button>})}
         </div></ResultSlot>
         {visible.includes(active) && <><div className="chart-grip" role="separator" aria-label="Resize measurements" aria-orientation="horizontal"
           tabIndex={0} aria-valuemin={120} aria-valuemax={720} aria-valuenow={height}
@@ -108,6 +117,10 @@ export function MeasurementSummary({
   }, [data, field]);
   return <section className="field-summary" aria-label="Field statistics">
     <strong>{field.name}</strong>
+    {max>min && Number.isFinite(mean) && <div className="mean-position" aria-hidden="true"
+      data-help="The marker locates the weighted mean between the minimum and maximum.">
+      <i style={{left:100*Math.min(1,Math.max(0,(mean-min)/(max-min)))+"%"}}/>
+    </div>}
     <dl className="domain-range" title={"volumes" in data ? "Volume-weighted mean" : "Area-weighted mean"}>
       {([["Minimum",min],["Maximum",max],["Mean",mean]] as const).map(([label,value])=>
         <div key={label}><dt>{label}</dt><dd>{Number.isFinite(value)?formatQuantity(value,field.unit,digits):"—"}</dd></div>)}

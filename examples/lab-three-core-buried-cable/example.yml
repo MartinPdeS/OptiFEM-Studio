@@ -7,6 +7,7 @@ description: Engineering showcase · Energize two conductors around a passive th
   inclusion in a common jacket. Static snapshot only.
 kind: volume
 thumbnail: thumbnail.webp
+thumbnail_motion: rotate
 thumbnail_caption: Potential
 visualization:
   default: solution

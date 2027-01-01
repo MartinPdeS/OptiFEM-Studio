@@ -62,3 +62,53 @@ export function Measurements({rows,children,className=""}: {
     </InspectorCard>
   </>;
 }
+
+
+export function ComparisonSummary({run,field,reference,more,saved}: {
+  run:number;field?:string;reference?:number;more:boolean;saved?:number;
+}) {
+  return <section className="compare-summary">
+    <strong>{field ?? "Current solution"}</strong>
+    <div className="compare-pair">
+      <span>Current<b>Run {run}</b></span>
+      <span>{saved?"Saved reference":"Reference"}<b>{saved||reference ? "Run "+(saved||reference) : "None"}</b></span>
+    </div>
+    {!reference && (!saved || saved!==run) && <p>{more?"Choose another run below to compare results.":"Keep this run, change an input and solve again to compare results."}</p>}
+    {(saved||reference)===run && <p>{more?"Select another solution to compare with this run.":"Change an input and solve again to compare."}</p>}
+  </section>;
+}
+
+export function MetricChanges({readings,reference}:{
+  readings:[string,number][];reference:[string,number][];
+}) {
+  const prior=new Map(reference);
+  const changes=readings.filter(([key])=>prior.has(key));
+  if(!changes.length)return null;
+  return <section className="metric-changes">
+    <strong>Change from reference</strong>
+    {changes.map(([key,value])=>{
+      const before=prior.get(key)!;
+      const delta=value-before;
+      const unit=key.match(/ \(([^)]+)\)$/)?.[1];
+      return <div key={key} title={numeric(value,6)+" − "+numeric(before,6)}>
+        <span>{unit?key.slice(0,-unit.length-3):key}</span>
+        <b>{delta>0?"+":""}{unit?formatQuantity(delta,unit,5):numeric(delta,6)}</b>
+      </div>;
+    })}
+  </section>;
+}
+
+
+export function ComparisonViews({value,onChange}:{value:string;onChange:(view:string)=>void}) {
+  const layouts=[
+    ["pair","Side by side","M2 4H24V32H2Z M30 4H52V32H30Z M2 24Q7 7 15 16T24 12 M30 19Q35 8 43 23T52 14"],
+    ["swipe","Swipe","M3 4H51V32H3Z M27 1V35 M3 25Q12 6 26 15 M28 23Q44 32 51 10 M22 15l-4 3 4 3 M32 15l4 3-4 3"],
+    ["diff","Difference","M3 4H51V32H3Z M9 18H20 M34 18H45 M39.5 12V24 M29 4C17 12 37 25 25 32"]
+  ];
+  return <div className="compare-views" role="group" aria-label="Comparison view">
+    {layouts.map(([key,label,path])=><button type="button" key={key} aria-pressed={key===value} onClick={()=>onChange(key)}>
+      <svg aria-hidden="true" viewBox="0 0 54 36" stroke="currentColor" fill="none" strokeWidth="1.4"
+        strokeLinejoin="round" strokeLinecap="round"><path d={path}/></svg>{label}
+    </button>)}
+  </div>;
+}

@@ -8,6 +8,7 @@ description: Steady electron drift and diffusion under a prescribed linear bias.
   recombination.
 kind: section
 thumbnail: thumbnail.webp
+thumbnail_motion: rotate
 thumbnail_caption: Current density
 visualization:
   default: solution

@@ -144,8 +144,8 @@ What moves the carriage?
 **Freestanding parts** uses small-strain elasticity on the drawn bodies.
 A connected face joins adjacent bodies and empty gaps carry no load.
 Each component must have a load path to the fixed plane. Face traction
-acts only on material at the outermost plane. Magnified animations
-interpolate a static solution. They do not model vibration or contact.
+acts only on material at the outermost plane. The magnified shape
+shows the static solution. This model excludes vibration and contact.
 
 How does compression produce twist?
 ------------------------------------
@@ -154,12 +154,10 @@ Open **Compression twist coupling** and run the model. The two end
 plates are connected by diagonal ribs on opposite sides of the midplane.
 The upper and lower ribs slope in opposite directions. A 0.12 MPa
 compressive load on the 6 × 4 mm end produces 2.88 N of thrust. Look
-along X and play **Deformation** to see the loaded plate rotate.
+along X and select **Deformation** to see the loaded plate rotate.
 
 The view starts at **3×**. Click the scale button to see **True scale**.
-The animation interpolates between the unloaded and solved shapes.
-It illustrates static motion. It does not predict vibration or the
-time needed to reach equilibrium. The peak displacement is 0.613 mm
+The static solution shows the equilibrium twist. The peak displacement is 0.613 mm
 on the gallery grid and 0.616 mm on a 10 × 8 × 5 grid.
 
 How do two diamond cells share travel?

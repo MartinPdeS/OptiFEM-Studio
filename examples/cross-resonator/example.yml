@@ -4,7 +4,8 @@ description: Tune the arms of a dielectric cross on a thin membrane. Inspect pow
   and reflection at a 300 µm wavelength.
 kind: volume
 thumbnail: thumbnail.webp
-thumbnail_caption: Power redistribution
+thumbnail_caption: Wave propagation
+thumbnail_motion: wavefield
 model:
   project_format_version: 3
   name: Terahertz cross resonator
@@ -117,7 +118,6 @@ visualization:
       opacity: 0.25
       field: '|E|'
       palette: Inferno
-      line_width: 160
 validation:
   finite_fields: true
   required_fields:
@@ -132,4 +132,3 @@ validation:
     expected: 0.8587275
     tolerance: 0.0003
 studies: []
-thumbnail_motion: redistribution

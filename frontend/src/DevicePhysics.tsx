@@ -1,3 +1,4 @@
+import { machineModel, isRotating } from "./physicsRegistry";
 import { Choice, Group, NumberBox, Check } from "./controls";
 import { fittedDomain, closures, planes, type Volume } from "./solid";
 
@@ -246,9 +247,9 @@ export function DevicePhysics({ p, edit }: Editor) {
   return (
     <>
       <Group name="Mechanical analysis">
-        {!(p.topology || p.complianceLoad) && (bodies.length > 0 || s.freestanding) &&
-          <Check label="Freestanding parts" value={!!s.freestanding}
-            help="Use small-strain elasticity on the drawn parts. Gaps are empty and touching faces are bonded."
+        {!(p.topology || p.complianceLoad) && (bodies.length > 0 || s.freestanding || (p.hardware && !p.analysis && s.modalDensity === undefined)) &&
+          <Check label={p.hardware ? "Small-strain elasticity" : "Freestanding parts"} value={!!s.freestanding}
+            help={p.hardware ? "Solve linear elasticity on the fitted solid using its existing support and load patches." : "Use small-strain elasticity on the drawn parts. Gaps are empty and touching faces are bonded."}
             onChange={enabled => edit(d => {
               const solid = d.solid!;
               solid.freestanding = enabled;
@@ -261,7 +262,7 @@ export function DevicePhysics({ p, edit }: Editor) {
                 delete solid.density;
               }
             })}/>}
-        {s.freestanding && <Choice label="Loading" value={s.drive ? "drive" : s.acceleration !== undefined ? "base" : "traction"}
+        {s.freestanding && !p.hardware && <Choice label="Loading" value={s.drive ? "drive" : s.acceleration !== undefined ? "base" : "traction"}
           choices={{traction:"Face traction",drive:"Body force",base:"Base acceleration"}}
           onChange={kind=>edit(d=>{
             const solid=d.solid!;
@@ -466,7 +467,7 @@ export function DeviceMaterials({ p, edit }: Editor) {
     );
   if (!s) return null;
   return (
-    <Group name={s.freestanding || s.modalDensity || p.analysis?.kind === "modes" || (p.topology || p.complianceLoad) ? "Linear elastic solid" : "Compressible neo-Hookean solid"}>
+    <Group name={s.freestanding || s.modalDensity || machineModel(p.analysis) || isRotating(p.analysis) || p.analysis?.kind === "modes" || (p.topology || p.complianceLoad) ? "Linear elastic solid" : "Compressible neo-Hookean solid"}>
       <NumberBox
         label="Young modulus"
         unit="GPa"
@@ -489,7 +490,7 @@ export function DeviceMaterials({ p, edit }: Editor) {
           })
         }
       />
-      {s.freestanding ? <p className="reading">One elastic material fills the drawn parts. Leave gaps for free travel. Each part must connect to the clamp through bonded faces.</p> : !!p.items.length && <>
+      {s.freestanding && !p.hardware ? <p className="reading">One elastic material fills the drawn parts. Leave gaps for free travel. Each part must connect to the clamp through bonded faces.</p> : !!p.items.length && <>
       <NumberBox
         label="Region stiffness ratio"
         value={s.contrast}

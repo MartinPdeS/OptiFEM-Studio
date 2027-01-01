@@ -1,0 +1,75 @@
+name: Parabolic reflector and feed
+schema_version: 2
+catalog_order: 497
+new: true
+category: Mechanics
+description: Measure deflection of a 600 mm parabolic reflector with a four-strut
+  feed under uniform axial traction. The rear flange is fixed.
+kind: volume
+thumbnail: thumbnail.webp
+thumbnail_motion: rotate
+thumbnail_caption: Displacement
+visualization:
+  default: solution
+  plots:
+    solution:
+      field: Displacement
+      palette: Viridis
+      display: Deformation
+      axis: 1
+      position: 0.5
+      direction:
+      - 0.92
+      - -1.7
+      - 0.76
+      up: z
+      zoom: 1.38
+      mesh: false
+validation:
+  finite_fields: true
+  required_fields:
+  - Displacement
+  metrics:
+  - name: Peak displacement (nm)
+    expected: 1900.7293167949274
+    tolerance: 9.503646583974637
+model:
+  project_format_version: 3
+  name: Parabolic reflector and feed
+  size_micrometers:
+  - 600000
+  - 600000
+  - 281000
+  grid:
+  - 10
+  - 10
+  - 10
+  physics: solid
+  background_material:
+    refractive_index: 1
+    loss: 0
+    thermal_conductivity: 1.4
+    volumetric_heat_source: 0
+    electrical_conductivity: 1
+    relative_permittivity: 1
+  items: []
+  voltage: 2
+  electrodes: x
+  sink: z_min
+  temperature: 293.15
+  absorbing_layer: 0
+  wavelength_micrometers: 1
+  solid:
+    freestanding: true
+    young: 70
+    poisson: 0.3
+    contrast: 1
+    clamp: y_min
+    face: z_min
+    traction: 0.0005
+    stop: null
+    gap: 0.3
+    penalty: 50
+    steps: 2
+  hardware_design: reflector
+studies: []

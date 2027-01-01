@@ -17,7 +17,8 @@ for key in sys.argv[1:] or designs:
     path = root / "build" / f"{key}-base.npz"
     with np.load(path) as data:
         mesh = FunctionSpace(points=data["points"], cells=data["cells"])
-        points = mesh.points * 1000 + data["origin"]
+        data_origin = data["origin"]
+        points = mesh.points * 1000 + data_origin
     size = np.ceil(np.ptp(points, axis=0) * 1000).astype(int).tolist()
     cx, cy, cz = points[mesh.cells].mean(axis=1).T
     x, y, z = points[mesh.boundary_facets].mean(axis=1).T
@@ -25,7 +26,38 @@ for key in sys.argv[1:] or designs:
     radius = np.hypot(cx, cy)
     tags = {}
     patches = {}
-    if key == "blisk":
+    if key == "birdsx":
+        patches = dict(y_min=z < -120.92, z_min=(abs(z-102.425) < .01) & (r < 58))
+    elif key == "reflector":
+        patches = dict(y_min=z < -27.99, z_min=(r > 74) & (abs(z-r*r/960) < .35))
+    elif key == "ventrotor":
+        patches = dict(z_max=z > 47.99)
+        heated = (radius > 98) & ((cz < 3) | ((cz > 27) & (cz < 30)))
+    elif key == "waterblock":
+        # Cool only the wetted surfaces inside the machined cavity.
+        patches = dict(z_max=(abs(x) < 43.01) & (abs(y) < 30.01) & (z >= 3.999) & (z < 11.999))
+        heated = (abs(cx) < 18) & (abs(cy) < 18) & (cz < 2)
+    elif key == "c3x":
+        from scipy.spatial import cKDTree
+
+        holes = np.loadtxt(root / "tools/cad/passages.csv", delimiter=",", skiprows=1)
+        walls = np.zeros(len(x), dtype=bool)
+        for hx, hy, hr in holes:
+            on_circle = abs(np.hypot(points[:, 0]-hx, points[:, 1]-hy)-hr) < 1e-5
+            wall = on_circle[mesh.boundary_facets].all(axis=1)
+            if not wall.any():
+                raise ValueError("Missing a radial passage")
+            walls |= wall
+        patches = dict(z_max=walls)
+        exterior = ~walls & (z > .001) & (z < 76.199)
+        distances, _ = cKDTree(np.column_stack([x[exterior], y[exterior]])).query(np.column_stack([cx, cy]))
+        heated = distances < 2
+    elif key == "ignition":
+        # Only the electrode cavities are Dirichlet boundaries. Outer air is insulating.
+        interior = (r < 6.5) & (z > .001) & (z < 8.999)
+        pin = interior & (r < 1.06) & (z < 4.001)
+        patches = dict(x_min=pin, x_max=interior & ~pin)
+    elif key == "blisk":
         patches = dict(y_min=r < 17.01, z_min=radius.max() - r < 5)
     elif key == "runner":
         patches = dict(y_min=r < 13.01, z_min=(r > 55) & (r < 79) & (z > 14) & (z < 68))
@@ -114,9 +146,29 @@ for key in sys.argv[1:] or designs:
             skin[inward] = skin[inward, ::-1]
             if level == 10:
                 (assets / f"{key}.f32").write_bytes(skin.astype("<f4").tobytes())
+                if key == "ignition":
+                    electrodes = mesh.boundary_facets[patches["x_min"] | patches["x_max"]]
+                    ids = {tuple(row) for row in np.sort(electrodes, axis=1)}
+                    skin = skin[[tuple(row) in ids for row in np.sort(faces[indices], axis=1)], ::-1]
+                    (assets / f"{key}.f32.gz").write_bytes(gzip.compress(skin.astype("<f4").tobytes(), mtime=0))
             else:
                 groups = tags["regions"][owners] if key == "hbm" else tags["heated"][owners].astype(int)
                 colors = [0x29685B, 0xB09764, 0x527FB0, 0x646685] if key == "hbm" else [0xB4C6CF, 0xCE7742]
+                # Use machined surfaces for the CAD preview. The elementwise heat
+                # mask only approximates the source depth and cuts across faces.
+                if key in ("waterblock", "ventrotor", "c3x"):
+                    coords = skin / 1000 + data_origin
+                    heights = coords[:, :, 2]
+                    if key == "waterblock":
+                        colors = [0xC77E51, 0xE5A575]
+                        groups = np.all(abs(heights-12) < .001, axis=1).astype(int)
+                    elif key == "ventrotor":
+                        colors = [0x758697, 0xCFD3D7]
+                        groups = (np.all(abs(heights-30) < .001, axis=1)
+                                  | np.all(abs(heights) < .001, axis=1)).astype(int)
+                    else:
+                        colors = [0x8FA6BC, 0xDDE3EA]
+                        groups = np.all(abs(heights-76.2) < .001, axis=1).astype(int)
                 layers = [[int((groups == i).sum()), color] for i, color in enumerate(colors)]
                 raw = skin[np.argsort(groups)].astype("<f4").tobytes()
                 (assets / f"{key}.f32.gz").write_bytes(gzip.compress(raw, mtime=0))

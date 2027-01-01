@@ -4,7 +4,8 @@ description: Route light between two banks of high-index posts. Can you widen th
   without losing the 1550 nm transmission peak?
 kind: volume
 thumbnail: thumbnail.webp
-thumbnail_caption: Power redistribution
+thumbnail_caption: Wave propagation
+thumbnail_motion: wavefield
 model:
   project_format_version: 3
   name: Photonic crystal channel
@@ -462,7 +463,6 @@ visualization:
     solution:
       field: '|E|'
       display: Wavefield
-      line_width: 150
       axis: 1
       position: 0.5
       palette: Inferno
@@ -540,4 +540,3 @@ studies:
       x: wavelength
       second: Parameter · clearance
       y: Insertion loss (dB)
-thumbnail_motion: redistribution

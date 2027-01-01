@@ -1,3 +1,4 @@
+import "./tests/lattice.mjs";
 import "./sync-shared.mjs";
 import "./tests/inspectors.mjs";
 import "./tests/engineering-additions.mjs";
@@ -6,7 +7,7 @@ import "./tests/diagnostics.mjs";
 import { OrthographicCamera, Vector3 } from "three";
 import assert from "node:assert/strict";
 import {
-  frameVolume, studySamples, propose, customList, linkInputs, passes, studyLabels, studyScale, gridAxis, studyReading, appendReading, studyDefaults, resonance, stages, wakeReading, assessSolution, auditRun, spectrum, distribution, polarization,
+  coreSegments, velocityFields, frameVolume, studySamples, propose, customList, linkInputs, passes, studyLabels, studyScale, gridAxis, studyReading, appendReading, studyDefaults, resonance, stages, wakeReading, assessSolution, auditRun, spectrum, distribution, polarization,
   tutorials, flagships, SweepQueue, references, sample, opticalRange, unavailable,
   applyReference, assignVolume, sampledOptimum, designCases, scoreDesign, validProfile, extendEnd,
   nextDesign, cornerProfile, volumeAbove, parseSpectrum, opticalSample, rankDesigns, dispersionRows,
@@ -25,6 +26,7 @@ import {
   curvedSurface, roundLayers,
 } from "./tests/api.mjs";
 import "./tests/playback.mjs";
+import "./tests/physics-plots.mjs";
 import "./tests/study-views.mjs";
 
 // A zoomed model stays centered in the space beside the floating inspector.
@@ -889,6 +891,30 @@ function measureSolid(base, tools) {
   return { volume, area };
 }
 
+// A ray normal to a cable end must encounter one cap per side, even
+// inside a nested screen. Check area and orientation on both ends.
+{
+  const layers = preset("Three-core buried cable").items;
+  const before = JSON.stringify(layers);
+  const area = [0,0];
+  for (const [i, body] of layers.entries()) {
+    const mesh = designSolid(body, [], layers.slice(i+1));
+    const pos = mesh.getAttribute("position");
+    const index = mesh.index.array;
+    for (let j=0;j<index.length;j+=3) {
+      const [a,b,c] = [0,1,2].map(k=>new Vector3().fromBufferAttribute(pos,index[j+k]));
+      if (a.z!==b.z || a.z!==c.z) continue;
+      const twice = b.sub(a).cross(c.sub(a)).z;
+      assert.ok(twice*a.z>=0);
+      area[Number(a.z>0)] += Math.abs(twice)/2;
+    }
+    mesh.dispose();
+  }
+  const expected=40*(layers[0].size[0]/2)**2*Math.sin(Math.PI/40);
+  for(const end of area) assert.ok(Math.abs(end-expected)<1e-6*expected);
+  assert.equal(JSON.stringify(layers),before);
+}
+
 const combItems = preset("Comb capacitor").items;
 for (const start of [0, 4]) {
   const { volume, area } = measureSolid(combItems[start], combItems.slice(start + 1, start + 4));
@@ -1291,4 +1317,25 @@ assert.deepEqual(assessSolution(accurate).guidance,[]);
   assert.throws(()=>derive(fields,"f1+f3","bad","",true),/different dimensions/);
   assert.throws(()=>derive(fields,"sin(f3)","bad","",true),/dimensionless/);
   assert.throws(()=>derive(fields,"f3","bad","V",true),/compatible/);
+}
+
+// Non-axis-aligned tetrahedron in micrometers. Rigid rotation at 3 rad/s.
+const rotationNodes=[[1,1,2],[4,2,2],[1,3,2],[1,1,6]];
+const [rotationQ, rotationCurl]=velocityFields({
+  points:rotationNodes, cells:[[0,1,2,3]],volumes:[4],
+  fields:["x","y","z"].map((axis,i)=>({name:"Velocity "+axis,unit:"m/s",
+    values:rotationNodes.map(([x,y])=>[-3*y,3*x,0][i]*1e-6)}))
+});
+assert.ok(rotationQ.values.every(v=>Math.abs(v-9)<1e-12));
+assert.ok(rotationCurl.values.every(v=>Math.abs(v-6)<1e-12));
+
+const axialRotation={points:rotationNodes,cells:[[0,1,2,3]],volumes:[4],
+  fields:["x","y","z"].map((axis,i)=>({name:"Velocity "+axis,unit:"m/s",
+    values:rotationNodes.map(([x,y])=>[-3*(y-1.6),3*(x-1.3),2][i]*1e-6)}))};
+velocityFields(axialRotation);
+const core=coreSegments.get(axialRotation);
+assert.equal(core.length,6);
+for(const i of [0,3]){
+  assert.ok(Math.abs(core[i]-1.3)<1e-9);
+  assert.ok(Math.abs(core[i+1]-1.6)<1e-9);
 }

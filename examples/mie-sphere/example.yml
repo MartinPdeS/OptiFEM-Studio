@@ -3,6 +3,7 @@ category: Maxwell
 description: Check nanoparticle scattering against the Mie reference of 0.00882 µm².
 kind: volume
 thumbnail: thumbnail.webp
+thumbnail_motion: rotate
 thumbnail_caption: "|E scattered|"
 model:
   project_format_version: 3

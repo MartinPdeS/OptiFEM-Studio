@@ -1,0 +1,64 @@
+name: GPU copper water block
+schema_version: 2
+catalog_order: 500
+new: true
+category: Heat transfer
+description: Inspect heat spreading from a GPU footprint beneath 19 copper fins. The
+  coolant holds the channel surfaces at a fixed temperature.
+kind: volume
+thumbnail: thumbnail.webp
+thumbnail_caption: Temperature
+visualization:
+  default: solution
+  plots:
+    solution:
+      field: Temperature
+      palette: Marine
+      display: Surface
+      axis: 0
+      position: 0.55
+      direction:
+      - 1.9
+      - -0.73
+      - -0.42
+      up: z
+      zoom: 1.38
+      mesh: false
+validation:
+  finite_fields: true
+  required_fields:
+  - Temperature
+  - Heat flux
+  metrics:
+  - name: Peak above sink (K)
+    expected: 1.2895311239954594
+    tolerance: 0.006447655619977297
+model:
+  project_format_version: 3
+  name: GPU copper water block
+  size_micrometers:
+  - 102001
+  - 76000
+  - 12000
+  grid:
+  - 10
+  - 10
+  - 10
+  physics: heat
+  background_material:
+    refractive_index: 1
+    loss: 0
+    thermal_conductivity: 390
+    volumetric_heat_source: 125000000.0
+    electrical_conductivity: 1
+    relative_permittivity: 1
+  items: []
+  voltage: 0.01
+  electrodes: x
+  sink: z_max
+  temperature: 300
+  absorbing_layer: 0
+  wavelength_micrometers: 1
+  hardware_design: waterblock
+studies: []
+thumbnail_motion: rotate

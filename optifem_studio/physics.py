@@ -15,6 +15,8 @@ from OptiFEM.device_physics import plane_load
 
 from ._inputs import _number
 from .storage import samples
+from .rotor import rotating
+from .machines import machine
 from .device_studies import coupled_devices, devices, structural
 from .limits import HISTORY_SAMPLES
 
@@ -449,6 +451,8 @@ def wall_flow(kind, options, mesh, context):
 
 
 adapters = {
+    "rotating": rotating,
+    "machine": machine,
     "coupled_devices": coupled_devices,
     "devices": devices,
     "structural": structural,
@@ -474,8 +478,7 @@ def registered_adapter(kind):
     return adapter
 
 
-def volume_analysis(context):
-    kind, options = settings(context.project)
+def volume_analysis(context, kind, options):
     spec = manifest["models"][kind]
     required = spec["physics"]
     if context.project["physics"] != required:

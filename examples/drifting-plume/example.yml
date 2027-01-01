@@ -3,6 +3,7 @@ category: Transport
 description: Follow a tracer as a current carries it away from a small injector.
 kind: section
 thumbnail: thumbnail.webp
+thumbnail_motion: rotate
 thumbnail_caption: "Tracer"
 model:
   project_format_version: 2

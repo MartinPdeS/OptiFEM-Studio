@@ -39,3 +39,35 @@ export function validateAnalysis(a: Analysis | undefined, dimension: number) {
   )
     throw Error("Invalid magnetic regions.");
 }
+
+export const controlChoices: Record<string,string[]> = catalog.controlChoices;
+
+export function activeControls(analysis: Analysis) {
+  const keys = analyses[analysis.kind].controls;
+  const conditions = catalog.visibleWhen as unknown as Record<string, [string, number]>;
+  return keys.filter(key => {
+    const condition = conditions[key];
+    if (!condition || !keys.includes(condition[0])) return true;
+    const [dependency, expected] = condition;
+    return (analysis.options[dependency] ?? controls[dependency][2]) === expected;
+  });
+}
+
+export function analysisDefaults(kind: AnalysisKind, previous?: Analysis): Analysis {
+  const options = Object.fromEntries(analyses[kind].controls.map(key =>
+    [key, previous?.options[key] ?? controls[key][2]]));
+  return {kind, options};
+}
+
+export function isRotating(analysis?: Analysis) {
+  return analysis && analyses[analysis.kind].adapter === "rotating";
+}
+
+export function gasOptions(analysis?: Analysis) {
+  return analysis && isRotating(analysis) && analyses[analysis.kind].controls.includes("massFlow")
+    ? analysis.options : undefined;
+}
+
+export function machineModel(analysis?: Analysis) {
+  return analysis && analyses[analysis.kind].adapter === "machine" ? analysis : undefined;
+}

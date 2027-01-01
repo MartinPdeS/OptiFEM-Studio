@@ -1,3 +1,6 @@
+import { MotionPanel } from "./MotionPanel";
+import { SegmentedControl } from "./StudioControls";
+import { machineModel, gasOptions } from "./physicsRegistry";
 import { useState } from "react";
 import { ResultSlot } from "./ResultsPanel";
 import { PlaneOffset, ThresholdSlider } from "../vendor/scientific-studio/components";
@@ -10,7 +13,7 @@ import { ConvergenceHistory } from "./ConvergenceHistory";
 import { MeasurementPanel } from "./ResultTools";
 import { ProbeInput, Integrals, Profile } from "./panels3";
 import { Pause, Play, Square } from "lucide-react";
-import { Group, ProbeActions } from "./controls";
+import { Check, Group, ProbeActions } from "./controls";
 import { download, numeric } from "./model";
 
 import { interpolate } from "./surfaces";
@@ -21,7 +24,7 @@ type Props = ReturnType<typeof useVolumeWorkspace>["VolumeAnalysis"];
 export function VolumeAnalysis({ state }: { state: Props }) {
   const {
     viewing, run, timeline, light, p, field, lastFrame, frame, seek, view, seedPlane, fieldIndex,
-    pick, range, logarithm, result, meshView, motion, cycling, cycle, amplification, trueScale,
+    pick, range, logarithm, result, meshView, motion, amplification, trueScale,
     actual, imaginary, playingPhase, playPhase, phase, cutNormal, boxed, axes, axis, orient, configure,
     options, sample, move, level, threshold, levelMin, levelMax, above, drawer, openDrawer, probes, trace,
     placingProbe, setPlacingProbe, selectArea, outline, traceSegment, inspect,
@@ -38,27 +41,63 @@ export function VolumeAnalysis({ state }: { state: Props }) {
     }else configure({ ...options, normal: undefined });
     orient(i);
   };
-  const deformationControls = (playing: boolean, toggle: () => void) => (
-    <ResultSlot name="playback">
-      <div className="deformation-controls">
-        <button type="button" onClick={toggle}
-          data-help={timeline ? "Play the recorded displacement frames." : run?.data.eigenmodes ? "Preview the selected mode at a slowed, illustrative rate." : "Cycle between the original and deformed shapes. The playback speed is illustrative."}>
-          {playing ? (timeline ? <Pause/> : <Square/>) : <Play/>}
-          {playing ? (timeline ? "Pause deformation" : "Stop deformation") : "Play deformation"}
-        </button>
-        {amplification > 1 && <button type="button" aria-pressed={trueScale} onClick={()=>actual(!trueScale)}
-          data-help="Toggle actual displacement and magnification. Colors always show solved values.">
-          {trueScale ? "True scale" : numeric(amplification,3)+"×"}
-        </button>}
-      </div>
-      {timeline && <small>Recorded displacement</small>}
-    </ResultSlot>
-  );
+  const rotor=run?.data.rotor;
+  const assembly=machineModel(run?.project.analysis);
+  const gas=gasOptions(run?.project.analysis);
+  const statorOnly=!!rotor?.stator && state.stageRows==="stator";
+  const exitSpeed=gas?.exitSpeed??145;
   const deformation = view === "Deformation" && !!motion;
+  const scale=amplification>1 && !trueScale ? numeric(amplification,3)+"×" : "True";
+  const shape=timeline?"Recorded":state.modalPlayback?"Mode shape":"Static";
   return <>
-    {deformation && !timeline && deformationControls(cycling, () => cycle(!cycling))}
+    {deformation && <ResultSlot name="playback">
+      {!statorOnly && <section className="shape-controls">
+        <div className="motion-heading"><strong>Deformation</strong><span>{shape}</span></div>
+        {amplification>1 && <div className="shape-scale">Scale
+          <div role="group" aria-label="Deformation scale">
+            <button type="button" aria-label="True scale" aria-pressed={trueScale} onClick={()=>actual(true)}>True</button>
+            <button type="button" aria-pressed={!trueScale} onClick={()=>actual(false)}>{numeric(amplification,3)}×</button>
+          </div>
+        </div>}
+      </section>}
+      {assembly && <>
+        {assembly.kind==="mirrorDrive" && run?.data.scanTilt!==undefined &&
+          <small>Beam deflection · {numeric(run.data.scanTilt*360/Math.PI,4)}°</small>}
+        <Check label={assembly.kind==="windDrive"?"Wind paths":assembly.kind==="pmDrive"?"Flux guides":"Laser beam"}
+          value={state.airflow} onChange={state.setAirflow}
+          help={assembly.kind==="windDrive"?"Illustrative inlet and wake · Blade colors show the solved field.":
+          assembly.kind==="pmDrive"?"Illustrative flux paths · The stator stays fixed.":
+          "Beam follows the displayed tilt. Measured angles use true scale."}/>
+      </>}
+      {rotor && <div style={{display:"grid",gap:6,fontVariantNumeric:"tabular-nums"}}>
+        {rotor.stator && <SegmentedControl className="direct-options" label="Visible components"
+          value={state.stageRows} options={[{key:"both",text:"Stage"},{key:"stator",text:"Stator"},{key:"rotor",text:"Rotor"}]}
+          onChange={state.setStageRows}/>}
+        {gas && <>
+        <Check label="Turbine room" value={state.turbineRoom} onChange={state.setTurbineRoom}
+          help="Show a cutaway test cell with extended flow paths. The room and ducts are illustrative."/>
+        {state.turbineRoom && <small>Illustrative test cell · Flow through moving blades is unresolved.</small>}
+        <Check label="Airflow" value={state.airflow} onChange={state.setAirflow}
+          help="Orange traces follow the incoming gas. Cyan shows the assumed exhaust velocity. The flow inside the rotating blades is unresolved."/>
+        {state.airflow && gas && <small>
+          <span style={{color:light?"#b74e00":"#ffae57"}}>●</span> Inlet {numeric(exitSpeed+gas.axialDrop,4)} m/s ·{" "}
+          <span style={{color:light?"#00778c":"#50e6f4"}}>●</span> Exit {numeric(exitSpeed,4)} m/s
+          <br/>{rotor.stator ? "3D stator flow · Modelled exhaust" : "Illustrative flow paths"}
+          {rotor.stator && <><br/>Rotor inlet swirl · {numeric(rotor.swirl!,4)} m/s</>}
+        </small>}
+        {rotor.stator && statorOnly && <small>{rotor.stator.cells.toLocaleString()} tetrahedra per passage · {numeric(rotor.stator.flux,4)} m³/s total</small>}
+        </>}
+      </div>}
+    </ResultSlot>}
+    {deformation && !timeline && (rotor || state.modalPlayback) &&
+      <ResultSlot name="motion"><MotionPanel state={state} scale={scale} shape={shape}/></ResultSlot>}
     {viewing && run?.data.timeline && (timeline ?
-      <Timeline playbackControls={deformation ? deformationControls : undefined} allowExport={false} key={run.id+"-"+fieldIndex} volume light={light} title={p.name+" · "+field?.name+" ("+field?.unit+")"} duration={timeline.duration} last={lastFrame} index={frame} seek={seek}/> :
+      <Timeline playbackControls={deformation ? (playing,toggle)=><ResultSlot name="motion">
+        <div className="motion-heading"><strong>Recorded displacement</strong><span>{scale}</span></div>
+        <div className="deformation-controls"><button type="button" onClick={toggle}>
+          {playing?<Pause/>:<Play/>}{playing?"Pause deformation":"Play deformation"}
+        </button></div>
+      </ResultSlot> : undefined} allowExport={false} key={run.id+"-"+fieldIndex} volume light={light} title={p.name+" · "+field?.name+" ("+field?.unit+")"} duration={timeline.duration} last={lastFrame} index={frame} seek={seek}/> :
       <small className="time-final">Final state · {formatQuantity(run.data.timeline.duration,"ns",5)}
         <button onClick={()=>{pick(0);range(false);logarithm(false);if(view==="Streamlines")state.show("Slice");}}>
           Show {run.data.fields[0].name} playback

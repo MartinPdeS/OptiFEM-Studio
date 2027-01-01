@@ -19,8 +19,8 @@ def preview_motion(item):
             or flow.get("steps") or flow.get("wake") or flow.get("particles")
             or (equations and item["kind"] == "volume" and equations[0].get("evolution"))):
         return "timeline"
-    if item["kind"] == "volume" and (
-        model.get("physics") == "solid" or model.get("structural") or (model.get("optical_feedback") or {}).get("expansion")
+    if item["kind"] == "volume" and (model.get("analysis") or {}).get("kind") in (
+        "modes", "rotation", "swirlDrive", "axialStage", "pmDrive", "windDrive"
     ):
         return "deformation"
     if item.get("thumbnail_motion") == "rotate":

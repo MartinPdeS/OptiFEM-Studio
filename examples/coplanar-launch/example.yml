@@ -4,6 +4,7 @@ description: Inspect the fringing field across the slots of a DC-biased coplanar
   capacitance as the center trace widens.
 kind: volume
 thumbnail: thumbnail.webp
+thumbnail_motion: rotate
 thumbnail_caption: Electric field
 model:
   project_format_version: 3

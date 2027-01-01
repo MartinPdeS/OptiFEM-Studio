@@ -65,7 +65,7 @@ export function useHardware(key?: Hardware, fitted=false) {
   useEffect(()=>{
     if(!key)return;
     const controller=new AbortController();
-    const detailed=!fitted && (key==="ada" || key==="webb" || !!coolingModel(key));
+    const detailed=!fitted && (key==="ada" || key==="webb" || key==="ignition" || !!coolingModel(key));
     fetch("/assets/"+key+".f32"+(detailed?".gz":""),{signal:controller.signal}).then(async response=>{
       const raw=await response.arrayBuffer();
       const data=detailed && new Uint8Array(raw)[0]===31

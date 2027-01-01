@@ -7,6 +7,7 @@ description: Engineering lab · Linearized stability under a compressive referen
   traction. Unit peak mode shape. Post-buckling motion is excluded.
 kind: volume
 thumbnail: thumbnail.webp
+thumbnail_motion: rotate
 thumbnail_caption: Mode shape
 visualization:
   default: solution

@@ -3,6 +3,7 @@ category: Transport
 description: Trace two plumes through gaps in an absorbing screen.
 kind: section
 thumbnail: thumbnail.webp
+thumbnail_motion: rotate
 thumbnail_caption: "Tracer"
 model:
   project_format_version: 2

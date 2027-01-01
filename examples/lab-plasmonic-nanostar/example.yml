@@ -7,17 +7,20 @@ description: Engineering showcase · Inspect scattering by a gold star with opti
   constants frozen at the center wavelength.
 kind: volume
 thumbnail: thumbnail.webp
-thumbnail_caption: '|E scattered|'
+thumbnail_caption: Scattered E · wave propagation
+thumbnail_motion: wavefield
 visualization:
   default: solution
   plots:
     solution:
       field: '|E scattered|'
-      display: Slice
+      display: Wavefield
       axis: 2
       position: 0.5
-      camera: z
-      palette: Inferno
+      palette: Balance
+      direction: [0.26, -0.32, 1]
+      up: y
+      zoom: 1.36
 validation:
   finite_fields: true
   required_fields:

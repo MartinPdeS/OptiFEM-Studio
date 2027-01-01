@@ -8,6 +8,7 @@ description: Bend the middle finger of the Open Bionics right hand. A transverse
   uniform polymer.
 kind: volume
 thumbnail: thumbnail.webp
+thumbnail_motion: rotate
 thumbnail_caption: Displacement
 visualization:
   default: solution

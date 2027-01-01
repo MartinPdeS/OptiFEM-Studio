@@ -4,7 +4,8 @@ description: Detect an undersized dielectric block in a two-layer lattice. Choos
   that distinguishes a 40 nm remnant from an intact 160 nm cube.
 kind: volume
 thumbnail: thumbnail.webp
-thumbnail_caption: Power redistribution
+thumbnail_caption: Wave propagation
+thumbnail_motion: wavefield
 model:
   project_format_version: 3
   name: Photonic crystal vacancy
@@ -388,7 +389,6 @@ visualization:
     solution:
       field: '|E|'
       display: Wavefield
-      line_width: 150
       axis: 2
       position: 0.625
       palette: Inferno
@@ -461,4 +461,3 @@ studies:
       x: wavelength
       second: Parameter · remnant
       y: Unreturned power (%)
-thumbnail_motion: redistribution

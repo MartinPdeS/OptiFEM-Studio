@@ -1,5 +1,5 @@
 import { ResultSlot, ResultsPanel } from "./ResultsPanel";
-import { FieldReadout, Measurements } from "./ResultReadings";
+import { ComparisonSummary, ComparisonViews, FieldReadout, Measurements, MetricChanges } from "./ResultReadings";
 import {FieldLab} from "../vendor/scientific-studio/figures";
 import { NewtonHistory } from "./NewtonHistory";
 import { WavefieldControls } from "./Wavefield";
@@ -57,7 +57,7 @@ export function VolumeResults({ state }: { state: Props }) {
                 <small>Last change {numeric(run.data.refinement.history.at(-1)!.change!,3)}%</small>}
               <small>{(run.project.physics==="wave"?(run.project.guidedMode ? "Port powers" : run.project.twoPort ? "Full TEM matrix" : "S11 and S21"):run.data.refinement.quantity.replace(/ \([^)]+\)$/, ""))} · {run.data.refinement.tolerance}% target</small>
             </div>}
-            <ResultsPanel>
+            <ResultsPanel run={run.id} onMotion={state.onMotion}>
             {run.data.eigenmodes && <ResultSlot name="field">
               <label className="plot-field"><span>Eigenmode</span>
                 <select aria-label="Eigenmode" value={run.data.activeMode}
@@ -152,19 +152,19 @@ export function VolumeResults({ state }: { state: Props }) {
             </Measurements>}
             </ResultSlot>
             <ResultSlot name="compare">
+            <ComparisonSummary run={run.id} field={field?.name} reference={reference?.id} saved={keptId} more={runs.length>1}/>
             <section className="capture">
               {keptId ? <>
                 <div className="spread">
-                  <span>Reference · Run {keptId}</span>
+                  {keptId !== run.id ? <button className="replace" onClick={() => {
+                    pin(run.id, run.id);
+                    compareTo(0);
+                  }}>Replace with run {run.id}</button> : <span>Saved as reference</span>}
                   <button title="Clear reference" onClick={() => {
                     pin(0, run.id);
                     if (refId === keptId) compareTo(0);
                   }}><Trash2 /></button>
                 </div>
-                {keptId !== run.id && <button className="replace" onClick={() => {
-                  pin(run.id, run.id);
-                  compareTo(0);
-                }}>Replace with run {run.id}</button>}
               </> : <button className="outline" onClick={() => pin(run.id, run.id)}>
                 <Camera /> Keep as reference
               </button>}
@@ -242,7 +242,7 @@ export function VolumeResults({ state }: { state: Props }) {
             </ResultSlot>
             <ResultSlot name="export">
               <button className="fields-export" onClick={()=>download(JSON.stringify({project:run.project,...run.data}),run.project.name+"-fields.json")}>
-                <Download /> Export fields
+                <Download /> Export fields <span>JSON</span>
               </button>
             </ResultSlot>
             {stale && (
@@ -278,19 +278,24 @@ export function VolumeResults({ state }: { state: Props }) {
               />
             )}
             {reference && (companion || delta || relative || !pair) && (<>
-              <Choice
-                label="Comparison"
-                value={pair ? swipe?"swipe":"pair" : relative ? "percent" : comparison}
-                choices={{ pair: "Side by side", swipe:"Swipe", diff:"Subtract", absolute:"Absolute error",
+              <ComparisonViews value={pair ? swipe?"swipe":"pair" : "diff"} onChange={v=>{
+                paired(v!=="diff");
+                split(v==="swipe");
+                range(false);
+                logarithm(false);
+              }}/>
+              {!pair && <Choice
+                label="Difference"
+                value={relative ? "percent" : comparison}
+                choices={{diff:"Subtract", absolute:"Absolute error",
                   ...(angular?{aligned:"Align phase and subtract"}:{percent:"Δ / peak |ref| (%)",pointwise:"Local relative error (%)",ratio:"Regularized ratio"}) }}
-                onChange={(v) => {
-                  paired(v === "pair"||v==="swipe");split(v==="swipe");
-                  percent(v === "percent");
-                  state.configure(old=>({...old,comparison:["pair","swipe","percent"].includes(v)?"diff":v as typeof operation}));
+                onChange={v=>{
+                  percent(v==="percent");
+                  state.configure(old=>({...old,comparison:v==="percent"?"diff":v as typeof operation}));
                   range(false);
                   logarithm(false);
                 }}
-              />
+              />}
               {!pair && !relative && <>
                 <small>{run.data.meshId && run.data.meshId===reference.data.meshId?"Matching nodes":"Reference interpolated at current nodes"}{angular?" · circular phase":""}</small>
                 {comparison==="aligned" && <small>{delta?.name??"No unique phase offset"} · circular mean over current nodes</small>}
@@ -303,6 +308,7 @@ export function VolumeResults({ state }: { state: Props }) {
                 </>}
               </>}
             </>)}
+            {reference && <MetricChanges readings={run.data.metrics} reference={reference.data.metrics}/>}
             {reference && !companion && !delta && (
               <p className="warn">
                 Use matching fields and domains, with a nonzero reference for percentages. Showing original.

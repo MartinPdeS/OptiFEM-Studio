@@ -4,6 +4,7 @@ description: Explore how a cylindrical liquid patch changes capacitance across i
   electrodes buried under 300 µm of glass.
 kind: volume
 thumbnail: thumbnail.webp
+thumbnail_motion: rotate
 thumbnail_caption: Potential
 model:
   project_format_version: 3

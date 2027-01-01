@@ -20,7 +20,7 @@ def test_registry():
             settings(model)
 
 
-@pytest.mark.parametrize("kind", ["modes", "harmonic", "impact", "buckling"])
+@pytest.mark.parametrize("kind", ["modes", "harmonic", "impact", "buckling", "rotation", "swirlDrive"])
 def test_solid_studies(kind):
     model = dict(
         format=3,
@@ -37,6 +37,11 @@ def test_solid_studies(kind):
     data = calculate(project=model, solve=True)
     assert data["metrics"][0][1] > 0
     assert np.isfinite(data["displacementNm"]).all()
+    if kind == "rotation":
+        assert "torque" not in data["rotor"]
+        model["analysis"]["options"]["rpm"] = 2 * data["rotor"]["rpm"]
+        faster = calculate(project=model, solve=True)
+        np.testing.assert_allclose(faster["displacementNm"], 4 * np.array(data["displacementNm"]), atol=1e-12)
     if kind == "impact":
         series = np.array(data["timeline"]["samples"])
         assert series.shape == (4, 81, len(data["points"]))

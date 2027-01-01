@@ -6,6 +6,7 @@ import {
   Float32BufferAttribute,
   Plane,
   Shape,
+  ShapeUtils,
   SphereGeometry,
   Vector2,
   Vector3,
@@ -18,10 +19,70 @@ type Vertex = { at: Vector3; normal: Vector3 };
 type Face = { source: Body; plane: Plane; vertices: Vertex[] };
 type Coplanar = "front" | "back" | "aligned" | "opposed";
 
+const cylinderSides = 80;
+
+// Coplanar material inserts own the covered part of each display cap. Keep
+// the original cylinder side wall and its normals, and triangulate only the
+// exposed cap. Work in the parent frame so ray hits and pixels agree.
+function cylinderWithInserts(base: Body, later: Body[]) {
+  const radius = base.size[0] / 2, height = base.size[2];
+  const geometry = new CylinderGeometry(radius, radius, height, cylinderSides).rotateX(Math.PI / 2);
+  if (!later.length) return geometry;
+  const tolerance = 1e-9 * Math.max(radius, height);
+  const candidates = later.filter(s => s.kind === "cylinder" &&
+    Math.hypot(s.center[0]-base.center[0], s.center[1]-base.center[1]) + s.size[0]/2
+      < radius * Math.cos(Math.PI/cylinderSides) - tolerance)
+    .sort((a,b) => b.size[0]-a.size[0]);
+  if (!candidates.length) return geometry;
+  const positions = Array.from(geometry.getAttribute("position").array);
+  const normals = Array.from(geometry.getAttribute("normal").array);
+  const original = geometry.index!.array;
+  const indices = Array.from(original.slice(0,geometry.groups[0].count));
+  const rotation = -(base.angle ?? 0)*Math.PI/180;
+  const origin = new Vector2();
+  for (const sign of [1,-1]) {
+    const z=sign*height/2;
+    const inserts: Body[]=[];
+    for(const child of candidates) {
+      if(Math.abs(child.center[2]+sign*child.size[2]/2-base.center[2]-z)>tolerance) continue;
+      // Only disjoint holes are valid. A contained grandchild is handled
+      // by the child's cap. Partial overlaps use material depth priority.
+      if(inserts.every(other=>Math.hypot(other.center[0]-child.center[0],other.center[1]-child.center[1])
+          > (other.size[0]+child.size[0])/2+tolerance)) inserts.push(child);
+    }
+    const group=geometry.groups[sign>0 ? 1 : 2];
+    if(!inserts.length){
+      indices.push(...original.slice(group.start,group.start+group.count));
+      continue;
+    }
+    const rings=[base,...inserts].map(s=>{
+      const center=new Vector2(s.center[0]-base.center[0],s.center[1]-base.center[1]).rotateAround(origin,rotation);
+      return Array.from({length:cylinderSides},(_,i)=>{
+        const angle=i*2*Math.PI/cylinderSides;
+        return new Vector2(Math.sin(angle),-Math.cos(angle)).multiplyScalar(s.size[0]/2)
+          .rotateAround(origin,rotation+(s.angle??0)*Math.PI/180).add(center);
+      });
+    });
+    const first=positions.length/3;
+    const faces=ShapeUtils.triangulateShape(rings[0],rings.slice(1));
+    for(const ring of rings)for(const v of ring){
+      positions.push(v.x,v.y,z);
+      normals.push(0,0,sign);
+    }
+    for(const [a,b,c] of faces) indices.push(first+a,first+(sign>0?b:c),first+(sign>0?c:b));
+  }
+  geometry.clearGroups();
+  geometry.deleteAttribute("uv");
+  geometry.setIndex(indices);
+  geometry.setAttribute("position",new Float32BufferAttribute(positions,3));
+  geometry.setAttribute("normal",new Float32BufferAttribute(normals,3));
+  return geometry;
+}
+
 function primitive(body: Body, compound = false) {
   const [x, y, z] = body.size;
   if (body.kind === "sphere") return new SphereGeometry(x / 2, compound ? 40 : 80, compound ? 24 : 48);
-  if (body.kind === "cylinder") return new CylinderGeometry(x / 2, x / 2, z, 80).rotateX(Math.PI / 2);
+  if (body.kind === "cylinder") return new CylinderGeometry(x / 2, x / 2, z, cylinderSides).rotateX(Math.PI / 2);
   if(body.revolved){
     const points=body.points.map(([u,v])=>new Vector2((u+.5)*x/2,v*z));
     const winding=points.reduce((sum,p,i)=>sum+p.cross(points[(i+1)%points.length]),0);
@@ -138,7 +199,8 @@ function clip(input: Face[], boundary: Face[], inside: boolean, coplanar: Coplan
   return output;
 }
 
-export function designSolid(base: Body, tools: Body[]) {
+export function designSolid(base: Body, tools: Body[], later: Body[] = []) {
+  if (base.kind === "cylinder" && !tools.length && later.length) return cylinderWithInserts(base, later);
   if (!tools.length) return primitive(base);
   const epsilon = Math.max(...base.size) * 2e-7;
   let shell = faces(base, base);

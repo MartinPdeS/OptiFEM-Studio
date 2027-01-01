@@ -4,6 +4,7 @@ description: Optimize a filtered dielectric insert for equal power in two modes 
   three wavelengths. Check the seed adjoint and final target error.
 kind: section
 thumbnail: thumbnail.webp
+thumbnail_motion: rotate
 thumbnail_caption: "Electric field magnitude"
 model:
   project_format_version: 2

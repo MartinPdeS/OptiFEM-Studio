@@ -1,5 +1,5 @@
 import { Choice, NumberBox, Check, Group } from "./controls";
-import { analyses, controls, type AnalysisKind, type Region } from "./physicsRegistry";
+import { machineModel, activeControls, analysisDefaults, controlChoices, gasOptions, isRotating, analyses, controls, type AnalysisKind, type Region } from "./physicsRegistry";
 import type { Project } from "./model";
 import { fittedDomain, planes, type Volume } from "./solid";
 
@@ -42,10 +42,7 @@ export function PlanarAnalysisChoice({ model, edit }: {
           }
           const kind = value as AnalysisKind;
           const regions = assignments(d);
-          d.analysis = {
-            kind,
-            options: Object.fromEntries(analyses[kind].controls.map((k) => [k, controls[k][2]])),
-          };
+          d.analysis = analysisDefaults(kind);
           if (analyses[kind].adapter === "magnetic") d.analysis.regions = regions;
           d.physics = { optical: false, electric: "off", heat: false };
         })
@@ -81,14 +78,38 @@ export function EngineeringControls<M extends Model>({
         </p>
       </Group>
     );
-  if (!active) return null;
+  const rotating = isRotating(active);
+  const canRotate = !!solid && (!active || rotating) && (!domain || domain.shaft);
+  const selector = canRotate && (
+    <Choice
+      label="Load model"
+      value={active?.kind ?? "standard"}
+      choices={{
+        standard: "Standard loading",
+        ...Object.fromEntries(Object.entries(analyses)
+          .filter(([, spec]) => spec.adapter === "rotating" &&
+            (!domain || domain.blades || !spec.controls.includes("massFlow")))
+          .map(([id, spec]) => [id, spec.title])),
+      }}
+      onChange={value => edit(d => {
+        if (value === "standard") delete d.analysis;
+        else d.analysis = analysisDefaults(value as AnalysisKind, active);
+      })}
+    />
+  );
+  if (!active) return selector ? <Group name="Loading">{selector}</Group> : null;
   const magnetic = analyses[active.kind].adapter === "magnetic";
   return (
-    <Group name={analyses[active.kind].title}>
+    <Group name={selector ? "Loading" : analyses[active.kind].title}>
+      {selector}
       <p>{analyses[active.kind].description}</p>
-      {analyses[active.kind].controls.map((key) => {
+      {activeControls(active).map((key) => {
         if (active.kind === "modes" && (key === "modeCount" || key === "mode")) return null;
         const [label, unit, initial, min, max, integer] = controls[key];
+        const choices = controlChoices[key];
+        if (choices) return <Choice key={key} label={label} choices={Object.fromEntries(choices.entries())}
+          value={String(active.options[key] ?? initial)}
+          onChange={value => edit(d => { d.analysis!.options[key] = Number(value); })}/>;
         if (key === "rigid" || key === "radiating") return (
           <Check key={key} label={label} value={!!active.options[key]}
             help={key === "radiating" ? "Apply first-order outgoing radiation at +X. Best for waves near normal incidence." : undefined}
@@ -119,15 +140,17 @@ export function EngineeringControls<M extends Model>({
             value={solid.clamp}
             onChange={(v) =>
               edit((d) => {
-                if (d.format === 3) d.solid!.clamp = v;
+                if (d.format !== 3) return;
+                if (d.solid!.face === v) d.solid!.face = d.solid!.clamp;
+                d.solid!.clamp = v;
               })
             }
           />}
-          {active.kind !== "modes" && active.kind !== "piezo" && (
+          {!machineModel(active) && active.kind !== "modes" && active.kind !== "piezo" && (!rotating || (!domain && gasOptions(active))) && (
             <>
               <Choice
                 label="Loaded face"
-                choices={planes}
+                choices={Object.fromEntries(Object.entries(planes).filter(([face]) => face !== solid.clamp))}
                 value={solid.face}
                 onChange={(v) =>
                   edit((d) => {
@@ -135,7 +158,7 @@ export function EngineeringControls<M extends Model>({
                   })
                 }
               />
-              <NumberBox
+              {!rotating && <NumberBox
                 label="Traction"
                 unit="MPa"
                 value={solid.traction}
@@ -144,7 +167,7 @@ export function EngineeringControls<M extends Model>({
                     if (d.format === 3) d.solid!.traction = v;
                   })
                 }
-              />
+              />}
             </>
           )}
           {!domain && <Check

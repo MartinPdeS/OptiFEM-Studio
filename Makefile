@@ -3,10 +3,10 @@ PYTHON ?= python3
 INTERPRETER := $(shell $(PYTHON) -c 'import sys; print(sys.executable)')
 PORT ?= 8050
 
-.PHONY: frontend-fast browser-studies benchmark-study help coverage clean readme-check editable frontend frontend-check test browser check quality docs screenshots previews catalog flagships build serve readme release-check tag release major minor patch
+.PHONY: ecosystem frontend-fast browser-studies benchmark-study help coverage clean readme-check editable frontend frontend-check test browser check quality docs screenshots previews catalog flagships build serve readme release-check tag release major minor patch
 
 help:
-	@echo "Development: editable quality test coverage check docs build clean frontend-fast browser-studies benchmark-study"
+	@echo "Development: ecosystem editable quality test coverage check docs build clean frontend-fast browser-studies benchmark-study benchmark-renderer"
 	@echo "Maintenance: readme readme-check release-check"
 	@echo "Studio: frontend frontend-check browser serve screenshots previews catalog flagships"
 
@@ -42,6 +42,9 @@ test:
 
 browser:
 	$(PYTHON) tests/browser_smoke.py
+
+ecosystem:
+	$(PYTHON) tools/ecosystem.py $(if $(REPORT),--report "$(REPORT)")
 
 benchmark-study:
 	$(PYTHON) tools/benchmark_study.py
@@ -95,3 +98,8 @@ major minor patch:
 
 catalog:
 	$(PYTHON) tools/check_catalog.py
+
+.PHONY: benchmark-renderer
+benchmark-renderer:
+	cd frontend && node tests/lattice.mjs --benchmark
+	$(PYTHON) tools/benchmark_wavefield.py

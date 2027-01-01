@@ -4,7 +4,8 @@ description: Change the foam thickness between two ceramic skins. Compare reflec
   a 7.5 mm free-space wavelength.
 kind: volume
 thumbnail: thumbnail.webp
-thumbnail_caption: '|E|'
+thumbnail_caption: Wave propagation
+thumbnail_motion: wavefield
 model:
   project_format_version: 3
   name: Sandwich radome panel
@@ -109,7 +110,7 @@ visualization:
   default: solution
   plots:
     solution:
-      display: Slice
+      display: Wavefield
       axis: 1
       position: 0.5
       direction:
@@ -121,8 +122,6 @@ visualization:
       opacity: 0.25
       field: '|E|'
       palette: Magma
-      mesh: true
-      mesh_opacity: 0.08
 validation:
   finite_fields: true
   required_fields:
@@ -137,4 +136,3 @@ validation:
     expected: 0.4795813
     tolerance: 0.0003
 studies: []
-thumbnail_motion: rotate

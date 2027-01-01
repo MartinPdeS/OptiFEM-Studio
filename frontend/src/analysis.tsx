@@ -1,6 +1,6 @@
 import { displayRange, formatQuantity } from "./quantities";
 import { ResultSlot } from "./ResultsPanel";
-import { FieldReadout, Measurements } from "./ResultReadings";
+import { ComparisonSummary, FieldReadout, Measurements, MetricChanges } from "./ResultReadings";
 
 import type {EMControls} from "./results/EMControls";
 import { wakeReading } from "./engineering";
@@ -82,6 +82,7 @@ export function Results({
       </div>}
       </Measurements></ResultSlot>
       <ResultSlot name="compare">
+      <ComparisonSummary run={run} field={f.name} reference={reference?.run} more={false}/>
       <section className="capture">
         {!reference ? (
           <button className="outline" onClick={() => store(current)}>
@@ -92,7 +93,7 @@ export function Results({
           <>
             <div className="spread">
               <span>
-                Reference · Run {reference.run}
+                Saved reference
                 {reference.timeNs !== undefined && " · " + formatQuantity(reference.timeNs,"ns",5)}
               </span>
               <button title="Clear reference" onClick={() => store(null)}>
@@ -133,7 +134,7 @@ export function Results({
             {other < 0 ? (
               <p>Choose a shared field on the same domain.</p>
             ) : reference.run === run ? (
-              <p>Edit the model and run again to compare.</p>
+              null
             ) : (
               <button className="replace" onClick={() => store(current)}>
                 Replace with run {run}
@@ -143,22 +144,10 @@ export function Results({
         )}
       </section>
       {compare && reference && (
-        <Group name="Change from reference">
-          {data.observables.map(([name, value]) => {
-            const prior = reference.data.observables.find(([key]) => key === name)?.[1];
-            if (prior === undefined) return null;
-            return (
-              <div key={name} className="metric">
-                {name}
-                <b>
-                  {value > prior ? "+" : ""}
-                  {numeric(value - prior, 6)}
-                </b>
-              </div>
-            );
-          })}
+        <>
+          <MetricChanges readings={data.observables} reference={reference.data.observables}/>
           {project.physics.optical && <p>Modes are compared by solver rank.</p>}
-        </Group>
+        </>
       )}
 
       </ResultSlot>

@@ -4,7 +4,8 @@ description: Drive two gold rods along their length and inspect the field in the
   nm gap.
 kind: volume
 thumbnail: thumbnail.webp
-thumbnail_caption: "|E total|"
+thumbnail_caption: Scattered E · wave propagation
+thumbnail_motion: wavefield
 model:
   project_format_version: 3
   name: Plasmonic nanorod dimer
@@ -386,15 +387,14 @@ visualization:
   default: solution
   plots:
     solution:
-      field: '|E total|'
-      display: Slice
+      field: '|E scattered|'
+      display: Wavefield
       axis: 2
       position: 0.5
-      palette: Auto
-      direction: [0, 0, 1]
-      up: y
-      zoom: 1.86
-      opacity: 0.34
+      palette: Balance
+      direction: [1, -0.34, 0.19]
+      up: z
+      zoom: 1.58
 validation:
   finite_fields: true
   required_fields:

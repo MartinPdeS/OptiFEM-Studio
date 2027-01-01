@@ -4,6 +4,7 @@ description: Pull a polymer coupon reinforced with a tapered plate. Inspect stre
   transfer around three polymer-filled anchoring holes.
 kind: volume
 thumbnail: thumbnail.webp
+thumbnail_motion: rotate
 thumbnail_caption: Displacement
 model:
   project_format_version: 3

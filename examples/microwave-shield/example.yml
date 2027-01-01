@@ -4,7 +4,8 @@ description: Two lossy sheets enclose a foam spacer. Compare reflection, absorpt
   and transmission around a 10 mm free-space wavelength.
 kind: volume
 thumbnail: thumbnail.webp
-thumbnail_caption: '|E|'
+thumbnail_caption: Wave propagation
+thumbnail_motion: wavefield
 model:
   project_format_version: 3
   name: Microwave interference shield
@@ -95,10 +96,8 @@ visualization:
   default: solution
   plots:
     solution:
-      mesh: false
-      mesh_opacity: 0.35
       field: '|E|'
-      display: Slice
+      display: Wavefield
       axis: 1
       position: 0.5
       palette: Auto
@@ -162,4 +161,3 @@ studies:
       x: wavelength
       y: Reflection
     layout: Grid
-thumbnail_motion: rotate

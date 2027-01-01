@@ -4,6 +4,7 @@ description: Launch a guided mode along Z and measure the power diverted into a 
   port.
 kind: volume
 thumbnail: thumbnail.webp
+thumbnail_motion: rotate
 thumbnail_caption: "|E|"
 model:
   project_format_version: 3

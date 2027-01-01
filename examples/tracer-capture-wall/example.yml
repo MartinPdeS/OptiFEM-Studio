@@ -4,6 +4,7 @@ description: Capture a moving tracer on the upper surface. Change the exchange c
   to compare a reflecting wall with a strong sink.
 kind: section
 thumbnail: thumbnail.webp
+thumbnail_motion: rotate
 thumbnail_caption: "Tracer"
 model:
   project_format_version: 2

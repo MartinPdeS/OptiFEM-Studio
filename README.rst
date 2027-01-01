@@ -21,7 +21,7 @@ mesh a mechanical part or follow heat through a current-carrying bridge.
 OptiFEM Studio connects geometry, materials and boundary conditions to
 the fields and measurements behind each design decision.
 
-Start with **310 examples and 191 studies** across photonics,
+Start with **314 examples and 194 studies** across photonics,
 electromagnetics, heat transfer, mechanics and fluid flow.
 The `OptiFEM engine <https://github.com/MartinPdeS/OptiFEM>`__ solves
 locally. You can take a design from the browser into Python and bring
@@ -31,11 +31,16 @@ the results back into the same study.
 
 |mps-docs| |mps-python|
 
-.. figure:: https://raw.githubusercontent.com/MartinPdeS/OptiFEM-Studio/HEAD/docs/images/microbridge-study.png
+.. figure:: https://raw.githubusercontent.com/MartinPdeS/OptiFEM-Studio/HEAD/docs/source/_static/jet-turbine.gif
 
-   **Does a wider bridge run cooler?** Select any of the 25 designs to see
-   its 3D temperature field alongside the temperature surface and power map.
-   The highlighted bridge has a 0.7 µm neck and a 3 V bias.
+   **What makes the turbine spin?** The stationary vanes turn the incoming
+   gas (orange) before it reaches the 24 rotor blades. The blade colors
+   show displacement. Cyan traces illustrate the exhaust.
+
+   With Studio running, open the `Jet turbine rotor <http://127.0.0.1:8050/?volume&example=Jet%20turbine%20rotor>`__
+   and choose **Solve**. The default model reaches **9,223 rpm**. Follow the
+   `turbine walkthrough <https://martinpdes.github.io/OptiFEM-Studio/docs/latest/volume.html#jet-turbine-rotor>`__
+   to see why straightening the vanes stops the rotor while thrust stays at **280 N**.
 
 Installation
 ------------
@@ -74,6 +79,9 @@ Press Ctrl+C in the terminal to stop the server.
 Test a design intuition in 25 solves
 ------------------------------------
 
+.. image:: https://raw.githubusercontent.com/MartinPdeS/OptiFEM-Studio/HEAD/docs/images/microbridge-study.png
+   :alt: Microbridge study comparing 25 designs with the temperature field at 0.7 µm and 3 V
+
 Open the `microbridge heating map <http://127.0.0.1:8050/?study=bridge-map>`__
 and choose **Start run**. Studio sweeps five neck widths from 0.3 to
 0.7 µm and five voltages from 1 to 3 V. Select the two ends of the
@@ -110,6 +118,15 @@ Pick a question to investigate
    * - Open in Studio
      - Design question
      - What to compare
+   * - `EV traction motor <http://127.0.0.1:8050/?study=tractioncore-sweep>`__
+     - What does extra torque cost at fixed speed?
+     - Shaft torque and winding losses as phase current rises.
+   * - `Scale wind turbine <http://127.0.0.1:8050/?study=windwheel-sweep>`__
+     - How quickly do loads grow with wind speed?
+     - Captured power and axial thrust at fixed tip speed ratio.
+   * - `MEMS laser scanner <http://127.0.0.1:8050/?study=torsionmirror-sweep>`__
+     - How far does the reflected beam turn?
+     - Beam angle and plate displacement as voltage rises.
    * - `EME cavity <http://127.0.0.1:8050/?example=EME%20cavity>`__
      - How does cavity length change transmission?
      - Transmitted and reflected power at 1550 nm.

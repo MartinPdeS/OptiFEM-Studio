@@ -321,6 +321,8 @@ export function useEM(
     value: quantity==="H" ? "H" : "E",
     select: (next:string) => choose({...selection,quantity:next==="H"?"H":"E"}),
   };
-  return { field, rows, previous, temporal, vectorField, priorIndex: prior?.id, mode, panel, options };
+  return { field, rows, previous, temporal, vectorField, priorIndex: prior?.id, mode, panel, options,
+    reset:()=>{ choose(undefined); rotate(0); play(false); }
+  };
 }
 export type EMControls = ReturnType<typeof useEM>;

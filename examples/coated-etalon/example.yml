@@ -4,7 +4,8 @@ description: Compare reflection at 1550 nm with and without two quarter-wave mat
   on a high-index optical window.
 kind: volume
 thumbnail: thumbnail.webp
-thumbnail_caption: '|E|'
+thumbnail_caption: Wave propagation
+thumbnail_motion: wavefield
 model:
   project_format_version: 3
   name: Telecom window coating
@@ -96,7 +97,7 @@ visualization:
   default: solution
   plots:
     solution:
-      display: Slice
+      display: Wavefield
       axis: 1
       position: 0.5
       direction:
@@ -108,8 +109,6 @@ visualization:
       opacity: 0.25
       field: '|E|'
       palette: Ocean
-      mesh: true
-      mesh_opacity: 0.08
 validation:
   finite_fields: true
   required_fields:

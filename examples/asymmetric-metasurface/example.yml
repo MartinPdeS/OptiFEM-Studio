@@ -4,8 +4,8 @@ description: Restore equal bar lengths in a 2 × 2 dimer array and compare the n
   field.
 kind: volume
 thumbnail: thumbnail.webp
-thumbnail_caption: Power redistribution
-thumbnail_motion: redistribution
+thumbnail_caption: Wave propagation
+thumbnail_motion: wavefield
 model:
   project_format_version: 3
   name: Asymmetric metasurface
@@ -208,11 +208,8 @@ visualization:
   default: solution
   plots:
     solution:
-      mesh: true
-      mesh_opacity: 0.28
       field: '|E|'
       display: Wavefield
-      line_width: 150
       axis: 2
       position: 0.5
       palette: Auto

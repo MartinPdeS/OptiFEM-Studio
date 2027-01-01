@@ -1,3 +1,4 @@
+import {useEffect,useState} from "react";
 import {downloadBlob} from "./archive";
 import { ExportMenu } from "./ExportMenu";
 import { AnimationOptions } from "./AnimationOptions";
@@ -10,26 +11,43 @@ type Props = ReturnType<typeof useVolumeWorkspace>["VolumeCanvas"];
 export function VolumeExport({state, png}: {state: Props; png: () => Promise<void>}) {
   const {exportIndex, setExportIndex, exportCount, phaseAvailable, viewing, timeline, lastFrame,
     view, motion, light, p, fail, figure, cad} = state;
+  const [capture,setCapture]=useState<AbortController>();
+  useEffect(()=>()=>capture?.abort(),[capture]);
   const wave = view === "Wavefield" && (!state.options.wavefield?.strength || (state.options.wavefield.optical==="Propagation" || (state.options.wavefield.optical==="Phase" && !!state.options.wavefield.fronts))) && !state.options.wavefield?.scattering;
-  const tracks = view === "Streamlines" && !state.otherPlot && !!figure?.trajectories.length &&
+  const tracks = (view === "Streamlines" || (state.visual.style!=="Traces" && state.visual.style!=="Arrows")) && !state.otherPlot && !!figure?.trajectories.length &&
     (state.options.animate || figure.trajectories.some(track => track.seconds));
-  const animated = viewing && (wave || tracks || (view === "Deformation" && motion) || (view!=="Wavefield" && phaseAvailable) || (timeline && lastFrame > 0));
+  const animated = viewing && (state.sceneTrack || wave || tracks || (state.visual.boundary && !!state.flow && state.options.animate) || (view === "Deformation" && motion && (state.modalPlayback || state.rotorPlayback)) || (view!=="Wavefield" && phaseAvailable) || (timeline && lastFrame > 0));
 
   const caption = timeline && lastFrame > 0 ? numeric(timeline.duration * state.frame / lastFrame, 5) + " ns"
+    : state.sceneTrack && view!=="Deformation" ? "Camera sequence"
     : tracks ? "Trajectory playback"
+    : view==="Deformation" && state.result?.rotor ? (state.result.rotor.motion==="torque"?"Start → ":"Prescribed ")+numeric(state.result.rotor.rpm,5)+" rpm"+(state.heldAngle!==undefined?" · Rotor held":"")+" · 1/"+((state.result.rotor.slowdown??2000)/state.rate)+" speed"+(state.airflow && state.result?.rotor?.torque!==undefined?(state.result.rotor.stator?" · Stator FEM + exhaust model":" · Illustrative airflow"):"")
     : view === "Deformation" ? "Displacement ×" + numeric(state.trueScale ? 1 : state.amplification, 4)
     : numeric((exportIndex ?? 0) * 360 / exportCount) + "°";
 
   return <ExportMenu exportIndex={exportIndex} exportCount={exportCount} cancel={() => setExportIndex(null)}
     disabled={!(figure || cad)} png={png}>
-      {viewing && view==="Wavefield" && [3840,7680].map(width=><button type="button" key={width} onClick={()=>{
+      {viewing && !["Streamlines","Wavefield"].includes(view) && <div className="scene-sizes" role="group" aria-label="High resolution PNG">{[3840,7680,15360].map(width=><button type="button" key={width}
+        disabled={!!capture || width>7680 && (state.cycling || !!state.options.animate && !!(state.visual.boundary || figure?.trajectories.length && state.visual.style!=="Traces"))}
+        data-help="Render the primary viewport in tiles without HTML controls or scales."
+        onClick={()=>{
+          const canvas=state.canvas.current?.querySelector(".scene-view canvas");
+          if(!canvas)return fail("Open a 3D result first.");
+          const controller=new AbortController();
+          if(width>7680)setCapture(controller);
+          canvas.dispatchEvent(new CustomEvent("capture-tiles",{detail:{width,fail,signal:controller.signal,finish:()=>setCapture(undefined)}}));
+        }}>
+        {width===3840?"4K":width===7680?"8K":"16K"} scene <span>PNG</span></button>)}</div>}
+      {capture && <button type="button" onClick={()=>capture.abort()}>Cancel 16K export</button>}
+      {viewing && view==="Wavefield" && <div className="scene-sizes" role="group" aria-label="High resolution PNG">{[3840,7680].map(width=><button type="button" key={width} onClick={()=>{
         try{
           const frame=volumeFrame(width,width*9/16,light);
           frame.toBlob(blob=>blob?downloadBlob(blob,p.name+"-"+width+".png"):fail("Canvas too large for this browser."));
         }catch(error){fail((error as Error).message);}
-      }}>{width===3840?"4K":"8K"} field <span>PNG</span></button>)}
-      {animated && <AnimationOptions frames={state} filename={p.name + "-" + view} fail={fail} capture={video => {
-        const frame = volumeFrame(video ? 1440 : 900, video ? 960 : 600, light);
+      }}>{width===3840?"4K":"8K"} field <span>PNG</span></button>)}</div>}
+      {animated && <AnimationOptions highResolution duration={state.exportDuration} frames={state} filename={p.name + "-" + view} fail={fail} capture={(video,w,h) => {
+        const width=video?w:900, height=video?h:600;
+        const frame = volumeFrame(width,height,light);
         const context = frame.getContext("2d")!;
         context.globalCompositeOperation = "destination-over";
         context.fillStyle = light ? "#ffffff" : "#101a28";

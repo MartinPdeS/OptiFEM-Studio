@@ -7,6 +7,7 @@ description: Engineering showcase · Compare conduction through bottlenecks betw
   offset copper lands.
 kind: volume
 thumbnail: thumbnail.webp
+thumbnail_motion: rotate
 thumbnail_caption: Current density
 visualization:
   default: solution

@@ -4,6 +4,7 @@ description: Probe both divider midpoints under 1 V DC. Restore Gauge 1 to 1000 
   this electrical model of a strain bridge.
 kind: section
 thumbnail: thumbnail.webp
+thumbnail_motion: rotate
 thumbnail_caption: Potential
 model:
   project_format_version: 2

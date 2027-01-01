@@ -2,7 +2,7 @@ import { referenceBody, useMotorBike } from "./motorBike";
 import { displayRatio, observeFrame, frameVolume } from "./framing";
 import { useLayoutEffect, useRef, useState } from "react";
 import * as T from "three";
-import { streamTube, tubeValue, bindOrbit, viewCamera, type StudioCamera } from "../vendor/scientific-renderer";
+import { Transport, type FlowLine, streamTube, tubeValue, bindOrbit, viewCamera, type StudioCamera } from "../vendor/scientific-renderer";
 import type { volumeFigure } from "./volumeView";
 import { GeometryShell } from "./geometryShell";
 import { palettes, fraction } from "./fieldScale";
@@ -11,7 +11,7 @@ import { formatQuantity } from "./quantities";
 import type { VolumeState } from "./archive";
 
 export function FlowScene({
-  rig, perspective,
+  rig, perspective, visual,
   figure, progress,
   options,
   size,
@@ -20,6 +20,7 @@ export function FlowScene({
   log,
   probes,
 }: {
+  visual:import("./Visualization").Visual;
   rig: StudioCamera; perspective:boolean;
   progress?: number;
   figure: ReturnType<typeof volumeFigure>;
@@ -111,8 +112,17 @@ export function FlowScene({
         }
       };
     }
+    const lines:FlowLine[]=[];
     const tubes:T.Mesh[]=[];
-    for (const { points, values, seconds } of figure.trajectories) {
+    for (const { points, values, seconds, transit } of figure.trajectories) {
+      if(visual.style!=="Traces"){
+        const colors=values.map(value=>{
+          const f=T.MathUtils.clamp(fraction(value,figure.bottom,figure.top,log,figure.scaleFactor),0,1)*(ramp.length-1);
+          return ramp[Math.floor(f)].clone().lerp(ramp[Math.ceil(f)],f%1);
+        });
+        lines.push({points,colors,seconds:seconds??transit});
+        continue;
+      }
       const {path,geometry:tube}=streamTube(points,length*(figure.obstacle ? .001 : figure.trajectories.length>90 ? .0019 : .0027),"samples");
       const segments = points.length - 1;
 
@@ -133,6 +143,9 @@ export function FlowScene({
         scene.add(marker);
       }
     }
+    const transport=visual.style!=="Traces" && lines.length
+      ? new Transport(lines,visual.style,length,visual.density,visual.flowOpacity) : undefined;
+    if(transport)scene.add(transport);
     const marks = probes.map((p, i) => {
       const tag = document.createElement("span");
       tag.className = "flow-pin";
@@ -195,9 +208,12 @@ export function FlowScene({
     };
     gl.domElement.addEventListener("pointermove",inspect);
     gl.domElement.addEventListener("pointerleave",inspect);
-    const duration=tracks.reduce((max,t)=>Math.max(max,t.seconds?.at(-1)??0),0);
-    if (tracks.length)
+    const duration=figure.trajectories.reduce((max,t)=>Math.max(max,t.seconds?.at(-1)??0),0);
+    const transitTime=lines.reduce((max,t)=>Math.max(max,t.seconds?.at(-1)??0),0);
+    const movingTransport=transport && visual.style!=="Arrows" && (options.animate || duration>0);
+    if (tracks.length || movingTransport)
       gl.setAnimationLoop((time) => {
+        transport?.advance((playback.current ?? time/4000%1)*(transitTime||1));
         const elapsed=(playback.current ?? time/4000%1)*duration;
         for (const {path,marker,offset,seconds} of tracks) {
           if(!seconds){path.getPointAt(((playback.current ?? time/2800)+offset)%1,marker.position);continue;}
@@ -209,6 +225,7 @@ export function FlowScene({
       });
     return () => {
       gl.setAnimationLoop(null);
+      transport?.dispose();
       gl.domElement.removeEventListener("pointermove",inspect);
       gl.domElement.removeEventListener("pointerleave",inspect);
       label.remove();
@@ -226,12 +243,12 @@ export function FlowScene({
       markerMaterial.dispose();
       paint.dispose();
     };
-  }, [bike.geometry, rig, perspective, figure, options, size, light, log, colors, probes, unit]);
+  }, [visual, bike.geometry, rig, perspective, figure, options, size, light, log, colors, probes, unit]);
   return (
     <div
       ref={panel}
-      className="flow-scene" data-reference={figure.obstacle ? (bike.geometry?"ready":bike.failed?"failed":"mesh"):undefined} data-lines={figure.trajectories.length}
-      data-help={figure.trajectories[0]?.seconds?"Positive tracers drift from the selected seeds. Playback shares a common time scale and loops.":"Drag to orbit. Moving markers show direction only."}
+      className="flow-scene" data-transport={visual.style} data-reference={figure.obstacle ? (bike.geometry?"ready":bike.failed?"failed":"mesh"):undefined} data-lines={figure.trajectories.length}
+      data-help={options.seeding?.source==="plane"?"Shift-drag vertically to move the seed plane.":figure.trajectories[0]?.seconds?"Positive tracers drift from the selected seeds. Playback shares a common time scale and loops.":"Drag to orbit. Moving markers show direction only."}
     >
       {figure.obstacle && figure.contextShell && <button className="bike-surface" aria-label="Show solver boundary" aria-pressed={fitted}
         title="Switch between the original reference and the simplified no-slip boundary used for this solve"

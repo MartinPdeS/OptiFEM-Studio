@@ -1,5 +1,6 @@
+import hardwareSpecs from "../../optifem_studio/hardware.json";
 import {hardware, type Hardware} from "./hardware";
-import { validateAnalysis, type Analysis } from "./physicsRegistry";
+import { analysisDefaults, isRotating, machineModel, validateAnalysis, type Analysis } from "./physicsRegistry";
 import studyLimits from "../../optifem_studio/limits.json";
 import {exampleData, loadExample} from "./exampleData";
 import { Project, Point } from "./model";
@@ -24,6 +25,8 @@ const motorBikeMeshes: {grid: Vec; cells: number}[] = [
 // A fitted domain owns its geometry, boundary assignments and discrete grids.
 // Inspectors use these capabilities regardless of the project or gallery name.
 export function fittedDomain(p: Volume): {
+  shaft?: boolean;
+  blades?: boolean;
   title: string;
   faces: Partial<Record<string, string>>;
   levels: {grid: Vec; cells: number}[];
@@ -31,7 +34,10 @@ export function fittedDomain(p: Volume): {
   if (p.windTunnel) return {title: "Air domain", faces: {}, levels: motorBikeMeshes};
   if (!p.hardware) return;
   const {title, faces, cells} = hardware[p.hardware];
-  return {title, faces, levels: [8, 10, 13, 17, 22].map((n, i) => ({grid: [n,n,n], cells: cells[i]}))};
+  const spec = hardwareSpecs[p.hardware as keyof typeof hardwareSpecs];
+  const shaft = !!spec && "shaft" in spec && spec.shaft === true;
+  const blades = !!spec && "bladeRoot" in spec;
+  return {title, faces, shaft, blades, levels: [8, 10, 13, 17, 22].map((n, i) => ({grid: [n,n,n], cells: cells[i]}))};
 }
 
 export const transitionDefaults = {midpoint:320,width:10,latent_heat:2e7,hot_ratio:1.5,relaxation_time:50,relaxed_ratio:.9};
@@ -154,6 +160,8 @@ export type VolumeResult = {
   newtonHistory?: {lowestStiffness?:number;peakMeters?:number;linearIterations?:number[];method:"load"|"arc";start:number;load:number;accepted:boolean;residuals:number[];damping:number[]}[];
   eigenmodes?: {frequency:number; shape:Vec[]}[];
   activeMode?: number;
+  scanTilt?:number;
+  rotor?: {motion?:"torque"|"prescribed"; startingTorque?:number; rpm:number; slowdown?:number; torque?:number; power?:number; thrust?:number; inertia:number; stall?:number; timeConstant?:number; swirl?:number; stator?:{cells:number;flux:number;moment:number;traces:{points:Vec[];seconds:number}[]}};
   displacementNm?: Vec[];
   timeline?: import("./model").Result["timeline"];
   engine?: string;
@@ -323,8 +331,23 @@ export function extrude(section: Project): Volume {
   return p;
 }
 export function parseVolume(input: unknown): Volume {
-  const p = input as Volume;
+  const legacy = input as Volume & { rotor?: Record<string, number> };
+  let p: Volume = legacy;
+  if (legacy.rotor !== undefined) {
+    const {rotor, ...project} = legacy;
+    if (!rotor || project.analysis || (rotor.swirl === undefined) === (rotor.vaneAngle === undefined))
+      throw Error("Choose either guide vanes or an imposed inlet swirl.");
+    const {density, ...options} = rotor;
+    p = {...project, analysis: {
+      kind: rotor.vaneAngle === undefined ? "swirlDrive" : "axialStage",
+      options: {...options, rotorDensity:density, prescribeSpeed:Number(rotor.rpm !== undefined)},
+    }};
+  }
   validateAnalysis(p.analysis, 3);
+  if (p.analysis && (isRotating(p.analysis) || machineModel(p.analysis))) {
+    if (p.physics !== "solid" || !p.solid) throw Error("Machine loads require solid mechanics.");
+    p = {...p, analysis:analysisDefaults(p.analysis.kind, p.analysis)};
+  }
   if (p.portFaces !== undefined && (!p.guidedMode || p.portSweep || !Array.isArray(p.portFaces) || p.portFaces.length < 2 ||
       new Set(p.portFaces).size !== p.portFaces.length || p.portFaces.some(f=>!Object.hasOwn(planes,f)))) throw Error("Invalid guided port faces.");
   if(p.complianceLoad!==undefined && (!p.complianceLoad || !["heat","solid"].includes(p.physics) ||

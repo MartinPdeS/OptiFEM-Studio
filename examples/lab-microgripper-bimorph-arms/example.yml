@@ -7,13 +7,14 @@ description: Engineering showcase · Inspect differential thermal expansion of t
   bonded actuator strips before jaw contact.
 kind: volume
 thumbnail: thumbnail.webp
+thumbnail_motion: rotate
 thumbnail_caption: Temperature
 visualization:
   default: solution
   plots:
     solution:
       field: Temperature
-      display: Deformation
+      display: Surface
       axis: 2
       position: 0.96
       palette: Thermal
@@ -26,7 +27,6 @@ visualization:
       cross: true
       opacity: 0.16
       paths: false
-      deformation_scale: 2500
 validation:
   finite_fields: true
   required_fields:

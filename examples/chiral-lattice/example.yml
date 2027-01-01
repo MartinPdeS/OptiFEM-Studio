@@ -4,6 +4,7 @@ description: Compress a two-by-two array of square hubs through offset ligaments
   Compare the rotation of adjacent hubs and the bending of the joining ribs.
 kind: volume
 thumbnail: thumbnail.webp
+thumbnail_motion: rotate
 thumbnail_caption: Displacement
 model:
   project_format_version: 3

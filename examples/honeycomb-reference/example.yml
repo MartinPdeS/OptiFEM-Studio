@@ -4,6 +4,7 @@ description: Compare with the re-entrant lattice. The outward knees of a convent
   honeycomb spread the outer rows apart under the same end traction.
 kind: volume
 thumbnail: thumbnail.webp
+thumbnail_motion: rotate
 thumbnail_caption: Displacement
 model:
   project_format_version: 3

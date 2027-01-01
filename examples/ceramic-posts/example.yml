@@ -4,7 +4,8 @@ description: Two staggered rows of ceramic posts scatter a TEM wave. Sweep the f
   around 6 mm and track transmission.
 kind: volume
 thumbnail: thumbnail.webp
-thumbnail_caption: '|E|'
+thumbnail_caption: Wave propagation
+thumbnail_motion: wavefield
 model:
   project_format_version: 3
   name: Microwave post filter
@@ -134,7 +135,7 @@ visualization:
   default: solution
   plots:
     solution:
-      display: Slice
+      display: Wavefield
       field: '|E|'
       palette: Inferno
       axis: 1
@@ -160,4 +161,3 @@ validation:
     expected: 0.3810221
     tolerance: 0.0003
 studies: []
-thumbnail_motion: rotate

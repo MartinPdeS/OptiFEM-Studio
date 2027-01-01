@@ -8,6 +8,7 @@ description: Two-pole induction heats an aluminium rotor cooled on its end faces
   and magnetic loads. Modes use the unstressed stiffness.
 kind: section
 thumbnail: thumbnail.webp
+thumbnail_motion: rotate
 thumbnail_caption: Rotor stress
 visualization:
   default: solution

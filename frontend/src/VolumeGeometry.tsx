@@ -1,3 +1,4 @@
+import { machineModel } from "./physicsRegistry";
 import referenceDimensions from "../../optifem_studio/hardware.json";
 import { InspectorCard } from "./InspectorCard";
 import { LiveDesign } from "./LiveDesign";
@@ -195,11 +196,16 @@ export function VolumeGeometry({ state }: { state: Props }) {
                     parameters: p.parameters ?? "",
                     set: source => edit(d => bindDimension(d, selected, "size", i, source)),
                   }}
-                  max={p.hardware ? referenceDimensions[p.hardware].size[i]*4 : 10000}
+                  max={p.hardware ? referenceDimensions[p.hardware].size[i]*(machineModel(p.analysis)?Math.min(4,1372000/Math.max(...referenceDimensions[p.hardware].size)):4) : 10000}
                   min={p.hardware ? referenceDimensions[p.hardware].size[i]/4 : 0.001}
                   onChange={(v) =>
                     edit((d) => {
                       const size = (d.items[selected] ?? d).size;
+                      if(d.hardware && machineModel(d.analysis)){
+                        const scale=v/size[i];
+                        for(let j=0;j<3;j++)size[j]*=scale;
+                        return;
+                      }
                       size[i] = v;
                       if (round && i === 0) {
                         size[1] = v;

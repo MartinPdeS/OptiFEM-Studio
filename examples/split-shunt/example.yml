@@ -4,6 +4,7 @@ description: Monitor a narrow sensing arm alongside a wider return path between 
   pads. Explore current redistribution and peak temperature.
 kind: section
 thumbnail: thumbnail.webp
+thumbnail_motion: rotate
 thumbnail_caption: Temperature
 model:
   project_format_version: 2

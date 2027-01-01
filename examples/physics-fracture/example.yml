@@ -8,6 +8,7 @@ description: Mode III phase-field fracture. A left-edge precrack grows under opp
   the mesh.
 kind: section
 thumbnail: thumbnail.webp
+thumbnail_motion: rotate
 thumbnail_caption: Crack damage
 visualization:
   default: solution

@@ -8,6 +8,7 @@ description: Heat the NASA Webb printable primary mirror assembly and cool its r
   properties.
 kind: volume
 thumbnail: thumbnail.webp
+thumbnail_motion: rotate
 thumbnail_caption: Displacement
 visualization:
   default: solution

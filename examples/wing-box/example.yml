@@ -4,6 +4,7 @@ description: Apply lift to a cantilever wing box. A forward spar, a thinner rear
   and transverse ribs support the skins. Compare trailing and leading edge travel.
 kind: volume
 thumbnail: thumbnail.webp
+thumbnail_motion: rotate
 thumbnail_caption: Displacement
 model:
   project_format_version: 3

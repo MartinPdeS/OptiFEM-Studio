@@ -4,8 +4,8 @@ description: Reject radiation near 300 GHz with three subwavelength dielectric g
   the narrowest ribs that reflect at least 97% across five test wavelengths.
 kind: volume
 thumbnail: thumbnail.webp
-thumbnail_caption: Power redistribution
-thumbnail_motion: redistribution
+thumbnail_caption: Wave propagation
+thumbnail_motion: wavefield
 model:
   project_format_version: 3
   name: 300 GHz grating mirror
@@ -276,7 +276,6 @@ visualization:
     solution:
       field: '|E|'
       display: Wavefield
-      line_width: 150
       axis: 1
       position: 0.5
       palette: Inferno

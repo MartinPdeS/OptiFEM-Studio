@@ -4,6 +4,7 @@ description: Trace stress transfer between a captive dovetail and a fork insert 
   a bonded polymer coupon under axial tension.
 kind: volume
 thumbnail: thumbnail.webp
+thumbnail_motion: rotate
 thumbnail_caption: Displacement
 model:
   project_format_version: 3

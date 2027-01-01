@@ -3,6 +3,7 @@ category: Maxwell
 description: Vary the relative phase between two guided modes in a conducting waveguide.
 kind: volume
 thumbnail: thumbnail.webp
+thumbnail_motion: rotate
 thumbnail_caption: "|E|"
 model:
   project_format_version: 3

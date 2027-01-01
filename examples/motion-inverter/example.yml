@@ -4,6 +4,7 @@ description: Push the upper input pad toward the clamp. A narrow flexure acts as
   pivot and reverses the axial travel at the lower output pad.
 kind: volume
 thumbnail: thumbnail.webp
+thumbnail_motion: rotate
 thumbnail_caption: Displacement
 model:
   project_format_version: 3

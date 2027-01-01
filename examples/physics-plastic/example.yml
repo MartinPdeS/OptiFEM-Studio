@@ -7,6 +7,7 @@ description: Monotone load increments with small-strain J2 plasticity and isotro
   hardening. Choose positive hardening and refine the mesh near the clamp.
 kind: volume
 thumbnail: thumbnail.webp
+thumbnail_motion: rotate
 thumbnail_caption: Plastic strain
 visualization:
   default: solution

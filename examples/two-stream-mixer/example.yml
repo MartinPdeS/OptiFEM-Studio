@@ -3,6 +3,7 @@ category: Fluid flow
 description: Explore diffusion across two streams between staggered baffles.
 kind: section
 thumbnail: thumbnail.webp
+thumbnail_motion: rotate
 thumbnail_caption: "Dye fraction"
 model:
   project_format_version: 2

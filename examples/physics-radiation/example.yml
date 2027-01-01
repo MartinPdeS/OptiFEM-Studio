@@ -7,6 +7,7 @@ description: One grey emitting face radiates to uniform surroundings. Draw layer
   for electronics that add heat to the uniformly illuminated panel.
 kind: section
 thumbnail: thumbnail.webp
+thumbnail_motion: rotate
 thumbnail_caption: Panel temperature
 visualization:
   default: solution

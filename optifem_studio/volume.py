@@ -68,6 +68,17 @@ def calculate_volume(*, project, solve, progress=None, cache=None, peak_goal=Fal
         "solid",
     ):
         raise ValueError("Choose a supported 3D study.")
+    if "rotor" in project:
+        from .rotor import migrate_rotation
+
+        project = migrate_rotation(project)
+    analysis = None
+    adapter = None
+    if "analysis" in project:
+        from .physics import manifest, settings
+
+        analysis = settings(project)
+        adapter = manifest["models"][analysis[0]]["adapter"]
     films = None
     if "turbofan" in project:
         from .turbofan import TurbofanFilms
@@ -160,17 +171,18 @@ def calculate_volume(*, project, solve, progress=None, cache=None, peak_goal=Fal
             allowance = (131072 if guided or solver == "direct" else 32768) + 128 * network
             if solver == "direct":
                 direct_scale = 16000
+        elif adapter in ("rotating", "machine"):
+            # One linear LDLᵀ solve, as for the cooled engine, without
+            # finite-strain tangent matrices or Newton history.
+            allowance = 10240
+            direct_scale = 40000
         elif mode in ("solid", "fluid"):
             allowance = 32768 if degree == 1 else 196608
             if not iterative or solid_options.get("stability"):
                 allowance *= 2
                 direct_scale = 40000
-            if mode == "fluid" and "analysis" in project:
-                from .physics import manifest, settings
-
-                kind, _ = settings(project)
-                if manifest["models"][kind].get("adapter") == "wall_flow":
-                    caps["Wall flow"] = 12000
+            if mode == "fluid" and adapter == "wall_flow":
+                caps["Wall flow"] = 12000
         else:
             allowance = 4096 if large else 8192
             if project.get("ac") is not None:
@@ -315,7 +327,8 @@ def calculate_volume(*, project, solve, progress=None, cache=None, peak_goal=Fal
     if any(not np.any(labels == i) for i in range(1, len(media))):
         raise ValueError("A region vanished after combining solids. Check overlaps and resolution.")
 
-    if freestanding:
+    # Hardware already excludes the surrounding void and carries named surface patches.
+    if freestanding and "hardware" not in project:
         # Keep fitted interfaces and remove unused nodes along with the surrounding void.
         selected = labels > 0
         if not selected.any():
@@ -522,6 +535,8 @@ def calculate_volume(*, project, solve, progress=None, cache=None, peak_goal=Fal
             )
     if mode == "wave":
         result["solverPlan"] = "Matrix-free GMRES" if solver == "matrix_free" else solver
+    if adapter in ("rotating", "machine"):
+        result["solverPlan"] = "P1 · Sparse LDLᵀ"
     if nonlinear:
         result["solverPlan"] = f"P{degree} · " + ("Schwarz GMRES" if iterative else "Direct")
     if not solve:
@@ -544,10 +559,10 @@ def calculate_volume(*, project, solve, progress=None, cache=None, peak_goal=Fal
         result=result,
     )
     display = context.display
-    if "analysis" in project:
+    if analysis is not None:
         from .physics import volume_analysis
 
-        volume_analysis(context)
+        volume_analysis(context, *analysis)
         result["studySeconds"] = perf_counter() - started
         return result
     design = project.get("topology")

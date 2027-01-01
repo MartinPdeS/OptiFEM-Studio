@@ -3,7 +3,8 @@ category: Maxwell
 description: Compare the near field across three rows of stepped dielectric pillars.
 kind: volume
 thumbnail: thumbnail.webp
-thumbnail_caption: "|E|"
+thumbnail_caption: Wave propagation
+thumbnail_motion: wavefield
 model:
   project_format_version: 3
   name: Dielectric pillar grating
@@ -208,10 +209,8 @@ visualization:
   default: solution
   plots:
     solution:
-      mesh: true
-      mesh_opacity: 0.28
       field: '|E|'
-      display: Slice
+      display: Wavefield
       axis: 2
       position: 0.5
       palette: Auto

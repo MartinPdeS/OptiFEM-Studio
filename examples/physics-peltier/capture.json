@@ -1,9 +1,11 @@
 {
   "inputs": "95a3897a4ede6ffa8a16ca9aba82377ca2fec94bf8e27f781aae35ebbd80f5af",
   "thumbnail_colorbar": false,
+  "motion": "surface",
   "images": {
-    "thumbnail.webp": "084665677611ddbbaf99b00ae4b1fe6828774536a65bb63489568ae88c755023",
-    "geometry.webp": "72ba29985c458f93eae3fa855e58e2685f3dd5f3ef8d7e94af5454194169f7a2",
-    "mesh.webp": "fff3ccb358ffc624e3bc0c554ad2283dce1a25490eb6d5838c66ff67e48bb939"
+    "thumbnail.webp": "66e564d4349372808b9733750cae3d72db210b102884e5f62b7dcc76c1e6a792",
+    "time.webp": "b4a52bce259bdc2ee7cc3cb10e9f26ed02108e2b78fbbdac8d439c4eaaf12b58",
+    "geometry.webp": "b8e7508aad0276453db7ec712a3f2f7c6b7baab21547537e53f14897b2896f5c",
+    "mesh.webp": "fb2dab685900215a402a27023a5c9b8b227cd1596d1cba810f3db5e4411b26b4"
   }
 }

@@ -1,10 +1,12 @@
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { ArrayBufferTarget, Muxer } from "mp4-muxer";
+import { useResultsDock } from "./ResultsPanel";
 import { Film, Video } from "lucide-react";
 import { GIFEncoder, applyPalette, quantize } from "gifenc";
 import { downloadBlob } from "./archive";
 
-function AnimationExport({start, format = "GIF"}: {
+function AnimationExport({start, duration, format = "GIF"}: {
+  duration: number;
   start: (fps: number) => void;
   format?: "GIF" | "MP4" | "WebM";
 }) {
@@ -15,7 +17,7 @@ function AnimationExport({start, format = "GIF"}: {
       {gif ? <Film/> : <Video/>} {gif ? "Animated GIF" : "Video " + format}
     </button>
     <select aria-label={gif ? "GIF frame rate" : "Video frame rate"} value={fps} onChange={event => setFps(Number(event.target.value))}
-      data-help="Frames per second for a three-second animation. Higher rates can make motion smoother and files larger.">
+      data-help={`Frames per second for a ${duration} s animation. Higher rates can make motion smoother and files larger.`}>
       {[5, 10, 15, 20, 25, 30].map(rate => <option key={rate} value={rate}>{rate} fps</option>)}
     </select>
   </div>;
@@ -25,7 +27,7 @@ const videoType = typeof MediaRecorder !== "undefined" &&
   typeof HTMLCanvasElement.prototype.captureStream === "function" &&
   ["video/mp4;codecs=avc1.42E028", "video/mp4", "video/webm;codecs=vp9", "video/webm"]
     .find(type => MediaRecorder.isTypeSupported(type));
-const avc = {codec: "avc1.420028", width: 1440, height: 960, bitrate: 8_000_000, latencyMode: "realtime"} as const;
+const standardVideo = {codec: "avc1.420028", width: 1440, height: 960, bitrate: 8_000_000, latencyMode: "realtime"} as const;
 
 
 export type ExportFrames = {
@@ -35,23 +37,32 @@ export type ExportFrames = {
   setExportCount: (count: number) => void;
 };
 
-export function AnimationOptions({frames, filename, capture, fail}: {
+export function AnimationOptions({frames, filename, capture, fail, duration=3, highResolution=false}: {
+  highResolution?:boolean;
+  duration?: number;
   frames: ExportFrames;
   filename: string;
-  capture: (video: boolean) => HTMLCanvasElement | Promise<HTMLCanvasElement>;
+  capture: (video: boolean, width:number, height:number) => HTMLCanvasElement | Promise<HTMLCanvasElement>;
   fail: (message: string) => void;
 }) {
   const {exportIndex, setExportIndex, exportCount, setExportCount} = frames;
+  const docked=useResultsDock();
   const snapshot = useEffectEvent(capture);
   const [gifFps, setGifFps] = useState(10);
   const encoder = useRef<ReturnType<typeof GIFEncoder> | null>(null);
   const [exactMp4, setExactMp4] = useState(false);
+  const [uhd,setUhd]=useState(false);
+  const [canUhd,setCanUhd]=useState(false);
+  const avc=uhd && exactMp4 && highResolution
+    ? {...standardVideo,codec:"avc1.640033",width:3840,height:2160,bitrate:36_000_000} : standardVideo;
   useEffect(() => {
     if (typeof VideoEncoder !== "undefined") {
-      void VideoEncoder.isConfigSupported({...avc, framerate: 30})
+      if(highResolution)void VideoEncoder.isConfigSupported({...standardVideo,codec:"avc1.640033",width:3840,height:2160,bitrate:36_000_000,framerate:30})
+        .then(result=>setCanUhd(!!result.supported)).catch(()=>setCanUhd(false));
+      void VideoEncoder.isConfigSupported({...standardVideo, framerate: 30})
         .then(result => setExactMp4(!!result.supported)).catch(() => setExactMp4(false));
     }
-  }, []);
+  }, [highResolution]);
   const format = exactMp4 || (videoType && videoType.startsWith("video/mp4")) ? "MP4" : videoType ? "WebM" : null;
   const video = useRef<
     {encoder: VideoEncoder; muxer: Muxer<ArrayBufferTarget>; fps: number} |
@@ -88,7 +99,7 @@ export function AnimationOptions({frames, filename, capture, fail}: {
     const request = requestAnimationFrame(async () => {
       const current = video.current;
       try {
-        let frame = await snapshot(!!current);
+        let frame = await snapshot(!!current,avc.width,avc.height);
         if (cancelled) return;
         if (current && (frame.width !== avc.width || frame.height !== avc.height)) {
           const output = document.createElement("canvas");
@@ -127,7 +138,7 @@ export function AnimationOptions({frames, filename, capture, fail}: {
           canvas.getContext("2d")!.drawImage(frame, 0, 0);
           // Pace the MediaRecorder fallback against one clock, including render time.
           current.start ??= performance.now();
-          const deadline = current.start + (exportIndex + 1) * 3000 / exportCount;
+          const deadline = current.start + (exportIndex + 1) * duration * 1000 / exportCount;
           timer = window.setTimeout(() => {
             if (recorder.state !== "recording") return;
             if (exportIndex + 1 < exportCount) setExportIndex(exportIndex + 1);
@@ -167,15 +178,23 @@ export function AnimationOptions({frames, filename, capture, fail}: {
       cancelAnimationFrame(request);
       clearTimeout(timer);
     };
-  }, [exportIndex, exportCount, gifFps, filename, setExportIndex, fail]);
+  }, [exportIndex, exportCount, gifFps, filename, setExportIndex, fail, duration]);
 
   return <>
-      <AnimationExport start={fps => {
+      {docked && <div className="animation-heading"><strong>Animation</strong><span>{Number(duration.toFixed(2))} s</span></div>}
+      <AnimationExport duration={duration} start={fps => {
         setGifFps(fps);
-        setExportCount(3 * fps);
+        setExportCount(Math.round(duration * fps));
         setExportIndex(0);
       }}/>
-      {format && <AnimationExport format={format} start={fps => {
+      {highResolution && exactMp4 && canUhd && <label>Video size
+        <select aria-label="Video size" value={uhd?"4k":"standard"} disabled={exporting}
+          onChange={event=>setUhd(event.target.value==="4k")}>
+          <option value="standard">1440 × 960</option>
+          <option value="4k">4K · 3840 × 2160</option>
+        </select>
+      </label>}
+      {format && <AnimationExport duration={duration} format={format} start={fps => {
         if (exactMp4) {
           const muxer = new Muxer({
             target: new ArrayBufferTarget(), fastStart: "in-memory",
@@ -193,7 +212,7 @@ export function AnimationOptions({frames, filename, capture, fail}: {
           });
           encoder.configure({...avc, framerate: fps});
           video.current = {encoder, muxer, fps};
-          setExportCount(3 * fps);
+          setExportCount(Math.round(duration * fps));
           setExportIndex(0);
           return;
         }
@@ -221,7 +240,7 @@ export function AnimationOptions({frames, filename, capture, fail}: {
             setExportIndex(null);
           };
           video.current = {canvas, recorder};
-          setExportCount(3 * fps);
+          setExportCount(Math.round(duration * fps));
           setExportIndex(0);
         } catch {
           stream?.getTracks().forEach(track => track.stop());

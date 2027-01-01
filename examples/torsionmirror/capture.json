@@ -1,0 +1,10 @@
+{
+  "inputs": "e17a19052626b8ba2c5cedb072415b67724e9320c136311cf180a9eb85cb2723",
+  "motion": "orbit",
+  "images": {
+    "thumbnail.webp": "1d2a65080ef54d452bce973659c5f02dbd813c202bfcc90d6800e82a2dc77eaf",
+    "time.webp": "c3b8fb4bf2632779336b3d763ce1607cbe4f96e6a0cd2a1f855229dacf5d5251",
+    "geometry.webp": "5175d1497298bb615f94c8a8a8e399d33620b2d7d2fc08897ba4aa30b988d907",
+    "mesh.webp": "65c33dd1b588c26d7d573a841880a545eb4a36efa051310ffc12d4c36ab81a76"
+  }
+}

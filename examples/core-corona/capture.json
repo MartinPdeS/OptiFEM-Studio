@@ -3,9 +3,9 @@
   "thumbnail_colorbar": false,
   "motion": "surface",
   "images": {
-    "thumbnail.webp": "c88184f948753fb942a2b65ac0fe0cb9e68388f78c80c3507d0d233b76b264ab",
-    "time.webp": "53a2e44e8a3960b311151e11038b09f95c96bbaf05b929955681b6c7cfe9754e",
-    "geometry.webp": "db884951da71450f028eb9447776fe0ea1dc003d61699eb6b123d84dd8017b95",
-    "mesh.webp": "1ed1c3f76ac140d5f6ca485cf68496bbd12eb8ebb965187215405df18a4c21bf"
+    "thumbnail.webp": "0e8ce3e332a2901f58b6b5b1e817f757cf75c154906508c916298ee7616424d1",
+    "time.webp": "260772f13ab84353a91c038d11935afbbffa5c94f2c13217cb7769768b02e93e",
+    "geometry.webp": "75ba7453e9c702f234677d11dd553e01d31d161d1a389102312754c7e9021498",
+    "mesh.webp": "85b6b10569c7b79b51de5b00e44d4700b26563a995acdf423189f4cc38d06a01"
   }
 }

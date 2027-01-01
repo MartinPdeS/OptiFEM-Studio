@@ -172,6 +172,56 @@ sparse solve. Avoid unstabilized drift in advection-dominated regimes.
 A small projected residual checks the algebraic system. Repeat on a
 finer mesh and verify physical balance.
 
+Choose a starting plot
+----------------------
+
+On the first solve, Studio selects a field, view and color scale for the
+active physics. A gallery example can specify its own starting plot.
+On a repeat solve with the same physics, Studio keeps a compatible field
+selection. Opening a saved workspace restores its saved view.
+
+In **Results → Plot**, choose **Physics defaults** to apply the recommended
+setup. In 3D this keeps your additional layers and camera keys, with
+sequence playback off. The solution and model inputs stay unchanged.
+
+* **Heat and Joule heating** show temperature. Thermal expansion can
+  show temperature on the displaced shape.
+* **Electrostatics and conduction** show electric field strength and
+  current density respectively. Magnetic studies show flux density.
+* **Steady 3D flow** starts with speed streamlines. Transient flow uses
+  a slice to keep the recorded time controls available. Channel studies
+  can start with dye fraction, temperature or wake vorticity.
+* **Mechanics** shows deformation, mode shape, plastic strain or fatigue
+  damage according to the analysis.
+* **Optical studies** start with mode intensity, a wavefield or the
+  scattered electric field. Illuminated heating starts with temperature.
+* **Acoustics** uses a diverging color scale for signed pressure.
+  **Custom equations** start with the first declared field.
+
+When a reduced result lacks the recommended field, Studio uses the first
+available scalar with automatic colors. A missing velocity vector or
+displacement field limits the available representations.
+
+Adjust contrast and contours
+----------------------------
+
+Open **Results → Plot → Color distribution** on a scalar map or 3D result.
+Drag across the histogram in either direction to set the color limits.
+The horizontal axis spans the full sample range. Hover to read a bin count.
+Bar height uses the square root of the count so small populations stay visible.
+The histogram counts each supplied sample once, including reference samples
+when both runs share a scale. It does not weight samples by area or volume.
+
+Use **2–98%** to bring out structure around isolated peaks. Check the count
+outside the limits and return to **Auto** to inspect the extrema. **Center zero**
+makes a signed range symmetric. These settings affect colors only.
+
+Enable **Isolines** or **Cell contours** on a planar map and choose
+**Contour intervals**. A 3D slice and its linked map share the same spacing.
+For **Surface** and **Clip**, choose **Surface contours** to trace equal values
+on the displayed triangles. Select **Off** to remove them. Intervals follow
+the selected color mapping, so logarithmic spacing represents equal ratios.
+
 Compare and publish
 -------------------
 

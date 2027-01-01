@@ -4,6 +4,7 @@ description: Inspect the air-core mode at 1550 nm between six silica capillaries
   models confinement qualitatively. It cannot predict leakage loss.
 kind: section
 thumbnail: thumbnail.webp
+thumbnail_motion: rotate
 thumbnail_caption: Mode 1 · |E|²
 model:
   project_format_version: 2

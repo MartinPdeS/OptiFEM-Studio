@@ -3,6 +3,7 @@ category: Thermal
 description: Trace heat from a narrow source to a cooled base.
 kind: section
 thumbnail: thumbnail.webp
+thumbnail_motion: rotate
 thumbnail_caption: "Temperature"
 model:
   project_format_version: 2

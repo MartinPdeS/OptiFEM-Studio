@@ -8,6 +8,7 @@ description: Engineering lab · A locked rotor at one current instant. Magnetic 
   Frequencies use unstressed stiffness. The outer box is cooled. No induction or saturation.
 kind: section
 thumbnail: thumbnail.webp
+thumbnail_motion: rotate
 thumbnail_caption: Flux density
 visualization:
   default: solution

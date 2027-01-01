@@ -153,11 +153,11 @@ export function ResultCheck({data,warnings,open,model,earlier=false}:{
     <ResultSlot name="verdict">
       <div className="verification-summary" data-warning={attention}>
         {attention ? <TriangleAlert size={15}/> : <ShieldCheck size={15}/>}
-        <span>{earlier?"Earlier inputs":verdict(assessment.displayStatus)}</span>
+        <span className="result-check">{earlier?"Earlier inputs":verdict(assessment.displayStatus)}</span>
       </div>
     </ResultSlot>
     <InspectorCard title="Solution quality" tone="quality" className="quality-card" expanded={review || earlier}
-    status={<span className="result-check">{earlier?"Earlier inputs":verdict(assessment.displayStatus)}</span>}>
+    >
     <QualityOverview assessment={assessment}/>
     <small>{earlier?"This assessment belongs to an earlier version of the model. Solve again to check your edits." :
       review?warnings.find(w=>!w.refinement && w.severity!=="Tip")?.message ?? assessment.guidance[0] ?? "Open Verification to inspect failed checks." :

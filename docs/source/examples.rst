@@ -1,9 +1,14 @@
 Experiments in 2D and 3D
 ========================
 
-The bundled catalog contains 310 examples and 191 studies. For a first
+The bundled catalog contains 314 examples and 194 studies. For a first
 optical calculation, :ref:`check a cavity sweep <cavity-check>`. To change a
 design parameter and plot its effect, follow :doc:`create_study`.
+
+For a moving assembly, try the :ref:`motor, wind rotor and scanner <machine-examples>`.
+For a rotating machine, open :ref:`Jet turbine rotor <jet-turbine-rotor>`.
+Follow the inlet flow through stationary vanes and compare the blade
+displacement at two shaft speeds.
 
 Use **Card view** for field previews and **List view** for a compact catalog.
 Select **Solution**, **Geometry** or **Mesh** above the cards. The guided

@@ -5,6 +5,7 @@ description: Minimize compliance by distributing a fixed volume of conductor fro
 kind: volume
 thumbnail: thumbnail.webp
 thumbnail_surface: true
+thumbnail_motion: rotate
 thumbnail_caption: "Temperature"
 model:
   project_format_version: 3
@@ -43,7 +44,7 @@ visualization:
   plots:
     solution:
       field: Temperature
-      display: Clip
+      display: Surface
       axis: 1
       position: 0.6
       palette: Viridis

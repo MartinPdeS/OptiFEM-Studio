@@ -398,7 +398,8 @@ previous result. A multi-run study keeps its samples together.
 Save an archive to reopen the current study and its reference. **Restore** copies a snapshot's
 inputs back to the editor. Choose **Compare with** for side-by-side
 plots of matching quantities on equal domains. With **Swipe**, drag the
-divider to compare the same view at a shared scale. Use **Subtract** for
+divider to compare the same view at a shared scale. Choose **Difference**
+and select **Subtract** for
 the difference on the selected solution's nodes. The reference field
 is interpolated onto those nodes. The percentage uses the peak absolute
 reference value as the denominator and requires a nonzero peak.
@@ -455,6 +456,10 @@ half of the z extent. Wide devices can excite modes beyond the TEM model.
 Explore a linked section
 ^^^^^^^^^^^^^^^^^^^^^^^^
 
+Three-dimensional temperature results open in **Surface**. Use **Slice**
+for internal gradients or **Deformation** to inspect thermal expansion
+when the solve includes displacements.
+
 Open **Thermal vias**, solve and select **Slice**. Under **Plot**
 enable **Linked section** and **Isolines**. The second view draws the same
 cut triangles face-on. Shift-drag vertically to move both cuts. Option-drag (Alt-drag on Windows or Linux) to rotate the cut, or use
@@ -495,7 +500,11 @@ Changing the mask keeps the preset name and marks it **Modified**.
 Use **Reset preset** to restore its settings, or select **Custom** to
 keep the current settings and clear the preset name.
 
-For **Split-ring metamaterial**, the first solve opens **Wavefield**.
+**Split-ring metamaterial** and other unguided Maxwell examples open in
+**Wavefield → Field strength → Wave propagation**. Drag the phase slider
+or play a cycle to follow the signed electric field. The amplitude scale
+stays fixed throughout the cycle.
+
 **Signed field** starts with the electric
 component of greatest nodal amplitude. Try **Ez** at **90°** and raise
 **Level** to isolate the stronger lobes. The play button shows the real
@@ -505,7 +514,7 @@ over the entire cycle. At **1%**, the red (+1%) and blue (−1%) surfaces
 can nearly coincide where the field changes sign rapidly. Increase **Level**
 to separate them. A surface disappears when no element crosses its threshold.
 
-Switch to **Field strength** for a volume of the squared electric field
+Choose **Field strength → Total |E|²** for a volume of the squared electric field
 magnitude in V²/m². Adjust **Cutoff** to isolate stronger regions.
 Both displays offer **Power flow** to overlay the time-averaged Poynting
 vector. Arrowheads indicate direction.
@@ -551,6 +560,24 @@ standard field and measurement controls.
 
 These displays use nodal projections and can smooth material interfaces.
 Check the mesh and compare cell values before interpreting peak fields.
+
+The gold bowtie, nanostar and nanorod dimer open in **Wavefield** with
+**Field source → Scattered** and **Optical quantity → Wave propagation**.
+This is also the physics default for scattering with a material whose
+extinction coefficient exceeds its refractive index (negative real relative
+permittivity). Illuminated heating still opens on temperature.
+
+Use **Cycle angle** or **Play cycle** to inspect the real part of the scattered
+electric field projected along the incident polarization, with phase factor
+:math:`e^{-i\theta}`. The cycle reconstructs one period from the harmonic
+solution. It does not simulate a pulse moving through the structure.
+
+**Amplitude range** sets symmetric color limits from the complex amplitude
+on the visualization grid. The metal default uses the 99th percentile so a
+small hot spot does not obscure weaker waves. The legend reports saturation
+and peak amplitude. The limits stay fixed throughout the cycle. Select
+**Full peak** to inspect the strongest values. Changing the display range
+leaves the solved field and numerical exports unchanged.
 
 For **Mie sphere**, select **Total** in the source row, then **E → Pol →
 Real** for the instantaneous projection on the input polarization axis.
@@ -620,6 +647,14 @@ coefficient. The threshold hides lower values. In **Plot**, enable
 **Oblique plane**. Set a normal or Alt-drag to rotate it, then Shift-drag
 to move the cut. The same plane applies to a paired reference. Hover over
 a stream tube for its local value and, for charged tracers, transit time.
+In **Plot → Volume detail**, enable **Custom opacity curve**. The horizontal
+axis spans the threshold to the field maximum. Bar heights show the logarithm
+of one plus the sample count. Drag handles up to reveal a range or down to
+hide it. Double-click empty space to add a handle or an interior handle to
+remove it. Editing **Low**, **Middle** or **High** restores three weights.
+Set **Gradient shading** to zero when comparing field colors. Shading changes
+the displayed brightness without changing field values.
+
 In **Slice**, **Isosurface** and **Streamlines**, lower **Shell opacity** to
 leave the geometry outline visible with almost no fill. Disable **Transparent
 solids** to hide the shell and its edges. With **Probes → Place probe** active,
@@ -1455,20 +1490,23 @@ to return to a recorded field. Static results have no time bar.
 
 Use **Perspective projection** in the camera toolbar to switch between
 perspective and orthographic views without changing the solved field.
-In **Plot → Deformation**, choose **Play deformation**. A static preview
-cycles between the original and solved shapes. **Stop deformation**
-restores the solved shape. For a recorded displacement history, the
-button follows the timeline and **Pause deformation** holds the current frame.
+**Plot → Deformation** shows a static solution at its solved displacement
+or at the selected magnification. Recorded histories follow the timeline.
+Mode shapes show a normalized oscillation at a slowed display rate.
+
+For a rotating assembly, :ref:`try the jet turbine <jet-turbine-rotor>`
+to see how the calculated shaft speed controls playback.
 
 Use **Results → Export** to save the current view.
 
 * **Still image (PNG)** saves a single image. For deformation, stop
   playback first if you want the full displacement.
-* **Animated GIF** appears for deformation, time histories, moving
+* **Animated GIF** appears for modal and rotor playback, time histories, moving
   streamline markers and fields with phase playback, including signed
   wavefields. Choose the view and magnification before exporting.
   The selector beside **Animated GIF** sets the frame rate from 5 to 30 fps.
-  The default is 10 fps. Each loop lasts three seconds. Higher rates add
+  The default is 10 fps. Rotor clips last three seconds. A modal
+  cycle takes three seconds at 1× and six seconds at 0.5×. Higher frame rates add
   frames and can increase file size. Time histories use the nearest solved
   samples, including the first and last. Playback speed is illustrative.
 * **Video** records the same views and captions at 1440 × 960 pixels.
@@ -1478,6 +1516,184 @@ Use **Results → Export** to save the current view.
   frames if the plot takes longer to render than the frame interval.
 
 Keep the view open during export. Click **Cancel** to discard the animation.
+
+.. _machine-examples:
+
+Motor, wind rotor and laser scanner
+-----------------------------------
+
+Open one of these models from the gallery and choose **Solve**. Use
+**Results → Plot → Deformation** to inspect the result. Select **True**
+for physical displacements or choose the magnification beside it. **Measure** reports the unscaled values.
+Each linked study samples 11 settings. Choose **Start run** to draw
+the curves.
+
+* **EV traction motor.** The cutaway shows the fixed copper windings
+  around a slotted rotor. The motor model assumes synchronous operation
+  with zero direct-axis current. Double the phase current in the
+  `traction study <http://127.0.0.1:8050/?study=tractioncore-sweep>`__.
+  Torque doubles and copper loss quadruples. The temperature estimate
+  uses a single thermal resistance to coolant. Efficiency includes
+  copper loss alone. The flux guides illustrate rotation. The model
+  does not solve the magnetic field.
+* **Offshore wind turbine · scale rotor.** The three twisted blades
+  span a 1.2 m test rotor. The `wind study <http://127.0.0.1:8050/?study=windwheel-sweep>`__
+  holds the tip speed ratio and force coefficients fixed. Power grows
+  with the cube of wind speed and thrust with its square. Feathering
+  changes the load coefficients while the mesh keeps its original
+  twist. The tower and wake provide visual context.
+* **MEMS laser scanner.** Electrostatic pressure on half the plate
+  twists two silicon bars. The `scanner study <http://127.0.0.1:8050/?study=torsionmirror-sweep>`__
+  uses a fixed gap. Beam deflection is twice the fitted mirror tilt.
+  The reflected ray follows the magnified tilt. Switch to true scale to
+  inspect the physical deflection.
+  Frequency is estimated from torsional stiffness and polar inertia.
+
+The colored parts carry the finite-element solution. Stationary
+housings, windings and optical fixtures provide context.
+
+Shaft playback starts from rest. The model integrates the torque balance
+with inertia from the mesh and a linear resisting torque. The motor stalls
+when the resisting torque reaches the electromagnetic torque. Set **Phase
+current** to zero to verify standstill. The wind rotor uses a constant
+aerodynamic torque at the design tip ratio and generator drag proportional
+to wind speed. Zero wind gives zero torque. In both cases displacement
+and stress represent equilibrium throughout playback. Geometry editing
+does not generate motion.
+
+Open **Results → Motion** for rotor playback, vibration modes or a
+recorded displacement history. A static displacement alone has no Motion tab.
+For a torque-driven rotor, the curve shows speed against physical time.
+**Play rotor startup** begins at rest. Pause to read the current speed
+or drag **Inspect angle** to examine an orientation. The angle changes
+only the view. **Reset motion** rewinds playback. For the jet stage,
+**Hold rotor still** lets airflow continue at a fixed rotor angle.
+The lock also applies to animation exports.
+
+Compose a visualization
+-----------------------
+
+Open **Results → Plot → Visualization studio** on a solved 3D field.
+Start with **Scientific** for the original display. **Cinematic** adds
+smoke, a translucent casing and studio lighting to the gas-driven rotor.
+**Flow** emphasizes particles, **X-ray** fades the primary field and
+**Performance** reduces the particle count. **Save look** and **Recall**
+keep a snapshot while the panel is mounted. These display changes do not
+alter the model, solver or numeric export.
+
+For example, solve **Turning microchannel** and select **Surface**.
+
+#. Reduce **Primary opacity** to 20%. Choose **Add field layer**.
+   Select **Pressure** and **Slice**. Move **Layer position** through
+   the channel. The layer has its own palette, range and opacity.
+#. Add **Vorticity magnitude** as an **Isosurface**. Adjust its threshold
+   and try **Depth peeling** to separate translucent surfaces. The renderer
+   resolves at most four fragments per pixel up to four megapixels per
+   render target. Larger targets fall back to conventional blending.
+#. Enable **Vector glyphs** or **Flow texture (LIC)**. The texture follows
+   directions projected onto the selected plane. Black and white streaks
+   have no arrow of time. **WebGPU texture** enables GPU convolution with
+   a CPU fallback. **Surface streaks** show the adjacent cell vector
+   projected onto each exterior face. They do not measure wall shear.
+#. Switch to **Streamlines** and choose **Particles**, **Smoke**,
+   **Ribbons** or **Arrows** under **Flow display**. With plane seeds,
+   hold Shift and drag vertically in the plot to move the source. When
+   velocities in m/s are available, transit times come from distance divided
+   by local speed on the steady paths. Other untimed traces show direction.
+   Smoke spread is illustrative. Ribbon orientation follows the path frame.
+
+You can add four additional scalar layers with at most one volume.
+Overlays use reference coordinates. Probe values and integral tools follow
+the primary field. Choose a stored field such as temperature or stress to
+combine it with another quantity at the same solved state. For complex
+vector fields, **Polarization ellipses** shows normalized local phasor
+orbits. Ellipse size does not represent absolute field strength.
+
+For velocity components on a tetrahedral mesh, Studio differentiates the
+linear interpolant of the three SI velocities and converts distances from
+micrometers to meters. **Q criterion** is half the difference between
+the squared Frobenius norms of the antisymmetric and symmetric velocity
+gradients. Vorticity magnitude is the norm of the curl. Studio volume-weights
+the cell diagnostics onto vertices for contouring. **Vortex cores** shows
+magenta candidate segments where velocity is parallel to the real eigenvector
+of a gradient with a complex pair. The segments remain visible through
+the surface. Check sensitivity to the mesh before interpreting them.
+
+On 3D field plots, frame the camera and set the opacity and clip
+extent. Capture two or three keys at 0, 1.5 and 3 seconds. Choose **Animate
+scene** and play or scrub the motion. The camera, opacity and extent use
+the same clock as the displacement or rotor. On recorded fields the keys span
+the recorded time range. On static fields choose **Play scene**. Keep the
+clipping shape fixed. Each added layer can use independent clipping and
+a fade or pulse envelope. **Create 360° orbit** replaces the current keys
+with a full turn around the camera's up axis.
+
+Under **Export**, the scene PNG controls capture the main 3D viewport
+without HTML scales or labels. For 16K, pause motion and leave the camera
+still. Studio encodes the image in 256-row strips. Each dimension is
+limited to 16384 pixels. Use **Still image** to include the field scale.
+Supported video encoders offer **Video size → 4K** at 3840 × 2160.
+
+.. _jet-turbine-rotor:
+
+Jet turbine rotor
+-----------------
+
+The gas enters along the shaft. How does it make the rotor spin?
+The 18 stationary guide vanes turn the flow before it reaches the
+24 moving blades. The rotor extracts torque as the gas loses angular
+momentum.
+
+.. figure:: _static/jet-turbine.gif
+   :alt: Orange inlet traces pass through fixed guide vanes toward a spinning rotor. Cyan traces spiral downstream.
+
+   The blade colors show displacement magnitude. The default view
+   magnifies displacement 12 times and slows rotation by a factor of 2,000.
+
+#. With Studio running, open `Jet turbine rotor <http://127.0.0.1:8050/?volume&example=Jet%20turbine%20rotor>`__
+   or find it in the gallery. Choose **Solve**.
+#. In **Results → Plot**, select **Deformation** and **Stage**.
+   Enable **Turbine room** and **Airflow**, clear **Mesh overlay**,
+   then choose **Motion → Play rotor startup** to reproduce the animation.
+#. Select **Stator** to isolate the fixed vanes. Follow the orange
+   traces as they turn. Select **Rotor** to inspect the blade tips,
+   where displacement is greatest. **Results → Measure** lists the
+   speed, torque and axial thrust.
+#. In **Physics**, keep **Rotation** set to **Gas driven**. Change
+   **Vane exit angle** from 54° to 0° and solve again. Leave the mass
+   flow and axial speed drop unchanged.
+
+.. list-table:: Results on the default mesh
+   :header-rows: 1
+
+   * - Vane exit angle
+     - Rotor speed
+     - Gas torque
+     - Axial thrust
+     - Peak displacement
+   * - 54°
+     - 9,223 rpm
+     - 135.2 N·m
+     - 280 N
+     - 592.5 µm
+   * - 0°
+     - 0 rpm
+     - 0 N·m
+     - 280 N
+     - 3.69 µm
+
+**Why is there still thrust?** With straight vanes the inlet has no
+swirl, so the gas supplies no starting torque. The prescribed axial
+speed still falls from 180 to 145 m/s. At 8 kg/s, that change gives
+8 × 35 = 280 N of thrust. The stationary blades still deflect under
+this load.
+
+**What the animation represents.** Studio solves steady potential flow
+in one stator passage and repeats it around the shaft. A momentum balance
+and shaft drag determine the equilibrium speed. The elastic solve includes
+gas and centrifugal loads. The test cell, extended inlet and cyan exhaust
+paths are illustrative. The gap in the traces marks the moving blade
+passages, where the model leaves the flow unresolved.
 
 AC heating under pressure
 -------------------------

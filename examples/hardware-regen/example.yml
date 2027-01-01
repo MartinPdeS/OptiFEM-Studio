@@ -14,7 +14,7 @@ visualization:
     solution:
       field: Temperature
       palette: Marine
-      display: Clip
+      display: Surface
       axis: 1
       position: 0.5
       direction:

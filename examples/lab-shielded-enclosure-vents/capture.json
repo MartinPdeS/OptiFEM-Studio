@@ -1,8 +1,10 @@
 {
-  "inputs": "a0ee8c2cb534bc5109b9230dc852f836e8857960940c2961bdd137b89e3ddb70",
+  "inputs": "09989d286eede694f4737bacdb8a29fd050108023fe3b030ab60d97bfeab5279",
+  "motion": "wavefield",
   "images": {
-    "thumbnail.webp": "e7204027db8bc5fbbffec8fcebf718a243c921888cc1ea46e2e4c2ab532a8651",
-    "geometry.webp": "6bf36ec4772ce1ac3b1c308f955467f3606dd611d074f823d09d2b60bc31a834",
-    "mesh.webp": "308db896f5227e9e2c575ff8ba47c80e110c924986b620d4727918bb72b1b146"
+    "thumbnail.webp": "103bebdbbd5e9dde7a02def76fb86bd3683da73e90d86be6120a0c4b91655604",
+    "time.webp": "06d3d751320073a4a4becbf91885592b16bc7ab37af93dbc82ca4420466e3959",
+    "geometry.webp": "aaeaa938a6747caf67074f1e2afd60dabd2b55ae8fb6370a14c99c8eb939e302",
+    "mesh.webp": "3979db3ee6f1a3cfb0cedba4fb6c999426189111a9a2e520ee1bb6c3ceef2a4d"
   }
 }

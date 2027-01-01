@@ -4,6 +4,7 @@ description: Inspect the field at the grounded screen cutback on a 1 kV cable. V
   of the stress-control sleeve and compare stored energy.
 kind: volume
 thumbnail: thumbnail.webp
+thumbnail_motion: rotate
 thumbnail_caption: Potential
 model:
   project_format_version: 3

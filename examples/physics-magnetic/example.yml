@@ -7,6 +7,7 @@ description: Engineering lab · Axial currents generate in-plane flux. The outer
   has zero magnetic potential. Each winding multiplier scales the signed current density.
 kind: section
 thumbnail: thumbnail.webp
+thumbnail_motion: rotate
 thumbnail_caption: Flux density
 visualization:
   default: solution

@@ -1,3 +1,4 @@
+import { Download } from "lucide-react";
 import { formatQuantity } from "./quantities";
 import { Composition } from "./Composition";
 import { Propagation } from "./Propagation";
@@ -190,7 +191,7 @@ export function PlanarInspector({ state }: { state: Props }) {
       {node === "study" && supportsTime(p) && <HeatStudy p={p} edit={edit} />}
       {node === "result" && result && current ? (
         <>
-          <ResultsPanel>
+          <ResultsPanel run={runId}>
           <Results optics={optics}
             series={state.readingCell>=0 ? timeline?.samples[field]?.map(row=>row[state.readingCell]) : undefined}
             frame={index} probe={state.point?"Probe":undefined}
@@ -249,7 +250,7 @@ export function PlanarInspector({ state }: { state: Props }) {
           </InspectorCard>
           <InspectorCard title="Governing equations" expanded={false}><ModelEquations model={solved}/></InspectorCard>
           </ResultSlot><ResultSlot name="export">
-            <button className="fields-export" onClick={()=>download(JSON.stringify({project:solved,...result}), solved.name+"-fields.json")}>Export fields</button>
+            <button className="fields-export" onClick={()=>download(JSON.stringify({project:solved,...result}), solved.name+"-fields.json")}><Download size={15}/>Export fields <span>JSON</span></button>
           </ResultSlot></ResultsPanel>
         </>
       ) : node === "sweep" && sweep ? (

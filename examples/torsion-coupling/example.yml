@@ -4,6 +4,7 @@ description: Compress a bonded coupling with opposing diagonal ribs above and be
   its midplane. Look along the load axis to see the end plate rotate as it moves inward.
 kind: volume
 thumbnail: thumbnail.webp
+thumbnail_motion: rotate
 thumbnail_caption: Displacement
 model:
   project_format_version: 3

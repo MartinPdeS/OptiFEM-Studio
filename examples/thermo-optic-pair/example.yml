@@ -4,6 +4,7 @@ description: Watch two unequal absorbers change index as they heat each other.
 kind: volume
 thumbnail: thumbnail.webp
 thumbnail_surface: true
+thumbnail_motion: rotate
 thumbnail_caption: "Temperature"
 model:
   project_format_version: 3
@@ -86,7 +87,7 @@ visualization:
   plots:
     solution:
       field: Temperature
-      display: Slice
+      display: Surface
       axis: 2
       position: 0.5
       camera: z

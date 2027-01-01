@@ -1,10 +1,10 @@
 {
-  "inputs": "952f509f9cbf7dd03c53a3c02dd9db023368ab6803d77da1e7a68ef634bbf0f2",
-  "motion": "deformation",
+  "inputs": "9158ab84152dba4f3746dca9e60dde2da860da68ccceea7cfbcbc2fdc41a0001",
+  "motion": "orbit",
   "images": {
-    "thumbnail.webp": "0f48a82fca74bb336e04205f83f86ae6d7c1758140adc8f515772aaf4ceaf320",
-    "time.webp": "24fa437ca6831d0936adec01d72123c09c5cdcc77309ce6aa7647296956b5e47",
-    "geometry.webp": "bd5e12ec1eca219f941019632ab49663d6d13d304adebc3e160618bd84b64e0b",
-    "mesh.webp": "a89bba1454aecadb0b923b6e6b578aa93a1df11d34a57d42dbc64611a1fb4cf5"
+    "thumbnail.webp": "4eb41d1bb345fcfc0041ff62b8de4141d21b7d2c18d6be1fb23c382a78bdb31c",
+    "time.webp": "581ca5c4567b777d5d252bd324cb8d79d5b2b51e7b101a2ef2c90590235d18dd",
+    "geometry.webp": "61d35145fbd40e1af4eedcf3ea0656feb08547bf393cdcb30c9dca7a52d42704",
+    "mesh.webp": "d9854a0f25aa00ce9b4780bead4486a5cf8334649e02ff11e5e01862bf54205c"
   }
 }

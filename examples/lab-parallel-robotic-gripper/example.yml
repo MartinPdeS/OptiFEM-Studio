@@ -7,6 +7,7 @@ description: Engineering showcase · Compress a compliant jaw through its tip pa
   and inspect the flexures. Scaled extruded section.
 kind: volume
 thumbnail: thumbnail.webp
+thumbnail_motion: rotate
 thumbnail_caption: Displacement
 visualization:
   default: solution

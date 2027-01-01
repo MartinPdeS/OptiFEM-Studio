@@ -116,20 +116,19 @@ def test_catalog_images():
                  "Split-fin micromixer", "Etched foil heater", "LED thermal via ring", "Ceramic feedthrough"):
         assert "time" in models[name]["images"]
     for name, motion in {
-        "300 GHz grating mirror": "redistribution",
-        "Tunable air-gap filter": "redistribution",
-        "Crossed bilayer grating": "redistribution",
-        "Photonic crystal woodpile": "redistribution",
-        "Photonic crystal cavity": "redistribution",
-        "Photonic crystal channel": "redistribution",
-        "Photonic crystal slab": "redistribution",
-        "Photonic crystal vacancy": "redistribution",
-        "Asymmetric metasurface": "redistribution",
-        "Split-ring metamaterial": "redistribution",
+        "300 GHz grating mirror": "wavefield",
+        "Tunable air-gap filter": "wavefield",
+        "Crossed bilayer grating": "wavefield",
+        "Photonic crystal woodpile": "wavefield",
+        "Photonic crystal cavity": "wavefield",
+        "Photonic crystal channel": "wavefield",
+        "Photonic crystal slab": "wavefield",
+        "Photonic crystal vacancy": "wavefield",
+        "Asymmetric metasurface": "wavefield",
+        "Split-ring metamaterial": "wavefield",
         "Thermal vias": "orbit",
         "Thermal cloak": "directions",
-        "Reinforced trim tab": "deformation",
-        "Expanding photonic pillar": "deformation",
+        "EV traction motor": "deformation",
         "Air-hole fiber": "surface",
         "Ceramic feedthrough": "streamlines",
         "Transient microheater": "timeline",
@@ -139,13 +138,18 @@ def test_catalog_images():
     for item in models.values():
         if item["model"].get("physics") == "solid":
             kind = item["model"].get("analysis", {}).get("kind")
-            assert item["motion"] == ("timeline" if kind == "impact" else "deformation")
+            rotating = kind in ("rotation", "swirlDrive", "axialStage", "pmDrive", "windDrive")
+            expected = "timeline" if kind == "impact" else "deformation" if rotating or kind == "modes" else "orbit"
+            assert item["motion"] == expected
+            assert ("time" in item["images"]) == bool(expected)
             captions = {"modes": "Mode shape", "buckling": "Mode shape", "harmonic": "Displacement amplitude",
                         "plastic": "Plastic strain", "fatigue": "Cycle damage"}
             assert item["thumbnail_caption"] == captions.get(kind, "Displacement")
-    for name in ("Blank volume", "EME cavity", "Annular heater", "Elliptical fiber"):
-        assert models[name]["motion"] is None
-        assert "time" not in models[name]["images"]
+    for item in models.values():
+        if item["kind"] == "guided":
+            assert "time" not in item["images"]
+        else:
+            assert item["motion"] and "time" in item["images"], item["name"]
     assert len({study["id"] for study in studies}) == len(studies)
     for study in studies:
         assert (package / study["image"].split("?")[0].lstrip("/")).is_file()

@@ -4,6 +4,7 @@ description: Optimize a filtered dielectric insert for routing 920 and 1100 nm i
   different output modes. Check the seed adjoint and final target error.
 kind: section
 thumbnail: thumbnail.webp
+thumbnail_motion: rotate
 thumbnail_caption: "Electric field magnitude"
 model:
   project_format_version: 2

@@ -4,6 +4,7 @@ description: See how two pumps feed a slower signal. Compare final fields at 20,
   80 and 200 µs and check sensitivity to the time step.
 kind: section
 thumbnail: thumbnail.webp
+thumbnail_motion: rotate
 thumbnail_caption: "Pump"
 model:
   project_format_version: 2

@@ -3,6 +3,7 @@ category: Transport
 description: See two localized pumps feed a broader signal.
 kind: section
 thumbnail: thumbnail.webp
+thumbnail_motion: rotate
 thumbnail_caption: "Pump"
 model:
   project_format_version: 2

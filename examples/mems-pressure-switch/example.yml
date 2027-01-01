@@ -4,6 +4,7 @@ description: Press a stiff paddle on a compliant hinge toward a fixed electrode.
   the clearance to find where contact opens and the hinge carries the full load.
 kind: volume
 thumbnail: thumbnail.webp
+thumbnail_motion: rotate
 thumbnail_caption: Displacement
 model:
   project_format_version: 3

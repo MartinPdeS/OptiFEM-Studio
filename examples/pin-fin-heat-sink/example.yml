@@ -4,6 +4,7 @@ description: Trace heat from a buried die through staggered rows of round pins t
   Four wider pins sit along the centerline of the spreader.
 kind: volume
 thumbnail: thumbnail.webp
+thumbnail_motion: rotate
 thumbnail_caption: "Temperature"
 model:
   project_format_version: 3

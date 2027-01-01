@@ -1,0 +1,64 @@
+name: Ventilated racing brake rotor
+schema_version: 2
+catalog_order: 498
+new: true
+category: Heat transfer
+description: Follow heat from both friction tracks through 32 inclined vanes to a
+  cooled mounting bell during steady braking.
+kind: volume
+thumbnail: thumbnail.webp
+thumbnail_caption: Temperature
+visualization:
+  default: solution
+  plots:
+    solution:
+      field: Temperature
+      palette: Marine
+      display: Surface
+      axis: 2
+      position: 0.315
+      direction:
+      - 0.65
+      - -1.2
+      - 1.8
+      up: z
+      zoom: 1.27
+      mesh: false
+validation:
+  finite_fields: true
+  required_fields:
+  - Temperature
+  - Heat flux
+  metrics:
+  - name: Peak above sink (K)
+    expected: 204.29569377985626
+    tolerance: 1.0214784688992813
+model:
+  project_format_version: 3
+  name: Ventilated racing brake rotor
+  size_micrometers:
+  - 316000
+  - 315935
+  - 48000
+  grid:
+  - 10
+  - 10
+  - 10
+  physics: heat
+  background_material:
+    refractive_index: 1
+    loss: 0
+    thermal_conductivity: 52
+    volumetric_heat_source: 3000000.0
+    electrical_conductivity: 1
+    relative_permittivity: 1
+  items: []
+  voltage: 0.01
+  electrodes: x
+  sink: z_max
+  temperature: 310
+  absorbing_layer: 0
+  wavelength_micrometers: 1
+  hardware_design: ventrotor
+studies: []
+thumbnail_motion: rotate

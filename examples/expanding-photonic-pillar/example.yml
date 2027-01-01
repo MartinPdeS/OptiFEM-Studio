@@ -4,6 +4,7 @@ description: Follow laser heating through strain and refractive index back into 
   scattering.
 kind: volume
 thumbnail: thumbnail.webp
+thumbnail_motion: rotate
 thumbnail_caption: Displacement
 model:
   project_format_version: 3
@@ -71,7 +72,7 @@ visualization:
   plots:
     solution:
       field: Temperature
-      display: Slice
+      display: Surface
       axis: 2
       position: 0.5
       camera: z

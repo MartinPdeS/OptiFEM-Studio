@@ -3,6 +3,7 @@ category: Coupled
 description: Follow Joule heating into the optical mode at 2 V.
 kind: section
 thumbnail: thumbnail.webp
+thumbnail_motion: rotate
 thumbnail_caption: "Temperature"
 model:
   project_format_version: 2

@@ -3,6 +3,7 @@ category: Coupled
 description: Inspect current crowding and Joule heating around a bore.
 kind: volume
 thumbnail: thumbnail.webp
+thumbnail_motion: rotate
 thumbnail_caption: "Temperature"
 model:
   project_format_version: 3

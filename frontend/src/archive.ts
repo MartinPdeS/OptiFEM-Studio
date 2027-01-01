@@ -4,7 +4,7 @@ import { controls } from "./physicsRegistry";
 import studyLimits from "../../optifem_studio/limits.json";
 import type {Plan} from "./studyPlan";
 import contract from "../../optifem_studio/archive.json";
-import { palettes } from "./fieldScale";
+import { palettes, contourIntervals } from "./fieldScale";
 import { bindContacts, prepare } from "./project3";
 import { parse, type Project, type Result, type Point, type View } from "./model";
 import { parseVolume, type Volume, type Vec, type VolumeResult } from "./solid";
@@ -23,6 +23,7 @@ export type SectionState = {
   path?: Point[] | null;
   profile?: boolean;
   contours?: boolean;
+  intervals?:number;
   meshStyle?: import("./MeshStyle").MeshStyle;
   smoothMap?: boolean;
   contourLabels?: boolean;
@@ -74,10 +75,14 @@ export type VolumeState = {
     linked?: boolean;
     resultGrid?: boolean;
     isolines?: boolean;
+    surfaceIntervals?:number;
+    intervals?:number;
     contourLabels?:boolean;
     animate?: boolean;
     mobility?: number;
     transfer?: [number,number,number];
+    opacityKnots?: [number,number][];
+    volumeGradient?: number;
     density?: number;
     probeSeeds?: boolean;
     seeding?: SeedOptions;
@@ -264,8 +269,16 @@ export async function openArchive(file: File): Promise<Payload> {
       (s.options.shellBehind!==undefined && typeof s.options.shellBehind!=="boolean") ||
       [s.options.shellOpacity, s.options.meshOpacity].some(v => v !== undefined && (!Number.isFinite(v) || v < 0 || v > 1)) ||
       (s.options.mobility !== undefined && (!Number.isFinite(s.options.mobility) || s.options.mobility<1e-12 || s.options.mobility>1e4)) ||
+      (s.options.intervals!==undefined && !contourIntervals.includes(s.options.intervals)) ||
+      (s.options.surfaceIntervals!==undefined && ![0,...contourIntervals].includes(s.options.surfaceIntervals)) ||
       [s.options.isolines,s.options.contourLabels,s.options.animate,s.options.linked,s.options.resultGrid,s.options.nestedLevels,s.options.showMax,s.options.sliceFlow,s.options.probeSeeds].some(v=>v!==undefined && typeof v!=="boolean") ||
       (s.options.asinh!==undefined && typeof s.options.asinh!=="boolean") ||
+      (s.options.volumeGradient!==undefined && (!Number.isFinite(s.options.volumeGradient)||s.options.volumeGradient<0||s.options.volumeGradient>1)) ||
+      (s.options.opacityKnots!==undefined && (!Array.isArray(s.options.opacityKnots) ||
+        s.options.opacityKnots.length<2 || s.options.opacityKnots.length>1001 ||
+        s.options.opacityKnots.some((k,i,all)=>!Array.isArray(k)||k.length!==2||
+          k.some(v=>!Number.isFinite(v)||v<0||v>1) || (i===0?k[0]!==0:k[0]<=all[i-1][0])) ||
+        s.options.opacityKnots.at(-1)![0]!==1)) ||
       (s.options.transfer!==undefined && (!Array.isArray(s.options.transfer)||s.options.transfer.length!==3||s.options.transfer.some(v=>!Number.isFinite(v)||v<0||v>1))) ||
       (s.options.density!==undefined && ![4,6,9].includes(s.options.density)) ||
       !Array.isArray(s.probes) ||
@@ -327,6 +340,7 @@ export async function openArchive(file: File): Promise<Payload> {
       (style.meshOpacity!==undefined && !(Number.isFinite(style.meshOpacity) && style.meshOpacity>=0 && style.meshOpacity<=1)))) throw Error("Invalid mesh style.");
     if(s.palette!=="Auto" && !Object.hasOwn(palettes,s.palette)) throw Error("Invalid palette.");
     if (s.seeding !== undefined && !validSeeds(s.seeding,2)) throw Error("Invalid streamline settings.");
+    if(s.intervals!==undefined && !contourIntervals.includes(s.intervals)) throw Error("Invalid contour intervals.");
     if ([s.flowLines, s.texture, s.profile, s.contours, s.scaleBar, s.smoothMap, s.contourLabels].some((value) => value !== undefined && typeof value !== "boolean"))
       throw Error("Invalid display option.");
     if (!["design", "mesh", "result"].includes(s.view) || !Array.isArray(s.logs) || !Array.isArray(s.jobs))

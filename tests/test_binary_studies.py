@@ -120,6 +120,13 @@ def test_jobs_and_windows(conductor, tmp_path, monkeypatch):
     with TestClient(create_app()) as client, OptiFEM.ResultStore(first) as store:
         meta = client.get("/api/result").json()
         assert "inputs" not in meta and "field-0-values" in meta["fields"]
+        rows = client.get("/api/result/nodes/field-0-values?start=1&count=4&stride=3")
+        assert rows.status_code == 200
+        packed = np.frombuffer(rows.content, dtype="<f8").reshape(4, 4)
+        np.testing.assert_array_equal(packed[:, :3], store.file["points"][1:13:3])
+        np.testing.assert_array_equal(packed[:, 3], store["field-0-values"][1:13:3])
+        assert client.get("/api/result/nodes/field-0-values?count=16384&stride=128").status_code == 413
+        assert client.get("/api/result/nodes/metadata").status_code == 404
         data = client.get("/api/result/fields/field-0-values?start=1&count=4&stride=3")
         np.testing.assert_array_equal(
             np.load(BytesIO(data.content), allow_pickle=False), store["field-0-values"][1:13:3]

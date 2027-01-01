@@ -15,6 +15,9 @@ from PIL import Image
 from playwright.sync_api import sync_playwright
 import yaml
 
+loader = getattr(yaml, "CSafeLoader", yaml.SafeLoader)
+
+
 root = Path(__file__).resolve().parents[1]
 library = Path(os.environ.get("OPTIFEM_EXAMPLES", root / "examples")).resolve()
 sys.path.insert(0, str(root / "tools"))
@@ -23,28 +26,42 @@ from catalog_receipts import capture, dashboard, preview_motion
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("--port", type=int, default=8050)
 parser.add_argument("--example")
-parser.add_argument("--study")
+parser.add_argument("--models-only", action="store_true", help="Skip the study dashboards")
+parser.add_argument("--motion", help="Render only examples using this animation type")
+parser.add_argument("--study", action="append", help="Study id to capture, repeatable")
 parser.add_argument("--check-studies", action="store_true", help="Run studies and verify sample counts without writing previews")
+parser.add_argument("--resume-since", type=Path, help="Reuse verified captures newer than this start marker")
 parser.add_argument("--changed", action="store_true", help="Only render missing or changed captures")
 parser.add_argument("--animations-only", action="store_true", help="Refresh time previews without changing posters")
 parser.add_argument("--part", type=int, default=0)
 parser.add_argument("--parts", type=int, default=1)
 args = parser.parse_args()
-if args.animations_only and (args.study or args.check_studies):
-    parser.error("Choose either animations or study dashboards")
+if (args.animations_only or args.models_only or args.motion) and (args.study or args.check_studies):
+    parser.error("Choose either model captures or study dashboards")
 if args.changed and args.check_studies:
     parser.error("Choose either changed captures or the full study check")
+if args.resume_since and (args.changed or args.check_studies or args.animations_only):
+    parser.error("Resume applies to a full capture pass")
+started = args.resume_since.stat().st_mtime_ns if args.resume_since else None
+resources = {}
+if "STUDIO_PREVIEW_RAM_PERCENT" in os.environ:
+    share = int(os.environ["STUDIO_PREVIEW_RAM_PERCENT"])
+    if not 5 <= share <= 80:
+        parser.error("STUDIO_PREVIEW_RAM_PERCENT must be between 5 and 80")
+    resources["previewRam"] = str(share)
 errors = []
 files = sorted(library.glob("*/example.yml"))
 matched = 0
 with sync_playwright() as pw:
-    browser = pw.chromium.launch(args=["--enable-unsafe-swiftshader"])
+    browser = pw.chromium.launch(channel=os.environ.get("STUDIO_PREVIEW_BROWSER"), args=["--enable-unsafe-swiftshader"])
     for path in files[args.part :: args.parts]:
-        item = yaml.safe_load(path.read_text())
+        item = yaml.load(path.read_text(encoding="utf-8"), Loader=loader)
         name = item["name"]
         if args.check_studies or args.study or (args.example and name != args.example):
             continue
         motion = preview_motion(item)
+        if args.motion and motion != args.motion:
+            continue
         if args.animations_only and not motion:
             continue
         matched += 1
@@ -55,7 +72,7 @@ with sync_playwright() as pw:
             if previous != capture(item, path.parent, posters_only=True):
                 raise ValueError(f"{name} has stale posters. Refresh the complete example first.")
         solution_only = False
-        if args.changed and receipt.exists():
+        if receipt.exists() and (args.changed or (started is not None and receipt.stat().st_mtime_ns > started)):
             try:
                 previous = json.loads(receipt.read_text())
                 expected = capture(item, path.parent)
@@ -65,13 +82,13 @@ with sync_playwright() as pw:
                 for key in ("thumbnail_colorbar", "thumbnail_surface"):
                     previous.pop(key, None)
                     expected.pop(key, None)
-                solution_only = previous == expected
+                solution_only = args.changed and previous == expected
             except FileNotFoundError:
                 pass
         guided = item["kind"] == "guided"
         volume = item["kind"] == "volume"
         page = browser.new_page(viewport={"width": 1340, "height": 830})
-        page.set_default_timeout(60000 if item["model"].get("wind_tunnel") else 12000)
+        page.set_default_timeout(60000 if item["model"].get("wind_tunnel") else 30000)
         if item["model"].get("hardware_design"):
             # Captures hide the property inspector, so centre the orbit in the full canvas.
             page.add_init_script("document.addEventListener('DOMContentLoaded',()=>{document.documentElement.dataset.captureHardware='';window.dispatchEvent(new Event('resize'))})")
@@ -79,39 +96,50 @@ with sync_playwright() as pw:
         page.on("pageerror", lambda error, issues=page_errors: issues.append(str(error)))
         try:
             page.goto(
-                f"http://127.0.0.1:{args.port}/?" + urlencode({"example": name, "galleryCapture": "1", **({"volume": "1"} if volume else {})})
+                f"http://127.0.0.1:{args.port}/?" + urlencode({"example": name, "galleryCapture": "1", **resources, **({"volume": "1"} if volume else {})})
             )
             images = {}
             auto = not volume and item["model"].get("transient")
             modes = ["solution", "mesh", "geometry"] if auto else ["geometry", "solution", "mesh"]
             for mode in ["solution"] if guided or solution_only or args.animations_only else modes:
                 if guided:
-                    page.get_by_role("button", name="Run study").click()
+                    page.locator("#solve").click()
                     page.locator(".charts h3").wait_for(timeout=260000)
                     target = page.locator(".charts")
                 else:
                     if mode == "solution":
                         if not auto:
                             page.locator(".bar .primary" if volume else "#solve").click()
-                        page.locator(".studio-navigation [data-view=result][aria-pressed=true]").wait_for(timeout=260000)
+                        solved = page.locator(".studio-navigation [data-view=result][aria-pressed=true]")
+                        failed = page.locator(".studio-status.issue").filter(has_text="Check model")
+                        solved.or_(failed).first.wait_for(timeout=260000)
+                        if not solved.is_visible():
+                            raise ValueError(failed.get_attribute("data-help") or "Solve failed")
                         actual = page.locator("[data-result-field]:visible").first.get_attribute("data-result-field")
                         plot = item["visualization"]
                         if actual != plot["plots"][plot["default"]]["field"]:
                             raise ValueError(f"Unexpected result field {actual}")
                         if motion == "redistribution":
-                            # Capture the actual Run default. No gallery-specific field or camera changes.
+                            page.locator(".wave-controls").get_by_role("button", name="Scattering", exact=True).click()
+                            width = plot["plots"][plot["default"]].get("line_width", 100)
+                            page.get_by_label("Line width", exact=True).fill(str(width))
                             page.locator(".wave-key .flux-label").wait_for()
                             page.locator(".wave-plot").evaluate("plot => plot.requestFullscreen()")
                         elif motion == "wavefield":
-                            page.get_by_role("button", name="Wavefield", exact=True).click()
+                            if item["model"]["physics"] == "scattering":
+                                if (page.get_by_label("Field source", exact=True).input_value() != "scattered" or
+                                        page.get_by_label("Optical quantity", exact=True).input_value() != "Propagation"):
+                                    raise ValueError("Expected scattered wave propagation")
+                                page.locator("[data-grid-quality]").filter(has_text=re.compile("interpolation|CPU fallback")).wait_for()
+                            else:
+                                if page.get_by_label("Optical quantity", exact=True).input_value() != "Propagation":
+                                    raise ValueError("Expected total wave propagation")
                             page.get_by_label("3D wavefield", exact=True).wait_for()
-                            page.get_by_label("Isosurface level", exact=True).fill("60")
                         elif motion == "timeline" and plot["plots"][plot["default"]].get("display") == "Deformation":
                             page.get_by_role("button", name="Deformation", exact=True).click()
                             page.get_by_label("Time frame", exact=True).wait_for()
                         elif motion == "deformation":
                             page.get_by_role("button", name="Deformation", exact=True).click()
-                            page.get_by_role("button", name="Play deformation").wait_for()
                             overlay = page.get_by_role("checkbox", name="Mesh overlay", exact=True)
                             if overlay.is_visible():
                                 overlay.uncheck()
@@ -125,7 +153,7 @@ with sync_playwright() as pw:
                             if surface.get_attribute("aria-pressed") != "true":
                                 raise ValueError("Surface view was not selected")
                             if plot["plots"][plot["default"]].get("paths") is None:
-                                page.get_by_role("button", name="Plot settings", exact=True).click()
+                                page.get_by_role("tab", name="Plot", exact=True).click()
                                 lines = page.locator(".field-visual").get_by_role("checkbox", name=re.compile(r" lines$"))
                                 if lines.count():
                                     lines.uncheck()
@@ -167,7 +195,7 @@ with sync_playwright() as pw:
                     else "body * {visibility:hidden!important} #canvas,.plots3 canvas,.wave-plot canvas,.cad canvas {visibility:visible!important}"
                 )
                 im = Image.open(io.BytesIO(target.screenshot(style=style, animations="disabled")))
-                im.thumbnail((540, 330), Image.Resampling.LANCZOS)
+                im.thumbnail((768, 470), Image.Resampling.LANCZOS)
                 if max(channel[1] - channel[0] for channel in im.getextrema()) < 12:
                     raise ValueError("Empty " + mode + " image")
                 if not args.animations_only:
@@ -195,8 +223,9 @@ with sync_playwright() as pw:
                         slider = page.get_by_label("Cycle angle", exact=True)
                         durations = [125] * 30
                     elif motion == "deformation":
-                        # The viewport cycles the solved nodal displacement over three seconds.
-                        page.get_by_role("button", name="Play deformation").click()
+                        # Sample the solved shaft response or normalized vibration mode.
+                        page.get_by_role("tab", name="Motion", exact=True).click()
+                        page.get_by_role("button", name=re.compile(r"^Play (mode|rotor( startup)?)$")).click()
                         durations = [100] * 30
                     elif motion == "directions":
                         # Planar direction markers traverse each path in 4.2 seconds.
@@ -226,8 +255,8 @@ with sync_playwright() as pw:
                             # Composite only the solved canvas and its registered overlay, excluding controls.
                             pixels = target.evaluate("""(canvas, arrows) => {
                                 const out = document.createElement('canvas');
-                                out.width = 360;
-                                out.height = Math.round(360 * canvas.clientHeight / canvas.clientWidth);
+                                out.width = 480;
+                                out.height = Math.round(out.width * canvas.clientHeight / canvas.clientWidth);
                                 const ctx = out.getContext('2d');
                                 ctx.fillStyle = '#131313';
                                 ctx.fillRect(0,0,out.width,out.height);
@@ -239,7 +268,7 @@ with sync_playwright() as pw:
                             frame = Image.open(io.BytesIO(base64.b64decode(pixels))).convert("RGB")
                         else:
                             frame = Image.open(io.BytesIO(target.screenshot(style=style, animations="disabled")))
-                            frame.thumbnail((432, 264), Image.Resampling.LANCZOS)
+                            frame.thumbnail((480, 294), Image.Resampling.LANCZOS)
                         frames.append(frame)
                     if rotating:
                         page.mouse.up()
@@ -251,7 +280,7 @@ with sync_playwright() as pw:
                         raise ValueError("No visible change across time frames")
                     animation = io.BytesIO()
                     frames[0].save(animation, format="WEBP", save_all=True, append_images=frames[1:],
-                                   duration=durations, loop=0, quality=74 if rotating else 82)
+                                   duration=durations, loop=0, quality=84 if rotating else 88)
                     if getattr(Image.open(animation), "n_frames", 1) < 2:
                         raise ValueError("Time preview encoded as a still")
 
@@ -260,7 +289,7 @@ with sync_playwright() as pw:
             if motion:
                 (path.parent / "time.webp").write_bytes(animation.getvalue())
             for mode, im in images.items():
-                im.save(path.parent / (item["thumbnail"] if mode == "solution" else mode + ".webp"), quality=89)
+                im.save(path.parent / (item["thumbnail"] if mode == "solution" else mode + ".webp"), quality=94)
             (path.parent / "capture.json").write_text(json.dumps(capture(item, path.parent), indent=2) + "\n")
             print("PASS", name, flush=True)
         except Exception as exc:
@@ -271,21 +300,21 @@ with sync_playwright() as pw:
     studies = []
     folder = library / "studies"
     for path in files:
-        item = yaml.safe_load(path.read_text())
+        item = yaml.load(path.read_text(encoding="utf-8"), Loader=loader)
         if not args.example or item["name"] == args.example:
             studies.extend((study, item["model"]) for study in item["studies"])
     if not args.example:
         for path in folder.glob("*.yml"):
-            study = yaml.safe_load(path.read_text())
+            study = yaml.load(path.read_text(encoding="utf-8"), Loader=loader)
             studies.append((study, study["source"]))
-    for study, model in [] if args.animations_only else studies[args.part :: args.parts]:
+    for study, model in [] if args.models_only or args.animations_only or args.motion else studies[args.part :: args.parts]:
         key = study["id"]
-        if args.study and key != args.study:
+        if args.study and key not in args.study:
             continue
         matched += 1
         image = folder / (key + ".webp")
         receipt = image.with_suffix(".json")
-        if args.changed and image.exists() and receipt.exists():
+        if image.exists() and receipt.exists() and (args.changed or (started is not None and receipt.stat().st_mtime_ns > started)):
             previous = json.loads(receipt.read_text())
             if previous == dict(dashboard(study, model, image), samples=previous.get("samples")):
                 continue
@@ -293,7 +322,8 @@ with sync_playwright() as pw:
         issues = []
         page.on("pageerror", lambda error, messages=issues: messages.append(str(error)))
         try:
-            page.goto(f"http://127.0.0.1:{args.port}/?study=" + key)
+            params = {"study": key, **({"galleryCapture": "1", **resources} if resources else {})}
+            page.goto(f"http://127.0.0.1:{args.port}/?" + urlencode(params))
             page.get_by_role("button", name="Start run").click(timeout=15000)
             status = page.locator(".study-run-status").first
             status.filter(has_text=re.compile("Completed |Failed |Stopped ")).wait_for(timeout=900000)
@@ -312,9 +342,9 @@ with sync_playwright() as pw:
             if not area.count():
                 area = page.locator(".study-output:visible").first
             im = Image.open(io.BytesIO(area.screenshot()))
-            im.thumbnail((680, 420), Image.Resampling.LANCZOS)
+            im.thumbnail((960, 592), Image.Resampling.LANCZOS)
             image = folder / (key + ".webp")
-            im.save(image, quality=88)
+            im.save(image, quality=93)
             record = dict(dashboard(study, model, image), samples=int(match[1]))
             image.with_suffix(".json").write_text(json.dumps(record, indent=2) + "\n")
             print("PASS", key, match[0], flush=True)
@@ -324,5 +354,7 @@ with sync_playwright() as pw:
         finally:
             page.close()
     browser.close()
+if args.study:
+    errors.extend(sorted(set(args.study) - {study["id"] for study, _ in studies}))
 if not matched or errors:
     raise SystemExit("Failed to capture: " + ", ".join(errors or [args.example or "no matching entries"]))

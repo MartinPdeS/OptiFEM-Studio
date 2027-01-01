@@ -133,6 +133,32 @@ def result_router(path):
                 },
             )
 
+    @router.get("/nodes/{name}")
+    def nodes(
+        name: str,
+        start: int = Query(0, ge=0),
+        count: int = Query(4096, ge=1, le=16384),
+        stride: int = Query(1, ge=1, le=4096),
+    ):
+        """Stream xyz in metres and one scalar as little-endian float64 rows."""
+        with OptiFEM.ResultStore(path) as store:
+            if name not in store.file["fields"].keys() or "points" not in store.file:
+                raise HTTPException(404, "Unknown nodal field")
+            points = store.file["points"]
+            field = store[name]
+            if (
+                points.ndim != 2 or points.shape[1] != 3 or field.shape != (len(points),)
+                or field.attrs["location"] != "node" or field.dtype.kind not in "iuf"
+            ):
+                raise HTTPException(422, "Choose a scalar field on 3D nodes")
+            if start >= len(points):
+                raise HTTPException(416, "Start outside result")
+            if count * stride > 1048576:
+                raise HTTPException(413, "Request a smaller window")
+            rows = slice(start, start + count * stride, stride)
+            values = np.column_stack((points[rows], field[rows])).astype("<f8", copy=False)
+            return Response(values.tobytes(), media_type="application/octet-stream")
+
     @router.get("/{kind}/{name}")
     def window(
         kind: str,

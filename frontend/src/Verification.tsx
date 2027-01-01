@@ -75,7 +75,7 @@ export function Verification({tab,children,restoreRun,onSettings,drawer,passed,m
   const {quantities,wave,scattering,unavailable}=plan;
   const [quantity,select]=useState(plan.quantity);
   const [target,setTarget]=useState(plan.target);
-  const solid=model.format===3 && model.physics==="solid" && model.solid && !model.solid.freestanding &&
+  const solid=model.format===3 && !model.analysis && model.physics==="solid" && model.solid && !model.solid.freestanding &&
     model.solid.modalDensity===undefined && !model.topology && !model.complianceLoad;
   const [local,setLocal]=useState(!!model.adaptiveTarget);
   const repairable=model.format===2 && model.items.length>0 && !model.layerGrading && (model.qualityPasses??0)<8 &&

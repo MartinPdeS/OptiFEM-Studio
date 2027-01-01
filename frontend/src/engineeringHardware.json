@@ -1,4 +1,13 @@
 {
+  "birdsx": {"title": "BIRDS-X CubeSat frame", "faces": {"y_min": "Lower rail ends", "z_min": "Upper frame"}, "cells": [46175, 58445, 69503, 80248, 93191], "eye": [1.2, -1.55, 0.75], "up": "z"},
+  "ignition": {"title": "Spark plug electrodes", "faces": {"x_min": "Center electrode", "x_max": "Return strap"}, "cells": [24435, 37447, 53188, 71247, 90611], "eye": [0.3, -1.85, 0.35], "up": "z"},
+  "waterblock": {"title": "GPU copper water block", "faces": {"z_max": "Wetted channel walls"}, "cells": [8397, 13684, 20937, 31666, 42298], "eye": [0.9, -1.55, 1.28], "up": "z", "cooling": {"source": "GPU footprint", "layers": [[6390, 13074001], [980, 15050101]]}},
+  "c3x": {"title": "C3X cooled turbine vane", "faces": {"z_max": "Ten passage walls"}, "cells": [91918, 103801, 117892, 132920, 148793], "eye": [1.9, -0.35, 1.55], "up": "z", "cooling": {"source": "Heated shell", "layers": [[40347, 9414332], [809, 14541802]]}},
+  "ventrotor": {"title": "Ventilated racing brake rotor", "faces": {"z_max": "Mounting bell"}, "cells": [12771, 19192, 29870, 42018, 53742], "eye": [0.96, -1.5, 1.05], "up": "z", "cooling": {"source": "Friction tracks", "layers": [[8340, 7702167], [3696, 13620183]]}},
+  "reflector": {"title": "Parabolic reflector and feed", "faces": {"y_min": "Rear flange", "z_min": "Reflector face"}, "cells": [18244, 25856, 35093, 46248, 58021], "eye": [0.76, -1.5, 1.35], "up": "z"},
+  "torsionmirror": {"title": "MEMS laser scanner", "faces": {"y_min": "Bar anchors", "z_min": "Half electrode"}, "cells": [5376, 18144, 43008, 86016, 172032], "eye": [0.67, -1.4, 1.32], "up": "z"},
+  "windwheel": {"title": "Offshore wind turbine · scale rotor", "faces": {"y_min": "Blade roots", "z_min": "Pressure sides"}, "cells": [4608, 15552, 36864, 73548, 169290], "eye": [0.63, 0.32, 1.64], "up": "y"},
+  "tractioncore": {"title": "EV traction motor", "faces": {"y_min": "Shaft bore", "z_min": "Air gap"}, "cells": [3840, 12960, 30720, 61440, 164352], "eye": [0.9, -1.15, 1.42], "up": "y"},
   "regen": {
     "title": "Regeneratively cooled rocket nozzle",
     "faces": {

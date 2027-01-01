@@ -1,0 +1,75 @@
+name: BIRDS-X CubeSat frame
+schema_version: 2
+catalog_order: 501
+new: true
+category: Mechanics
+description: Load the upper bulkhead of the BIRDS-X structure with the lower rail
+  ends restrained. The three frames are bonded to the rails.
+kind: volume
+thumbnail: thumbnail.webp
+thumbnail_motion: rotate
+thumbnail_caption: Displacement
+visualization:
+  default: solution
+  plots:
+    solution:
+      field: Displacement
+      palette: Viridis
+      display: Deformation
+      axis: 1
+      position: 0.5
+      direction:
+      - 1.2
+      - -1.55
+      - 0.75
+      up: z
+      zoom: 1.12
+      mesh: false
+validation:
+  finite_fields: true
+  required_fields:
+  - Displacement
+  metrics:
+  - name: Peak displacement (nm)
+    expected: 77758.2062889103
+    tolerance: 388.7910314445515
+model:
+  project_format_version: 3
+  name: BIRDS-X CubeSat frame
+  size_micrometers:
+  - 100241
+  - 100241
+  - 227001
+  grid:
+  - 8
+  - 8
+  - 8
+  physics: solid
+  background_material:
+    refractive_index: 1
+    loss: 0
+    thermal_conductivity: 1.4
+    volumetric_heat_source: 0
+    electrical_conductivity: 1
+    relative_permittivity: 1
+  items: []
+  voltage: 2
+  electrodes: x
+  sink: z_min
+  temperature: 293.15
+  absorbing_layer: 0
+  wavelength_micrometers: 1
+  solid:
+    freestanding: true
+    young: 70
+    poisson: 0.3
+    contrast: 1
+    clamp: y_min
+    face: z_min
+    traction: 0.03
+    stop: null
+    gap: 0.3
+    penalty: 50
+    steps: 2
+  hardware_design: birdsx
+studies: []

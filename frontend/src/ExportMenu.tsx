@@ -13,7 +13,7 @@ export function ExportMenu({exportIndex, exportCount, cancel, disabled, png, chi
   const menu = useRef<HTMLDivElement>(null);
   const id = useId();
   if (useResultsDock()) return <ResultSlot name="export"><div className="result-files">
-    <strong>Image & animation</strong>
+    <strong>Image</strong>
     {exportIndex!==null ? <button type="button" onClick={cancel}>Cancel · {exportIndex+1}/{exportCount}</button> : null}
     <div hidden={exportIndex!==null}>
       <button type="button" disabled={disabled} onClick={png}><FileImage/> Still image <span>PNG</span></button>{children}</div>

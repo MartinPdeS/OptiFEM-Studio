@@ -56,6 +56,8 @@ for dimension, name, model in models:
         else:
             if model["name"] != name:
                 raise ValueError(f"Preset resolved to {model['name']}")
+            if "STUDIO_PREVIEW_RAM_PERCENT" in os.environ:
+                model.setdefault("ramPercent", int(os.environ["STUDIO_PREVIEW_RAM_PERCENT"]))
             result = calculate(project=model, solve=True)
             fields = [np.asarray(field["values"]) for field in result["fields"]]
             if not fields or any(not values.size or not np.isfinite(values).all() for values in fields):

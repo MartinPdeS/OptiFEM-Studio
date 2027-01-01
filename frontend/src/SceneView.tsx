@@ -1,3 +1,9 @@
+import {captureListener,compose,type Composition} from "./sceneLayers";
+import { MachineScene } from "./MachineScene";
+import type { Analysis } from "./physicsRegistry";
+import { clipSeconds, rotorState, type MotionClock } from "./motion";
+import { TurbineRoom } from "./TurbineRoom";
+import { Stator } from "./Stator";
 import { ramp } from "../vendor/scientific-renderer/layers";
 import { GeometryShell, type Shell } from "./geometryShell";
 import { floorGridLayers, registerPicker, wheelInput } from "../vendor/scientific-studio";
@@ -9,11 +15,13 @@ import * as T from "three";
 import { Line2 } from "three/examples/jsm/lines/Line2.js";
 import { LineGeometry } from "three/examples/jsm/lines/LineGeometry.js";
 import { LineMaterial } from "three/examples/jsm/lines/LineMaterial.js";
-import { fraction, transparentShells, positionLabel, meshEdges, StudioCamera, mountViewport, type Layer } from "../vendor/scientific-renderer";
-import type { Vec } from "./solid";
+import { opacityCurve, displacement, streamField, streamVolume, recolor, fraction, transparentShells, positionLabel, meshEdges, StudioCamera, mountViewport, type Layer } from "../vendor/scientific-renderer";
+import type { Vec, VolumeResult } from "./solid";
+import { RotorFlow } from "./RotorFlow";
 import { numeric } from "./model";
 
 export type SceneData = {
+  opacityKnots?: [number,number][];
   contextShell?: Shell;
   foregroundMesh?: number[];
   heightMap?: boolean;
@@ -35,6 +43,7 @@ export function SceneView({
   perspective = false,
   comparison = false,
   meshAnchor,
+  composition,
   deformation,
   interaction,
 }: {
@@ -44,7 +53,8 @@ export function SceneView({
   perspective?: boolean;
   comparison?: boolean;
   meshAnchor?:Vec;
-  deformation?: {vectors:Vec[]; factor:number; playing:boolean};
+  composition?:Composition;
+  deformation?: {vectors:Vec[]; factor:number; assembly?:Analysis; tilt?:number; shaft?:VolumeResult["rotor"]; modal?:boolean; heldAngle?:number; clock?:MotionClock; gas?:Record<string,number>; airflow?:boolean; room?:boolean; stator?:NonNullable<VolumeResult["rotor"]>["stator"]; rows?:string; light?:boolean};
   interaction?: {
     region?:(point:Vec)=>string;
     draw?: (a: Vec, b: Vec, done: boolean) => void;
@@ -53,6 +63,8 @@ export function SceneView({
     clipRegion?: boolean;
   };
 }) {
+  const layersRef=useRef(composition);
+  layersRef.current=composition;
   const anchor = useRef(meshAnchor);
   anchor.current=meshAnchor;
   const motion = useRef(deformation);
@@ -66,6 +78,10 @@ export function SceneView({
   const size = Math.max(...fig.domain);
   useLayoutEffect(() => {
     const root = host.current!;
+    let machine:MachineScene|undefined;
+    let stator:Stator|undefined;
+    let room:TurbineRoom|undefined;
+    let airflow:RotorFlow|undefined;
     const tags: { at: T.Vector3; node: HTMLElement }[] = [];
     const guides = [0x132339, 0xffd273].map((color, index) => {
       const line = new Line2(
@@ -104,6 +120,8 @@ export function SceneView({
     };
     const viewport = mountViewport(root, { rig, size, comparison, perspective, afterDraw: positionTags });
     const { gl, canvas, scene, camera, draw, objects } = viewport;
+    const releaseCapture=captureListener(viewport);
+    let releaseComposition:(()=>void)|undefined;
     // Bound fragment work during a drag on dense study surfaces. Keep the
     // scientific mesh and picking coordinates intact and restore export quality.
     let restoreResolution: ReturnType<typeof setTimeout> | undefined;
@@ -135,9 +153,10 @@ export function SceneView({
       for (const tag of tags) tag.node.remove();
       tags.length = 0;
     }
-    let animation=0;
+    let releaseClock:(()=>void)|undefined;
     let shell: GeometryShell | undefined;
     let previous: SceneData | undefined;
+    let activeMotion: typeof motion.current;
     let releaseShells:(()=>void)|undefined;
     const blendLevels=()=>{
       releaseShells?.();
@@ -163,6 +182,8 @@ export function SceneView({
     const reblend=()=>{blendLevels();draw()};
     window.addEventListener("studio-render",reblend);
     update.current = (next) => {
+      const config=layersRef.current;
+      const simple=!config && !releaseComposition;
       const spec = next.contextShell, prior = previous?.contextShell;
       if (spec?.triangles !== prior?.triangles || spec?.points !== prior?.points || spec?.light !== prior?.light) {
         shell?.dispose();
@@ -177,25 +198,44 @@ export function SceneView({
         line.geometry.dispose();
         line.geometry = new LineGeometry().setPositions(outline.flat());
       }
-      if (previous === next && !motion.current) {
+      if (simple && previous === next && !motion.current && !activeMotion) {
         draw();
         return;
       }
-      cancelAnimationFrame(animation);
+      releaseClock?.();
+      releaseClock=undefined;
+      const sameMarks=previous && (previous.marks===next.marks ||
+        (previous.marks.length===next.marks.length && previous.marks.every((mark,i)=>{
+          const other=next.marks[i];
+          return mark.text===other.text && mark.reading===other.reading && mark.contour===other.contour &&
+            mark.at.every((v,k)=>v===other.at[k]);
+        })));
+      const sameForeground=previous && (previous.foregroundMesh===next.foregroundMesh ||
+        (previous.foregroundMesh?.length===next.foregroundMesh?.length && previous.foregroundMesh?.every((id,i)=>id===next.foregroundMesh?.[i])));
       const volume = next.data.find((l) => l.type === "volume"),
         old = previous?.data.find((l) => l.type === "volume");
       if (
-        volume &&
+        simple && volume &&
         old &&
-        old.samples === volume.samples &&
-        previous &&
+        previous && !activeMotion && !motion.current && sameForeground &&
+        old.dimensions.every((v,i)=>volume.dimensions[i]===v) &&
+        old.extinction===volume.extinction && !!old.quadrature===!!volume.quadrature &&
+        old.skipEmpty===volume.skipEmpty &&
+        next.domain.every((v,i)=>previous!.domain[i]===v) &&
+        next.data.every((layer,i)=>layer===volume?previous!.data[i]===old:previous!.data[i]===layer) &&
         previous.grid === next.grid &&
         previous.ink === next.ink &&
-        JSON.stringify(previous.marks) === JSON.stringify(next.marks) &&
-        previous.data.length === next.data.length &&
-        JSON.stringify(old.scale) === JSON.stringify(volume.scale)
+        sameMarks &&
+        previous.data.length === next.data.length
       ) {
         const material = objects[previous.data.indexOf(old)].material as T.ShaderMaterial;
+        if(old.samples!==volume.samples || old.quadrature!==volume.quadrature)streamVolume(material,volume.samples,volume.quadrature);
+        if(old.scale!==volume.scale){
+          recolor(material,volume.scale);
+          material.uniforms.gain.value=volume.scale.max;
+        }
+        if(previous.opacityKnots!==next.opacityKnots)opacityCurve(material,next.opacityKnots??[]);
+        material.uniforms.gradientStrength.value=volume.gradient??0;
         material.uniforms.threshold.value = volume.threshold;
         material.uniforms.transfer.value.set(...(volume.transfer??[0,.5,1] as const));
         material.uniforms.cutPlane.value.set(...(volume.plane??[0,0,0,1]));
@@ -206,9 +246,9 @@ export function SceneView({
       }
       // Fixed-size scalar surfaces can stream new samples and positions
       // directly into the existing GPU buffers. Retain the grid and labels.
-      if (!releaseShells && !motion.current && previous && JSON.stringify(previous.foregroundMesh)===JSON.stringify(next.foregroundMesh) && previous.meshEdges===next.meshEdges && previous.revealPoor===next.revealPoor && previous.grid===next.grid && previous.ink===next.ink &&
+      if (simple && !releaseShells && !activeMotion && !motion.current && previous && sameForeground && previous.meshEdges===next.meshEdges && previous.revealPoor===next.revealPoor && previous.grid===next.grid && previous.ink===next.ink &&
           next.domain.every((v,i)=>previous!.domain[i]===v) &&
-          JSON.stringify(previous.marks)===JSON.stringify(next.marks) &&
+          sameMarks &&
           previous.data.length===next.data.length && next.data.every((layer,i)=>{
             const before=previous!.data[i];
             if (before===layer) return true;
@@ -225,7 +265,7 @@ export function SceneView({
             return layer.type==="surface" && before.type==="surface" &&
               layer.opacity===before.opacity && layer.intensity && before.intensity && layer.scale && before.scale &&
               layer.triangles.length===before.triangles.length &&
-              JSON.stringify(layer.scale.stops)===JSON.stringify(before.scale.stops);
+              (!objects[i].geometry.index || (!layer.perCell && layer.points===before.points && layer.triangles===before.triangles));
           })) {
         next.data.forEach((layer,i)=>{
           if(layer.type!=="surface" || !layer.scale || !layer.intensity || previous!.data[i]===layer)return;
@@ -235,7 +275,8 @@ export function SceneView({
           const prior=previous!.data[i];
           const moved=prior.type!=="surface" || prior.points!==layer.points || prior.triangles!==layer.triangles;
           const changed = moved || prior.type !== "surface" || prior.intensity !== layer.intensity || prior.perCell !== layer.perCell;
-          if (changed) for(let t=0;t<layer.triangles.length;t++)for(let j=0;j<3;j++){
+          if (changed && object.geometry.index) streamField(object.geometry,layer.intensity);
+          else if (changed) for(let t=0;t<layer.triangles.length;t++)for(let j=0;j<3;j++){
             const vertex=layer.triangles[t][j];
             if(moved)positions.setXYZ(3*t+j,...layer.points[vertex]);
             scalar.setX(3*t+j,layer.intensity[layer.perCell?t:vertex]);
@@ -244,7 +285,8 @@ export function SceneView({
             positions.needsUpdate=true;
             object.geometry.computeBoundingSphere();
           }
-          if (changed) scalar.needsUpdate=true;
+          if (changed && !object.geometry.index) scalar.needsUpdate=true;
+          if(prior.type==="surface" && prior.scale?.stops!==layer.scale.stops) recolor(object.material as T.ShaderMaterial,layer.scale);
           const uniforms=(object.material as T.ShaderMaterial).uniforms;
           uniforms.low.value=layer.scale.min;
           uniforms.high.value=layer.scale.max;
@@ -257,8 +299,18 @@ export function SceneView({
         draw();
         return;
       }
+      releaseComposition?.();releaseComposition=undefined;
       previous = next;
       releaseShells?.();releaseShells=undefined;
+      machine?.dispose();
+      machine=undefined;
+      stator?.dispose();
+      stator=undefined;
+      room?.dispose();
+      room=undefined;
+      airflow?.dispose();
+      airflow=undefined;
+      activeMotion=motion.current;
       viewport.clear();
       clearTags();
       const layers = next.data;
@@ -273,7 +325,9 @@ export function SceneView({
         scene.add(foreground);
       }
       for (const [index,layer] of layers.entries()) {
-        const object = viewport.add(layer, next.domain);
+        const indexed = layer.type==="surface" && layer.scale && !layer.perCell && !next.meshEdges && !motion.current;
+        const object = viewport.add(indexed ? {...layer,indexed:true} : layer, next.domain);
+        if(layer.type==="volume" && next.opacityKnots)opacityCurve(object.material as T.ShaderMaterial,next.opacityKnots);
         if(foreground && next.foregroundMesh?.includes(index)){
           foreground.add(object);
           const material=object.material as T.Material;
@@ -299,7 +353,7 @@ export function SceneView({
         meshEdges(material,!layer.scale && !poor);
       }
       blendLevels();
-      if (next.grid) {
+      if (next.grid && !motion.current?.room) {
         const light = document.documentElement.classList.contains("light");
         for (const layer of floorGridLayers(Math.max(...next.domain), next.domain[2], light)) {
           const lines = viewport.add(layer, next.domain);
@@ -319,13 +373,12 @@ export function SceneView({
         if (layer?.type==="surface") {
           const geometry = objects[index].geometry;
           const position = geometry.getAttribute("position") as T.BufferAttribute;
-          const rest = new Float32Array(position.array);
-          const offsets = new Float32Array(rest.length);
+          const offsets = new Float32Array(position.array.length);
           const vectors = motion.current.vectors;
           layer.triangles.forEach((face,i)=>{
             for(let k=0;k<3;k++) offsets.set(vectors[face[k]],9*i+3*k);
           });
-          const buffers = [{geometry, position, rest, offsets}];
+          const buffers = [displacement(objects[index], offsets)];
           // Mesh segments share the displacement of the surface nodes.
           if (next.deformationMesh) {
             const {layer, endpoints} = next.deformationMesh;
@@ -333,25 +386,68 @@ export function SceneView({
             const position = geometry.getAttribute("position") as T.BufferAttribute;
             const offsets = new Float32Array(position.array.length);
             endpoints.forEach((node, i) => offsets.set(vectors[node], 3 * i));
-            buffers.push({geometry, position, rest: new Float32Array(position.array), offsets});
+            buffers.push(displacement(objects[layer], offsets));
+          }
+          if(motion.current.gas && motion.current.shaft){
+            const {gas,shaft:{rpm},rows,stator:passage}=motion.current;
+            if(motion.current.room){
+              room=new TurbineRoom(next.domain[0]);
+              scene.add(room);
+            }
+            if(passage && gas.vaneAngle!==undefined){
+              if(rows!=="rotor"){
+                stator=new Stator(next.domain,gas.vaneAngle);
+                const sun=new T.DirectionalLight(0xfff4e1,2.1);
+                sun.position.set(1,-2,3);
+                scene.add(stator);
+                if(!room)scene.add(sun,new T.HemisphereLight(0xf1f8ff,0x849ab4,1.5));
+              }
+              objects[index].visible=rows!=="stator";
+              if(next.deformationMesh) objects[next.deformationMesh.layer].visible=rows!=="stator";
+            }
+            const visual=config?.visual;
+            if(motion.current.airflow && !visual?.spread){
+              airflow=new RotorFlow(next.domain,gas,rpm,!!motion.current.light,passage,!!room,visual?.style,visual?.density,visual?.flowOpacity,visual?.side,visual?.band);
+              scene.add(airflow);
+            }
           }
           // Physical coordinates and solver samples remain unchanged for export.
-          const start=performance.now();
-          const move=(time:number)=>{
-            if (!motion.current) return;
-            const {playing,factor}=motion.current;
-            const scale=factor*0.001*(playing ? (1+Math.cos((time-start)*Math.PI/1500))/2 : 1);
-            for (const {geometry, position, rest, offsets} of buffers) {
-              for(let i=0;i<rest.length;i++) position.array[i]=rest[i]+offsets[i]*scale;
-              position.needsUpdate=true;
-              geometry.boundingSphere=null;
-            }
+          const {clock,shaft,modal,factor,assembly,tilt,heldAngle}=motion.current;
+          if(assembly){
+            machine=new MachineScene(assembly,next.domain[0],tilt);
+            machine.guides.visible=!!motion.current.airflow;
+            const key=new T.DirectionalLight(0xfff0da,2.4);
+            key.position.set(1,-1,3);
+            scene.add(machine,key,new T.HemisphereLight(0xebf5ff,0x71879f,1.65));
+          }
+          if(clock && shaft){
+            for(const buffer of buffers) buffer.gain.value=factor*0.001;
+            releaseClock=clock.subscribe(elapsed=>{
+              const seconds=elapsed/(shaft.slowdown??2000);
+              const phase=rotorState(elapsed,shaft).angle;
+              const angle=heldAngle ?? phase;
+              machine?.advance(angle,factor,assembly?.kind==="windDrive" ? phase : angle);
+              airflow?.advance(seconds);
+              objects[index].rotation.z=angle;
+              if(next.deformationMesh)objects[next.deformationMesh.layer].rotation.z=angle;
+              draw();
+            });
+          }else if(clock && modal){
+            releaseClock=clock.subscribe(seconds=>{
+              const gain=factor*Math.cos(2*Math.PI*seconds/clipSeconds);
+              machine?.advance(0,gain);
+              const scale=gain*.001;
+              for(const buffer of buffers) buffer.gain.value=scale;
+              draw();
+            });
+          }else{
+            machine?.advance(0,factor);
+            for(const buffer of buffers) buffer.gain.value=factor*.001;
             draw();
-            if(playing)animation=requestAnimationFrame(move);
-          };
-          move(start);
+          }
         }
       }
+      if(config)releaseComposition=compose(viewport,next.domain,config,stator);
       next.marks.forEach(({ at, text, reading, contour }) => {
         const node = document.createElement("span");
         node.className = "flow-pin annotation-text";
@@ -365,6 +461,16 @@ export function SceneView({
         tags.push({ node, at: new T.Vector3(...at) });
       });
       draw();
+    };
+    const inside=(point:T.Vector3,material:T.ShaderMaterial)=>{
+      const u=material.uniforms;
+      if(!u?.sectionCount)return true;
+      for(let i=0;i<u.sectionCount.value;i++){
+        const p=u.sections.value[i] as T.Vector4;
+        if(p.x*point.x+p.y*point.y+p.z*point.z+p.w<0)return false;
+      }
+      const b=u.clipBall.value;
+      return !b.w || (point.x-b.x)**2+(point.y-b.y)**2+(point.z-b.z)**2<=b.w*b.w;
     };
     const pick = (event: {clientX:number;clientY:number}) => {
       if(motion.current)return;
@@ -383,7 +489,9 @@ export function SceneView({
         )
         .find((h) => {
           const l = h.object.userData.layer as Layer;
-          return l.type === "volume" || (l.type === "surface" && (!!l.intensity || l.meta !== undefined));
+          const m=(h.object as T.Mesh).material as T.ShaderMaterial;
+          return (h.object.visible || h.object.userData.peeled) && (l.type === "volume" || (l.type === "surface" && (!!l.intensity || l.meta !== undefined) &&
+            m.uniforms?.surfaceAlpha?.value!==0 && inside(h.point,m)));
         });
       if (!hit) return;
       const layer = hit.object.userData.layer as Layer;
@@ -393,17 +501,33 @@ export function SceneView({
         const domain = previous.domain,
           direction = ray.ray.direction;
         const entry = hit.point.toArray();
-        const length = Math.min(
+        let length = Math.min(
           ...entry.map((p, k) => {
             const d = direction.getComponent(k);
             return Math.abs(d) < 1e-12 ? Infinity : (Math.sign(d) * domain[k] * 0.5 - p) / d;
           }),
         );
+        let start = 0;
+        if(layer.plane){
+          const normal = new T.Vector3(...layer.plane.slice(0,3));
+          const offset = normal.dot(hit.point) + layer.plane[3];
+          const rate = normal.dot(direction);
+          if(rate<0) length=Math.min(length,-offset/rate);
+          if(offset<0){
+            if(rate<=0)return;
+            start=-offset/rate;
+          }
+        }
+        if(!(length>start))return;
         const [nx, ny] = layer.dimensions;
         const linear = gl.extensions.has("OES_texture_float_linear");
-        for (let i = 0; i < 128; i++) {
-          const point = hit.point.clone().addScaledVector(direction, (length * (i + 0.5)) / 128);
-          if(layer.plane && layer.plane[0]*point.x+layer.plane[1]*point.y+layer.plane[2]*point.z+layer.plane[3]<0)continue;
+        const uniforms = ((hit.object as T.Mesh).material as T.ShaderMaterial).uniforms;
+        const steps = uniforms.raySteps.value as number;
+        const weights: ArrayLike<number> = uniforms.customCurve.value
+          ? uniforms.curve.value.image.data : layer.transfer ?? [0,.5,1];
+        for (let i = 0; i < steps; i++) {
+          const point = hit.point.clone().addScaledVector(direction, start+(length-start)*(i+.5)/steps);
+          if(!inside(point,(hit.object as T.Mesh).material as T.ShaderMaterial))continue;
           const coords = point.toArray().map((p, k) => {
             const last = layer.dimensions[k] - 1;
             const t = Math.max(0, Math.min(last, last * (p / domain[k] + 0.5)));
@@ -420,7 +544,10 @@ export function SceneView({
             });
             value += weight * layer.samples[a + nx * (b + ny * c)];
           }
-          if (value > layer.threshold)
+          if (value < layer.threshold)continue;
+          const slot = Math.min(1,(value-layer.threshold)/Math.max(1e-30,layer.scale.max-layer.threshold))*(weights.length-1);
+          const opacity = T.MathUtils.lerp(weights[Math.floor(slot)],weights[Math.ceil(slot)],slot%1);
+          if (layer.extinction!==undefined ? layer.extinction*value>0 : opacity>0)
             return {
               x: point.x,
               y: point.y,
@@ -568,13 +695,22 @@ export function SceneView({
       cancelAnimationFrame(pending);
       root.removeEventListener("pointerdown", begin, true);
       root.onpointermove = root.onpointerup = root.onlostpointercapture = null;
-      cancelAnimationFrame(animation);
+      releaseClock?.();
+      releaseCapture();
+      releaseComposition?.();
       framing.disconnect();
       clearTimeout(restoreResolution);
       canvas.removeEventListener("wheel", moving);
       shell?.dispose();
       window.removeEventListener("studio-render",reblend);
       releaseShells?.();
+      machine?.dispose();
+      machine=undefined;
+      stator?.dispose();
+      stator=undefined;
+      room?.dispose();
+      room=undefined;
+      airflow?.dispose();
       viewport.dispose();
       clearTags();
       for (const line of guides) {
@@ -589,12 +725,12 @@ export function SceneView({
       canvas.onpointerdown = canvas.onclick = canvas.onpointermove = canvas.onpointerleave = null;
     };
   }, [rig, size, comparison, perspective, fig.meshView]);
-  useLayoutEffect(() => update.current(fig), [rig, size, fig, comparison, perspective, interaction?.outline, deformation?.factor, deformation?.playing]);
+  useLayoutEffect(() => update.current(fig), [rig, size, fig, comparison, perspective, composition, interaction?.outline, deformation?.factor, deformation?.clock, deformation?.assembly, deformation?.tilt, deformation?.shaft, deformation?.modal, deformation?.heldAngle, deformation?.gas, deformation?.light, deformation?.airflow, deformation?.room, deformation?.rows, deformation?.stator]);
   const scale = fig.data.find((l) => l.type !== "lines" && l.scale)?.scale;
   const ticks=scale && displayRange(scale.min,scale.max,scale.unit);
   return (
     <div ref={host} className="chart scene-view">
-      {scale && ticks && (
+      {scale && ticks && !(deformation?.stator && deformation.rows==="stator") && (
         <div className="flow-scale colorbar" data-stops={JSON.stringify(scale.stops)}>
           <span>{numeric(ticks.low)}</span>
           <i

@@ -4,6 +4,7 @@ description: Squeeze two diamond cells in a compliant matrix. Watch the knees sp
   apart and compare how the fixed and moving end plates constrain each cell.
 kind: volume
 thumbnail: thumbnail.webp
+thumbnail_motion: rotate
 thumbnail_caption: Displacement
 model:
   project_format_version: 3

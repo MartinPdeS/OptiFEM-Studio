@@ -5,12 +5,14 @@
 .result-inspector {display:flex;flex-direction:column;flex:1;min-height:0;min-width:0;color:var(--ink);font-size:12px}
 .result-inspector>header {padding:14px 14px 0;background:var(--panel);border-bottom:1px solid var(--line);flex:none}
 .result-inspector>header strong {font-size:16px;font-weight:600}
-.result-inspector [role=tablist] {display:flex;margin-top:8px;gap:4px}
-.result-inspector [role=tablist] button {background:none;border:0;border-bottom:2px solid transparent;border-radius:0;color:var(--mute);flex:1;padding:9px 2px;font:inherit;min-width:0}
+.result-inspector [role=tablist] {display:flex;margin-top:8px;gap:2px;justify-content:space-between}
+.result-inspector [role=tablist] button {background:none;border:0;border-bottom:2px solid transparent;border-radius:0;color:var(--mute);flex:1 0 auto;padding:9px 1px;font:inherit;min-width:0}
 .result-inspector [role=tablist] button:hover {color:var(--ink)}
 .result-inspector [role=tablist] button[aria-selected=true] {border-color:var(--blue);color:var(--blue);font-weight:600}
 .result-inspector>[role=tabpanel]:not([hidden]) {overflow:auto;overscroll-behavior:contain;min-height:0;padding:12px 14px 24px;flex:1;scrollbar-width:thin}
 .result-inspector [hidden], .result-inspector .plot-trigger, .result-inspector #plot-settings .studio-plot-heading {display:none!important}
+/* The checkbox is the single visibility indicator on layer rows. */
+.plot-layer-toggle > span > :is(.lucide-eye, .lucide-eye-off) {display:none}
 .result-inspector .result-display:has(.view-choices)::before {content:"Plot type";display:block;font-weight:600;margin-bottom:9px}
 .result-inspector .result-display .result-modes {display:grid;position:static;width:auto;max-width:none;transform:none;padding:0;background:none;box-shadow:none;border:0;gap:7px;margin:0 0 12px;overflow:visible}
 .result-inspector .result-display .view-choices[role=group] {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;background:none;padding:0}
@@ -68,6 +70,7 @@ body .studio-inspector .result-inspector>header {display:block;height:auto;flex:
   display:flex;align-items:center;justify-content:center;gap:6px;
   padding:8px;border-radius:6px;border:1px solid var(--line);font:inherit
 }
+.deformation-controls button:first-child:hover:not(:disabled) {background:var(--blue);filter:brightness(1.08)}
 .deformation-controls button:first-child {flex:1;background:var(--blue);color:#171717;font-weight:600}
 .light .deformation-controls button:first-child {color:white}
 .deformation-controls svg {width:15px;height:15px}
@@ -120,7 +123,7 @@ body .studio-inspector .result-inspector>header {display:block;height:auto;flex:
 }
 .result-inspector .result-display .view-choices[role=group] button svg {width:22px;height:22px;stroke-width:1.65}
 .result-inspector .result-display .view-choices[role=group] button:nth-child(3n+1):last-child {grid-column:1/-1;flex-direction:row;min-height:40px}
-#root .result-inspector .plot-field {display:grid;gap:7px;margin:0 0 14px;font-weight:600}
+#root .result-inspector .plot-field {display:grid;width:100%;min-width:0;grid-template-columns:minmax(0,1fr);gap:7px;margin:0 0 14px;font-weight:600}
 .plot-field > span {display:flex;justify-content:space-between;align-items:center}
 .plot-field small {font-size:11px;font-weight:400;color:var(--mute)}
 #root .result-inspector .plot-field select {max-width:100%;width:100%;min-width:0;height:36px;font-size:13px;font-weight:500;overflow:hidden;text-overflow:ellipsis}
@@ -142,3 +145,136 @@ body .studio-inspector .result-inspector>header {display:block;height:auto;flex:
 #root .field-summary .domain-range > div {display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:0}
 .field-summary dt {color:var(--mute)}
 .field-summary dd {margin:0;text-align:right;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+
+.result-inspector .volume-curve {border-top:1px solid var(--line);padding:10px 0}
+.result-inspector .volume-curve summary {cursor:pointer;font-weight:600}
+.result-inspector .volume-curve label {display:flex;align-items:center;gap:8px;margin:12px 0}
+.result-inspector .volume-curve input[type="range"] {min-width:0;flex:1}
+.result-inspector .volume-curve small {display:block;color:var(--mute);margin:7px 0;line-height:1.45}
+
+.visual-panel {margin:8px 0;border-block:1px solid color-mix(in srgb,currentColor 14%,transparent);padding:9px 0}
+.visual-panel summary {cursor:pointer;font-weight:600;letter-spacing:.01em}
+.visual-controls,.visual-layer {display:grid;min-width:0;gap:8px;padding:10px 0 2px}
+.visual-controls strong {font-size:11px;letter-spacing:.06em;text-transform:uppercase;margin-top:5px}
+.visual-controls small {line-height:1.45}
+.visual-controls select {max-width:155px}
+.visual-actions {display:flex;align-items:center;gap:4px;justify-content:space-between}
+.visual-actions button {flex:1}
+.visual-slider {display:grid;grid-template-columns:1fr auto;align-items:center;gap:4px;font-size:12px}
+.visual-slider output {font-variant-numeric:tabular-nums}
+.visual-slider input {grid-column:1/-1;width:100%;margin:0}
+.visual-layer {padding:9px;background:color-mix(in srgb,currentColor 5%,transparent);border-radius:8px}
+
+.plot-distribution {margin-block:9px;padding-block:9px;border-block:1px solid var(--line);font-variant-numeric:tabular-nums}
+.plot-distribution summary {cursor:pointer;font-weight:600}
+.plot-distribution svg {display:block;width:100%;height:80px;background:#111923;cursor:crosshair;touch-action:none;border-radius:5px}
+.plot-distribution .plot-axis {display:flex;justify-content:space-between;margin:9px 0 4px;color:var(--mute)}
+.plot-distribution output {display:block;margin:6px 0;font-size:11px}
+.plot-distribution small {display:block;margin-top:6px;color:var(--mute);line-height:1.45}
+.plot-distribution .contrast-tools {display:flex;gap:4px}
+.plot-distribution .contrast-tools button {flex:1 0 auto;padding:5px;font:inherit}
+
+.results-caption,.motion-heading,.shaft-row,.shape-scale {display:flex;align-items:center;justify-content:space-between;gap:8px}
+.results-caption span,.shaft-panel small {color:var(--mute)}
+.result-inspector>header {container-type:inline-size}
+@container (max-width:305px) {
+  .result-inspector [role=tablist]:has(:nth-child(5)) button {font-size:clamp(10px,3.8cqw,12px)}
+}
+.shape-controls,.angle-controls {border-block:1px solid var(--line);padding:14px 0;display:grid;gap:12px}
+.shape-controls {margin-bottom:12px}
+.motion-heading strong {font-weight:600;font-size:14px}
+.motion-heading span {background:var(--area);border:1px solid var(--line);border-radius:5px;font-size:11px;padding:3px 7px}
+.shape-scale>div {display:flex;width:62%;border:1px solid var(--line);border-radius:6px;overflow:hidden}
+.shape-scale button {flex:1;background:var(--area);border-radius:0;padding:7px 3px;color:var(--ink);font:inherit}
+#root .shape-scale button[aria-pressed=true] {background:var(--blue);color:#171717;font-weight:600}
+.light #root .shape-scale button[aria-pressed=true] {color:white}
+.shaft-panel {display:grid;grid-template-columns:minmax(0,1fr);gap:12px;font-variant-numeric:tabular-nums}
+.shaft-panel small {line-height:1.55}
+.startup-curve {width:100%;background:var(--area);color:var(--mute);fill:currentColor;font:11px system-ui;border-radius:7px;border:1px solid var(--line)}
+.angle-controls label {flex:1}
+.angle-controls .shaft-row>div {display:flex;align-items:center;border:1px solid var(--line);background:var(--area);border-radius:6px;padding-right:8px}
+#root .angle-controls input[type=number] {appearance:textfield;border:0;width:70px;text-align:right;padding:6px 2px;background:none}
+.angle-controls input::-webkit-inner-spin-button {appearance:none}
+.angle-controls input[type=range] {width:100%;margin:0;accent-color:var(--blue)}
+.angle-controls button {display:grid;place-items:center;padding:7px;border:1px solid var(--line);border-radius:5px}
+.angle-controls svg {width:15px;height:15px}
+.shaft-panel .deformation-controls {margin:0}
+
+@media(max-width:660px){
+  .float-host:has(.live-scale) .results-caption {padding-right:54px}
+}
+.shaft-transport {display:grid;grid-template-columns:1fr 66px;align-items:stretch;gap:6px}
+.shaft-transport .motion-transport {display:contents}
+#root .shaft-transport .motion-transport select {grid-area:1/2;width:100%;height:100%}
+.shaft-transport .motion-transport button {grid-area:2/1;justify-self:start;z-index:1}
+#root .shaft-transport .motion-transport input[type=range] {grid-area:2/1/3/3;width:calc(100% - 34px);margin-left:34px}
+
+/* Use the button's foreground for selected, light and dark drawings. */
+.result-inspector .result-display .view-choices[role=group] button {min-height:74px}
+.result-display .view-choices button[aria-label="Surface"] svg {mask-image:url("./drawings/surface.svg")}
+.result-display .view-choices button[aria-label="Slice"] svg {mask-image:url("./drawings/slice.svg")}
+.result-display .view-choices button[aria-label="Clip"] svg {mask-image:url("./drawings/clip.svg")}
+.result-display .view-choices button[aria-label="Volume"] svg {mask-image:url("./drawings/volume.svg")}
+.result-display .view-choices button[aria-label="Isosurface"] svg {mask-image:url("./drawings/isosurface.svg")}
+.result-display .view-choices button[aria-label="Deformation"] svg {mask-image:url("./drawings/deformation.svg")}
+.result-display .view-choices button[aria-label="Streamlines"] svg {mask-image:url("./drawings/streamlines.svg")}
+.result-display .view-choices button[aria-label="Map"] svg {mask-image:url("./drawings/map.svg")}
+.result-display .view-choices button[aria-label="Vectors"] svg {mask-image:url("./drawings/vectors.svg")}
+.result-inspector .result-display .view-choices[role=group] button:is([aria-label="Surface"],[aria-label="Slice"],[aria-label="Clip"],[aria-label="Volume"],[aria-label="Isosurface"],[aria-label="Deformation"],[aria-label="Streamlines"],[aria-label="Map"],[aria-label="Vectors"]) svg {
+  background:currentColor;stroke:none;mask-size:contain;mask-repeat:no-repeat;mask-position:center;width:52px;height:39px;
+}
+
+/* Shared result tools */
+.result-inspector .plot-field>span small {display:none}
+#root .result-inspector .plot-reset {display:flex;align-items:center;gap:6px;color:var(--mute);font:inherit;margin-left:auto}
+#root .result-inspector .plot-reset:hover {color:var(--blue)}
+#root .result-overview .field-summary .domain-range {background:none;border:none;gap:8px;color:var(--ink);font-size:12px}
+.mean-position {height:4px;background:var(--line);border-radius:3px;margin:15px 4px;position:relative}
+.mean-position i {display:block;position:absolute;top:50%;transform:translate(-50%,-50%);background:var(--blue);width:9px;height:9px;border-radius:50%;box-shadow:0 0 0 2px var(--panel)}
+#root .result-inspector .measure-tools button {display:flex;align-items:center;gap:7px;min-height:37px;padding:7px 9px;min-width:0;overflow-wrap:anywhere;text-align:left}
+.measure-tools svg {flex:none;color:var(--mute)}
+#root .result-inspector .measure-tools button:is(:hover,[aria-expanded=true]) {border-color:var(--blue);color:var(--blue)}
+#root .result-inspector .measure-tools button[aria-expanded=true] {background:var(--tint)}
+#root .result-inspector .measure-tools button[aria-expanded=true] svg {color:inherit}
+.result-inspector .measure-tools button:only-child,.measure-tools button:nth-child(odd):last-child {grid-column:1/-1}
+.result-inspector .result-measure .pinnable {font-variant-numeric:tabular-nums;min-height:32px}
+.compare-summary,.metric-changes {display:grid;min-width:0;gap:12px;margin:0 0 12px}
+.compare-summary>strong,.metric-changes>strong,.result-files strong {font-weight:600;font-size:14px;overflow-wrap:anywhere}
+.compare-pair {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.compare-pair span {background:var(--area);border:1px solid var(--line);border-radius:7px;display:grid;gap:5px;padding:10px;color:var(--mute)}
+.compare-pair b {color:var(--ink);font-weight:600;font-size:14px}
+.compare-pair span:first-child b {color:var(--blue)}
+#root .result-inspector .compare-summary p {font:inherit;line-height:1.55;color:var(--mute);margin:0}
+#root .studio-inspector .result-compare .capture {padding:0 0 13px;border-bottom:1px solid var(--line)}
+#root .studio-inspector .result-compare .capture .outline {width:100%;display:flex;justify-content:center;align-items:center;gap:8px;border:1px solid var(--line);background:var(--area);padding:9px;color:var(--ink);border-radius:6px}
+#root .studio-inspector .result-compare .capture .outline:hover {color:var(--blue);border-color:var(--blue)}
+#root .result-inspector .result-compare .compare-fields {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.metric-changes {padding-top:14px;border-top:1px solid var(--line)}
+.metric-changes div {display:flex;justify-content:space-between;align-items:baseline;color:var(--mute);gap:10px;overflow-wrap:anywhere}
+.metric-changes b {text-align:right;color:var(--ink);font-variant-numeric:tabular-nums}
+.result-export {display:flex;flex-direction:column;gap:12px}
+.result-inspector .result-files {order:-1;gap:12px;margin:0}
+.result-inspector .result-files .animation-export {grid-template-columns:minmax(0,1fr) 86px;align-items:stretch}
+#root .result-files .animation-export select {width:100%;height:auto;min-width:0}
+.result-inspector .scene-sizes {display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:6px;min-width:0}
+.result-inspector .result-files .scene-sizes button {justify-content:center;font-size:11px;min-width:0;padding:6px 2px}
+.result-inspector .result-files .scene-sizes button span {display:none}
+.result-inspector .animation-heading {border-top:1px solid var(--line);padding:15px 0 4px;margin-top:8px;display:flex;align-items:center;justify-content:space-between}
+.animation-heading span,.fields-export span {color:var(--mute);margin-left:auto}
+.result-inspector .result-files label {display:flex;gap:8px;align-items:center;justify-content:space-between}
+.result-inspector .result-files label select {max-width:60%}
+.result-inspector .result-export button:is(:hover,:focus-visible):enabled {border-color:var(--blue);color:var(--blue)}
+.result-inspector .result-export .fields-export {margin-top:5px}
+
+#root .result-inspector .compare-views {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:12px 0}
+#root .result-inspector .compare-views button {
+  display:grid;place-items:center;gap:7px;min-width:0;height:auto;min-height:72px;padding:9px 1px;border-radius:6px;white-space:normal;
+  font-size:11px;color:var(--mute);background:var(--area);border:1px solid var(--line)
+}
+#root .result-inspector .compare-views button:is(:hover,[aria-pressed=true]) {color:var(--blue);border-color:var(--blue)}
+#root .result-inspector .compare-views button[aria-pressed=true] {background:var(--tint)}
+.compare-views svg {width:52px;height:32px}
+.result-inspector .result-files .animation-heading {margin-top:10px}
+.result-inspector .result-files .scene-sizes button {white-space:normal}
+#root .result-inspector .verification-summary .result-check {background:transparent;padding:0;border:0}
+#root .studio-inspector .result-compare .capture .outline {height:auto;min-height:36px}

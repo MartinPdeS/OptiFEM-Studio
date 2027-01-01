@@ -4,6 +4,7 @@ description: Push the carriage along X. Two mirrored folded springs accommodate 
   stroke while resisting lateral drift and yaw.
 kind: volume
 thumbnail: thumbnail.webp
+thumbnail_motion: rotate
 thumbnail_caption: Displacement
 model:
   project_format_version: 3

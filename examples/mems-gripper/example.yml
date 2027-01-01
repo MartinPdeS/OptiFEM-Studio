@@ -4,6 +4,7 @@ description: Pull the central shuttle toward the anchors. Two compliant levers c
   the jaws around an empty gap. Compare jaw travel with drive travel before contact.
 kind: volume
 thumbnail: thumbnail.webp
+thumbnail_motion: rotate
 thumbnail_caption: Displacement
 model:
   project_format_version: 3

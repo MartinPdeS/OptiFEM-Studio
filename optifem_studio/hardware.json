@@ -1,4 +1,13 @@
 {
+  "birdsx": {"physics": "solid", "size": [100241, 100241, 227001], "faces": ["y_min", "z_min"]},
+  "ignition": {"physics": "static", "size": [14000, 14000, 9000], "faces": ["x_min", "x_max"]},
+  "waterblock": {"physics": "heat", "size": [102001, 76000, 12000], "faces": ["z_max"]},
+  "c3x": {"physics": "heat", "size": [78131, 133090, 76201], "faces": ["z_max"]},
+  "ventrotor": {"physics": "heat", "size": [316000, 315935, 48000], "faces": ["z_max"]},
+  "reflector": {"physics": "solid", "size": [600000, 600000, 281000], "faces": ["y_min", "z_min"]},
+  "torsionmirror": {"assembly": "mirrorDrive", "physics": "solid", "size": [3000, 1500, 50], "faces": ["y_min", "z_min"]},
+  "windwheel": {"assembly": "windDrive", "physics": "solid", "size": [1200000, 1200000, 70000], "faces": ["y_min", "z_min"]},
+  "tractioncore": {"assembly": "pmDrive", "physics": "solid", "size": [140000, 140000, 80000], "faces": ["y_min", "z_min"]},
   "rdimm": {"physics":"heat","size":[139000,31400,74000],"faces":["z_max"]},
   "picooler": {"physics":"heat","size":[63500,42500,13700],"faces":["z_max"]},
   "stellarator": {"physics":"heat","size":[36000,36000,8200],"faces":["z_max"]},
@@ -10,10 +19,10 @@
   "fanjet": {"physics":"heat","size":[301974,283553,345000],"faces":["z_max"]},
   "vblock": {"physics":"heat","size":[316000,246528,157965],"faces":["z_max"]},
   "lattice": {"physics":"heat","size":[60280,60280,60283],"faces":["z_max"]},
-  "blisk": {"physics":"solid","size":[323270,323270,46000],"faces":["y_min","z_min"]},
+  "blisk": {"shaft":true,"bladeRoot":81000,"physics":"solid","size":[323270,323270,46000],"faces":["y_min","z_min"]},
   "hbm": {"physics":"heat","size":[80000,72001,9000],"faces":["z_max"]},
   "manipulator": {"physics":"solid","size":[358000,179868,461000],"faces":["y_min","z_min"]},
-  "runner": {"physics":"solid","size":[240000,240000,97000],"faces":["y_min","z_min"]},
+  "runner": {"shaft":true,"physics":"solid","size":[240000,240000,97000],"faces":["y_min","z_min"]},
   "feedhorn": {"physics":"heat","size":[122000,121951,140000],"faces":["y_min"]},
   "divertor": {"physics":"heat","size":[290000,92000,37000],"faces":["z_max"]}
 }

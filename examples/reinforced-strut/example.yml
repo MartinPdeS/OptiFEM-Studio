@@ -4,6 +4,7 @@ description: Choose a face sheet stiffness for a compressed sensor mount. Compar
   its first resonance and buckling margin at four preload settings.
 kind: volume
 thumbnail: thumbnail.webp
+thumbnail_motion: rotate
 thumbnail_caption: Displacement
 model:
   project_format_version: 3

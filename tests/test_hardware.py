@@ -271,3 +271,121 @@ def test_turbofan_passage_meshes():
             edges = ids.reshape(-1, 3)
             graph = coo_matrix((np.ones(ids.size), (ids, np.roll(edges, 1, axis=1).ravel())))
             assert connected_components(graph, directed=False, return_labels=False) == 28
+
+
+def test_axial_turbine_operating_points():
+    """Check torque balance, shaft loading and the stationary limit."""
+    model = next(
+        row["model"] for row in catalog.values() if row["model"].get("analysis", {}).get("kind") == "axialStage"
+    )
+    settings = model["analysis"]["options"]
+    result = calculate(project=model, solve=True)
+    free = result["rotor"]
+    omega = free["rpm"] * np.pi / 30
+    assert free["torque"] == pytest.approx(settings["shaftDrag"] * omega)
+    assert free["power"] * 1000 == pytest.approx(free["torque"] * omega)
+    assert free["stall"] == pytest.approx(omega * free["inertia"] / free["timeConstant"])
+    assert free["thrust"] == pytest.approx(280)
+    fixed = np.unique(result["hardwarePatches"]["y_min"])
+    np.testing.assert_allclose(np.asarray(result["displacementNm"])[fixed], 0, atol=1e-8)
+    loaded = calculate(
+        project=dict(model, analysis=dict(kind="axialStage", options=dict(settings, shaftDrag=0.28))), solve=True
+    )
+    assert 0 < loaded["rotor"]["rpm"] < free["rpm"]
+    locked = calculate(
+        project=dict(model, analysis=dict(kind="axialStage", options=dict(settings, prescribeSpeed=1, rpm=0))),
+        solve=True,
+    )
+    assert locked["rotor"]["torque"] == pytest.approx(free["stall"])
+    assert locked["rotor"]["power"] == 0
+    assert "timeConstant" not in locked["rotor"]
+    assert dict(locked["metrics"])["Peak displacement (nm)"] < dict(result["metrics"])["Peak displacement (nm)"]
+
+
+def test_stator_turning():
+    """Axial inflow acquires angular momentum only when the stator turns it."""
+    from optifem_studio.rotor import stator_passage
+
+    inputs = dict(span=0.32327, edge=0.0253, axial=180)
+    straight = stator_passage(**inputs, angle=0, resolution=10)
+    assert abs(straight["moment"]) < 1e-7
+    for trace in straight["traces"]:
+        assert np.ptp(np.array(trace["points"])[:, :2], axis=0).max() < 1e-4
+    turned = stator_passage(**inputs, angle=54, resolution=10)
+    refined = stator_passage(**inputs, angle=54, resolution=17)
+    assert turned["flux"] == pytest.approx(straight["flux"])
+    assert turned["moment"] > 0
+    assert turned["moment"] == pytest.approx(refined["moment"], rel=0.02)
+    for trace in turned["traces"]:
+        points = np.array(trace["points"])
+        assert np.all(np.diff(points[:, 2]) > 0)
+        assert points[-1, 1] > 20000
+    model = next(
+        row["model"] for row in catalog.values() if row["model"].get("analysis", {}).get("kind") == "axialStage"
+    )
+    settings = dict(model["analysis"]["options"], vaneAngle=0)
+    still = calculate(project=dict(model, analysis=dict(kind="axialStage", options=settings)), solve=True)["rotor"]
+    assert still["rpm"] == still["torque"] == 0
+    settings.pop("vaneAngle")
+    settings.pop("rpm")
+    settings.pop("prescribeSpeed")
+    settings["density"] = settings.pop("rotorDensity")
+    model = model.copy()
+    del model["analysis"]
+    legacy = calculate(project=dict(model, rotor=dict(settings, swirl=260)), solve=True)["rotor"]
+    assert legacy["rpm"] == pytest.approx(9211.412, abs=0.1)
+
+
+@pytest.mark.parametrize(
+    "design,control,ratios",
+    [
+        ("windwheel", "windVelocity", {"Rotor speed (rpm)": 2, "Wind power captured (W)": 8, "Axial thrust (N)": 4}),
+        ("tractioncore", "phaseCurrent", {"Electromagnetic torque (N·m)": 2, "Copper loss (W)": 4}),
+        ("torsionmirror", "biasVolts", {"Mirror tilt (°)": 4, "Peak displacement (nm)": 4}),
+    ],
+)
+def test_machine_response(design, control, ratios):
+    model = models[design]
+    settings = model["analysis"]
+    options = settings["options"].copy()
+    baseline = calculate(project=model, solve=True)
+    options[control] *= 2
+    changed = calculate(project=dict(model, analysis=dict(settings, options=options)), solve=True)
+    readings = dict(changed["metrics"])
+    for key, factor in ratios.items():
+        assert readings[key] == pytest.approx(factor * dict(baseline["metrics"])[key], rel=1e-5)
+    anchors = np.unique(changed["hardwarePatches"]["y_min"])
+    np.testing.assert_allclose(np.asarray(changed["displacementNm"])[anchors], 0, atol=1e-7)
+    if design == "windwheel":
+        assert readings["Clamp reaction (N)"] == pytest.approx(readings["Axial thrust (N)"])
+    if design == "torsionmirror":
+        assert readings["Beam deflection (°)"] == pytest.approx(2 * readings["Mirror tilt (°)"])
+        options.update(electrodeGap=2, biasVolts=200)
+        with pytest.raises(ValueError, match="fixed-gap"):
+            calculate(project=dict(model, analysis=dict(settings, options=options)), solve=True)
+
+
+@pytest.mark.parametrize("design,source", [("tractioncore", "phaseCurrent"), ("windwheel", "windVelocity")])
+def test_unpowered_shaft(design, source):
+    model = models[design]
+    analysis = model["analysis"]
+    options = dict(analysis["options"], **{source: 0})
+    result = calculate(project=dict(model, analysis=dict(analysis, options=options)), solve=True)
+    shaft = result["rotor"]
+    assert shaft["motion"] == "torque"
+    assert shaft["rpm"] == shaft["startingTorque"] == 0
+    assert np.isfinite([value for _, value in result["metrics"]]).all()
+    np.testing.assert_allclose(result["displacementNm"], 0)
+
+
+@pytest.mark.parametrize("load", [40, 100])
+def test_motor_load_and_stall(load):
+    model = models["tractioncore"]
+    analysis = model["analysis"]
+    options = dict(analysis["options"], loadTorque=load)
+    result = calculate(project=dict(model, analysis=dict(analysis, options=options)), solve=True)
+    shaft = result["rotor"]
+    torque = dict(result["metrics"])["Electromagnetic torque (N·m)"]
+    assert shaft["startingTorque"] == pytest.approx(max(0, torque - load))
+    assert shaft["timeConstant"] == pytest.approx(shaft["inertia"] / options["motorDrag"])
+    assert shaft["rpm"] * np.pi / 30 == pytest.approx(shaft["startingTorque"] / options["motorDrag"])

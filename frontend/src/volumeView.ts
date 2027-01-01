@@ -1,3 +1,4 @@
+import { gridMap, packMesh } from "./lattice";
 import { weightedSeeds } from "../vendor/scientific-renderer";
 import routing from "./rover-routing.json";
 import { StreamSeeds, type SeedOptions } from "./streamlines";
@@ -26,6 +27,9 @@ const displayedMesh = new WeakMap<VolumeResult, {
   poor: number[][]; flaggedCells: number[]; kind: string; faces: number[][]; solid: number[][]; background: Vec[];
 }>();
 const shells = new WeakMap<VolumeResult, number[][]>();
+// A single bounded map feeds both quadratures and subsequent component changes.
+// Copy just the grid arrays so the WebAssembly heap can release its mesh.
+const previewMaps = new WeakMap<VolumeResult, { key: string; owner: Uint32Array; weights: Float32Array }>();
 const lattices = new WeakMap<VolumeResult, { values: number[]; corner?: DisplayField["corner"]; dimensions: Vec; samples: Float32Array }>();
 
 // Intersect the actual tetrahedra. In the two-against-two case the
@@ -80,8 +84,12 @@ export function volumeFigure(
     paths: boolean;
     sliceFlow?: boolean;
     isolines?: boolean;
+    intervals?:number;
+    surfaceIntervals?:number;
     contourLabels?:boolean;
     transfer?: [number,number,number];
+    opacityKnots?: [number,number][];
+    volumeGradient?: number;
     density?: number;
     probeSeeds?: boolean;
     seeding?: SeedOptions;
@@ -154,7 +162,8 @@ export function volumeFigure(
   const lut = palettes[palette];
   let cut: ReturnType<typeof section> | undefined;
   const labelsByValue=new Map<number,Vec>();
-  const trajectories: { points: Vec[]; values: number[]; seconds?:number[] }[] = [];
+  let flowLayer:Layer|undefined;
+  const trajectories: { points: Vec[]; values: number[]; seconds?:number[]; transit?:number[] }[] = [];
   const bottom = options.range?.[0] ?? (signed ? -limit : low),
     top = options.range?.[1] ?? (signed ? limit : high);
   const scale: Scale = {
@@ -447,35 +456,6 @@ export function volumeFigure(
           points: wire,
         });
     } else {
-      if (options.isolines && view === "Slice") {
-        const paths: Vec[] = [];
-        const bands = levels(bottom, top, options.log,scale.scaleFactor);
-        for (const tri of triangles) {
-          const samples = tri.map((n) => intensity[n]);
-          const min = Math.min(...samples),
-            max = Math.max(...samples);
-          for (const iso of bands) {
-            if (min >= iso || max < iso) continue;
-            const line = crossing(
-              tri.map((n) => vertices[n]),
-              samples,
-              iso,
-            );
-            if (line.length === 2) {
-              if(options.contourLabels && !labelsByValue.has(iso) && bands.indexOf(iso)%2===0)
-                labelsByValue.set(iso,line[0] as Vec);
-              // Offset both sides by a fraction of a pixel to avoid coplanar depth fighting.
-              for (const sign of [-1, 1]) {
-                for (const pt of line)
-                  paths.push(pt.map((v, k) => v + sign * size * 0.0005 * (normal?.[k] ?? Number(k === axis))) as Vec);
-                paths.push([NaN, NaN, NaN]);
-              }
-            }
-          }
-        }
-        if (paths.length)
-          data.push({ type: "lines", points: paths, line: { color: "#f8fbff", width: 2.4 }, opacity: 1 });
-      }
       if (options.arrows && field?.vectors && view === "Slice") {
         const points:Vec[]=[], directions:Vec[]=[];
         const seen=new Set<string>();
@@ -543,6 +523,44 @@ export function volumeFigure(
       });
     }
   }
+  const contourCount = view==="Slice" && options.isolines ? options.intervals??10
+    : surfaceView || view==="Clip" ? options.surfaceIntervals : 0;
+  if (contourCount && field) {
+    const bands = levels(bottom, top, options.log, scale.scaleFactor, contourCount);
+    const paths: Vec[] = [];
+    for (const layer of data) {
+      if (layer.type!=="surface" || !layer.intensity || layer.perCell) continue;
+      for (const [a,b,c] of layer.triangles) {
+        const samples = [layer.intensity[a],layer.intensity[b],layer.intensity[c]];
+        const min = Math.min(...samples), max = Math.max(...samples);
+        if (!(max>min)) continue;
+        const vertices = [layer.points[a],layer.points[b],layer.points[c]];
+        let offset: Vec | undefined;
+        for (const iso of bands) {
+          if (iso<=min) continue;
+          if (iso>max) break;
+          const line = crossing(vertices,samples,iso);
+          if (line.length!==2) continue;
+          if (view==="Slice" && options.contourLabels && !labelsByValue.has(iso) && bands.indexOf(iso)%2===0)
+            labelsByValue.set(iso,line[0] as Vec);
+          // Lift strokes along each face normal, including orthogonal cuts and curved skins.
+          if (!offset) {
+            const u=vertices[1].map((x,i)=>x-vertices[0][i]);
+            const v=vertices[2].map((x,i)=>x-vertices[0][i]);
+            const n=[u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0]];
+            const length=Math.hypot(...n);
+            if (!length) break;
+            offset=n.map(x=>x*size*0.0005/length) as Vec;
+          }
+          for (const sign of [-1,1]) {
+            for (const pt of line) paths.push(pt.map((v,k)=>v+sign*offset![k]) as Vec);
+            paths.push([NaN,NaN,NaN]);
+          }
+        }
+      }
+    }
+    if (paths.length) data.push({type:"lines", points:paths, line:{color:"#f8fbff",width:2.4}, opacity:1});
+  }
   if (view === "Slice" && !normal) {
     const u = (axis + 1) % 3,
       v = (axis + 2) % 3;
@@ -595,16 +613,39 @@ export function volumeFigure(
       if (!sampled || sampled.values !== values || sampled.corner !== field?.corner || dimensions.some((n,k)=>sampled!.dimensions[k]!==n)) {
         const [nx, ny, nz] = dimensions;
         const samples = new Float32Array(nx * ny * nz);
-        for (let z = 0; z < nz; z++)
-          for (let y = 0; y < ny; y++)
-            for (let x = 0; x < nx; x++) {
-              const pt = [x, y, z].map((v, k) => p.size[k] * (v / (dimensions[k] - 1) - 0.5)) as Vec;
-              samples[x + nx * (y + ny * z)] = interpolate(r, values, pt, field?.corner);
+        if (options.latticeMinimum && !field?.corner?.evaluate && samples.length <= 512 * 1024) {
+          const key = [...dimensions, ...p.size].join(",");
+          let map = previewMaps.get(r);
+          if (!map || map.key !== key) {
+            const grid = gridMap(packMesh(r), p.size, dimensions);
+            map = {key, owner:grid.owner.slice(), weights:grid.weights.slice()};
+            previewMaps.set(r, map);
+          }
+          for (let i=0; i<samples.length; i++) {
+            const id = map.owner[i];
+            if (id === 0xffffffff) {
+              samples[i] = NaN;
+              continue;
             }
+            let value = 0;
+            for (let k=0; k<4; k++) {
+              const node = cells[id][k];
+              value += map.weights[4*i+k] * (field?.corner ? field.corner(id,node) : values[node]);
+            }
+            samples[i] = value;
+          }
+        } else {
+          for (let z = 0; z < nz; z++)
+            for (let y = 0; y < ny; y++)
+              for (let x = 0; x < nx; x++) {
+                const pt = [x, y, z].map((v, k) => p.size[k] * (v / (dimensions[k] - 1) - 0.5)) as Vec;
+                samples[x + nx * (y + ny * z)] = interpolate(r, values, pt, field?.corner);
+              }
+        }
         sampled = { values, corner:field?.corner, dimensions, samples };
         lattices.set(r, sampled);
       }
-      data.push({ type: "volume", dimensions: sampled.dimensions, samples: sampled.samples, transfer:options.transfer, threshold, scale, plane: normal ? [...normal,-plane] : undefined });
+      data.push({ type: "volume", dimensions: sampled.dimensions, samples: sampled.samples, gradient:options.volumeGradient, transfer:options.transfer, threshold, scale, plane: normal ? [...normal,-plane] : undefined });
     }
   }
   const layeredFlow = field?.name !== "Displacement" && field?.name !== "Von Mises stress" && ((surfaceView && options.paths) || (view === "Slice" && options.sliceFlow));
@@ -680,19 +721,37 @@ export function volumeFigure(
         mobility ? (distance,norm)=>distance*1e-6/(mobility*norm) : undefined, maxSteps);
       if (trajectory.points.length > 1) {
         seeds.cover(trajectory.points);
-        trajectories.push(trajectory);
+        // Preserve bidirectional seeds. Compute elapsed time along the
+        // ordered path only for actual SI velocity fields.
+        let transit:number[]|undefined;
+        if(p.physics==="fluid" && flux.unit==="m/s"){
+          const times=[0];
+          for(let j=1;j<trajectory.points.length;j++){
+            const start=trajectory.points[j-1],end=trajectory.points[j];
+            const mid=start.map((x,k)=>(x+end[k])*.5) as Vec;
+            const speed=directionAt(mid)?.norm;
+            if(!speed)break;
+            const distance=Math.hypot(...start.map((x,k)=>end[k]-x))*1e-6;
+            const next=times[j-1]+distance/speed;
+            if(!Number.isFinite(next)||!(next>times[j-1]))break;
+            times.push(next);
+          }
+          if(times.length===trajectory.points.length)transit=times;
+        }
+        trajectories.push({...trajectory,transit});
         paths.push(...trajectory.points, [NaN, NaN, NaN]);
         colors.push(...trajectory.values, low);
         if (trajectories.length >= 2*(seedOptions.density ?? 6)**2 && seedOptions.source !== "probes") break;
       }
     }
-    data.push({
+    flowLayer={
       type: "lines",
       points: paths,
       line: layeredFlow ? { width: 2, color: light ? "#34648e" : "#9fe4ff" } : { width: 4, color: colors },
       scale,
       opacity: layeredFlow ? 0.66 : 1,
-    });
+    };
+    data.push(flowLayer);
   }
   const marks: {at:Vec;text:string;contour?:boolean;reading?:string}[] = geometry || view==="Deformation" ? [] : probes.map((at, i) => {
     const value=field && i===probes.length-1 ? interpolate(r,field.values,at,field.corner) : undefined;
@@ -703,5 +762,5 @@ export function volumeFigure(
     if (peak) marks.push({ at: peak, text: "Max · " + formatQuantity(high,field.unit,5) });
   }
   for(const [iso,at] of labelsByValue)marks.push({at,text:formatQuantity(iso,field?.unit??"",4),contour:true});
-  return { obstacle, data, foregroundMesh, meshView:view==="Mesh", meshEdges:whole, revealPoor:whole && options.revealPoor, lineSource:scalarLines ? flux?.name : undefined, contextShell, deformationMesh, marks, flaggedCells, domain: p.size, grid: options.grid, ink, cut, trajectories, scaleFactor:scale.scaleFactor, palette, bottom, top, plane };
+  return { flowLayer, obstacle, opacityKnots:options.opacityKnots, data, foregroundMesh, meshView:view==="Mesh", meshEdges:whole, revealPoor:whole && options.revealPoor, lineSource:scalarLines ? flux?.name : undefined, contextShell, deformationMesh, marks, flaggedCells, domain: p.size, grid: options.grid, ink, cut, trajectories, scaleFactor:scale.scaleFactor, palette, bottom, top, plane };
 }

@@ -13,6 +13,10 @@ OptiFEM Studio
    Architecture <architecture>
    Reference <developers>
 
+**Why does the rotor stop when the guide vanes straighten?**
+:ref:`Run the jet turbine example <jet-turbine-rotor>` to compare shaft speed,
+torque and thrust at two vane angles.
+
 Choose a starting point
 -----------------------
 

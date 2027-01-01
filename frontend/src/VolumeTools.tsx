@@ -1,3 +1,7 @@
+import { ContourIntervals } from "./ContourIntervals";
+import {Visualization} from "./Visualization";
+import { densityHistogram, transferEditor } from "../vendor/scientific-renderer";
+import { RotateCcw } from "lucide-react";
 import { ResultSlot } from "./ResultsPanel";
 import { useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -33,6 +37,28 @@ export function VolumeTools({ state }: { state: Props }) {
   }, [mode, state.meshView, state.rig]);
   const [bar,setBar]=useState<HTMLDivElement|null>(null);
   const [settings,setSettings]=useState<HTMLDivElement|null>(null);
+  const [histogram, setHistogram]=useState<HTMLDivElement|null>(null);
+  const volume=mode==="Results" && view==="Volume" ? state.figure?.data.find(layer=>layer.type==="volume") : undefined;
+  const knots=options.opacityKnots;
+  const editor=useRef<{last?: [number,number][];options:typeof options}>({options});
+  editor.current.options=options;
+  const ownEdit=knots!==undefined && knots===editor.current.last;
+  const external=useRef(knots);
+  if(!ownEdit)external.current=knots;
+  const initial=external.current;
+  const samples=volume?.samples, low=volume?.threshold, high=volume?.scale.max;
+  useLayoutEffect(()=>{
+    if(!histogram||!initial||!samples||low===undefined||high===undefined||!(high>low))return;
+    const counts=densityHistogram(samples,low,high);
+    let ready=false;
+    const dispose=transferEditor(histogram,counts,editor.current.options.opacityKnots??initial,points=>{
+      if(!ready)return;
+      editor.current.last=points;
+      configure({...editor.current.options,opacityKnots:points});
+    });
+    ready=true;
+    return dispose;
+  },[histogram,initial,samples,low,high,configure]);
   const [choices,setChoices]=useState<Element|null>(null);
   useLayoutEffect(()=>{
     setChoices(state.canWave ? bar?.querySelector(".view-choices") ?? null : null);
@@ -100,7 +126,7 @@ export function VolumeTools({ state }: { state: Props }) {
         appearance={{...options,isolines,showMax:options.showMax??defaultMaximumMarker(view,field.name),mapping:useLog?"log":options.asinh?"asinh":"linear"}}
         change={({mapping,...patch})=>{
           if(mapping) logarithm(mapping==="log");
-          configure({...options,...patch,asinh:mapping?mapping==="asinh":options.asinh});
+          configure({...options,...patch,...("transfer" in patch?{opacityKnots:undefined}:{}),asinh:mapping?mapping==="asinh":options.asinh});
         }}
         select={v=>{
                 if (v==="Deformation") {
@@ -135,7 +161,34 @@ export function VolumeTools({ state }: { state: Props }) {
         </>}/>
       }
     </div></ResultSlot>
-    {mode==="Results" && field && <ResultSlot name="appearance"><div id="plot-settings" hidden={view==="Wavefield"} ref={setSettings}/></ResultSlot>}
+    {mode==="Results" && field && <Visualization key={state.result?.meshId} state={state}/>}
+    {mode==="Results" && field && <ResultSlot name="appearance">
+      {!reference && <button type="button" className="plot-reset" onClick={state.resetPhysicsPlot}
+        data-help="Restore the recommended field, view, plane and color scale. Keeps your added layers and camera keys."><RotateCcw size={14}/>Physics defaults</button>}
+      <div id="plot-settings" hidden={view==="Wavefield"} ref={setSettings}/>
+      {view==="Slice" && isolines && <ContourIntervals value={options.intervals}
+        change={intervals=>configure({...options,intervals})}/>}
+      {(view==="Surface" || view==="Clip") && method!=="raw" &&
+        <ContourIntervals surface value={options.surfaceIntervals}
+          change={surfaceIntervals=>configure({...options,surfaceIntervals})}/>}
+      {volume && <details className="volume-curve">
+        <summary>Volume detail</summary>
+        <label>Gradient shading
+          <input type="range" min={0} max={1} step={.01} value={options.volumeGradient??0}
+            onChange={event=>configure({...options,volumeGradient:+event.target.value})}/>
+        </label>
+        <label><input type="checkbox" checked={!!knots} disabled={!(volume.scale.max>volume.threshold)}
+          onChange={event=>{
+            const [a,b,c]=options.transfer??[0,.5,1];
+            configure({...options,opacityKnots:event.target.checked?[[0,a],[.5,b],[1,c]]:undefined});
+          }}/> Custom opacity curve</label>
+        {knots && volume.scale.max>volume.threshold && <>
+          <div ref={setHistogram} style={{background:"#101d2b",borderRadius:6}}/>
+          <small>Log counts from threshold to maximum. Drag handles or double-click to add or remove one.
+            Changing Low, Middle or High returns to three weights.</small>
+        </>}
+      </details>}
+    </ResultSlot>}
     {mode==="Geometry"&&presentation&&<div className="display-tools" popover="auto" id="assembly-display" role="dialog" aria-label="Assembly appearance">
       <div className="spread"><strong>Assembly appearance</strong><button popoverTarget="assembly-display" aria-label="Close appearance"><X/></button></div>
       <Choice label="Style" choices={{Presentation:"Presentation",Publication:"Publication"}} value={displayStyle} onChange={setDisplayStyle}/>

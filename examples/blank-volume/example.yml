@@ -4,6 +4,7 @@ description: Start with an empty domain and build your own 3D model.
 kind: volume
 thumbnail: thumbnail.webp
 thumbnail_surface: true
+thumbnail_motion: rotate
 thumbnail_caption: "Temperature"
 model:
   project_format_version: 3
@@ -39,7 +40,7 @@ visualization:
   plots:
     solution:
       field: Temperature
-      display: Slice
+      display: Surface
       axis: 2
       position: 0.5
       camera: iso

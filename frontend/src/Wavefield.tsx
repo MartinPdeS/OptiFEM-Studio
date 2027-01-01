@@ -1,7 +1,9 @@
+import { packMesh } from "./lattice";
+import { propagationLimit } from "./waveLayers";
 import { ResultSlot } from "./ResultsPanel";
 import { LayerControl } from "../vendor/scientific-studio/views";
 import { GeometryShell, type Shell } from "./geometryShell";
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type DependencyList } from "react";
+import { createContext, useContext, type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState, type DependencyList } from "react";
 import { Play, Pause, RotateCcw } from "lucide-react";
 import { InspectorCard } from "./InspectorCard";
 import { displayRatio, observeFrame, frameVolume } from "./framing";
@@ -10,7 +12,10 @@ import type { Dispatch, SetStateAction } from "react";
 import * as T from "three";
 import { OpacityEditor } from "../vendor/scientific-studio/components";
 import {
+  appearance,
   refineVolume,
+  phaseSurface,
+  Transport,
   transparentShells,
   renderModes,
   buildLayer,
@@ -99,6 +104,7 @@ const presetDefaults: WaveSettings = {
   maximum: undefined,
   component: undefined,
   source: "total",
+  amplitudePercentile:100,
   db: 0,
   mid: 30,
   opacity: 92,
@@ -133,6 +139,21 @@ const temScattering = {
   settings: {scattering: true, scatteringCloud: true, scatteringFlow: true, lineWidth: 45},
 };
 
+// Keep transient phase changes local to the plot and its inspector. The
+// workspace only needs a durable angle when the user stops playback.
+type FrameFence = { gl: WebGL2RenderingContext; sync: WebGLSync };
+const Cycle = createContext<{
+  phase: number | null;
+  setPreview: Dispatch<SetStateAction<number | null>>;
+  pending: { current: FrameFence | null };
+} | null>(null);
+
+export function WavePlayback({ children }: { children: ReactNode }) {
+  const [phase, setPreview] = useState<number | null>(null);
+  const pending = useRef<FrameFence | null>(null);
+  return <Cycle.Provider value={{phase, setPreview, pending}}>{children}</Cycle.Provider>;
+}
+
 export function WavefieldControls({
   model,
   components,
@@ -154,7 +175,7 @@ export function WavefieldControls({
     component,
     level = 28,
     cutoff = 30,
-    degrees = 0,
+    degrees: storedAngle = 0,
     flow = false,
     strength = false,
     scatteringFlow = true,
@@ -177,41 +198,38 @@ export function WavefieldControls({
   const modified = preset && Object.entries(settingsFor(preset)).some(
     ([key, value]) => w[key as keyof WaveSettings] !== value,
   );
+  const { phase: preview, setPreview, pending } = useContext(Cycle)!;
+  const degrees = preview ?? storedAngle;
   const [playing, play] = useState(false);
   const change = (patch: WaveSettings) =>
     configure((old) => ({ ...old, wavefield: { ...old.wavefield, ...patch } }));
+  useLayoutEffect(() => {
+    if (!playing || scattering || (volume && !dynamic)) return;
+    return () => setPreview(null);
+  }, [playing, volume, dynamic, scattering, setPreview]);
   const applyPreset = (key?: Preset) => {
     if (key) play(false);
     change({preset: key, ...(key ? settingsFor(key) : {})});
   };
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!playing || scattering || (volume && !dynamic)) return;
-    if (volume) {
-      let id = 0,
-        previous = performance.now(),
-        angle = degrees;
-      const frame = (now: number) => {
-        angle = (angle + Math.min(now - previous, 100) * (w.speed ?? 30) * 0.0036) % 360;
-        previous = now;
-        configure((old) => ({ ...old, wavefield: { ...old.wavefield, degrees: Math.round(angle) % 360 } }));
-        id = requestAnimationFrame(frame);
-      };
+    let id = 0, lastFrame = performance.now(), angle = degrees;
+    const rate = volume ? (w.speed ?? 30) * 0.0036 : 12 / 125;
+    const frame = (now: number) => {
+      // Poll without blocking input. Missed frames advance the physical phase
+      // by the elapsed time rather than queuing extra renders on a busy GPU.
+      const fence = pending.current;
+      if (now - lastFrame >= 1000 / 30 - 1 &&
+          (!fence || fence.gl.clientWaitSync(fence.sync, 0, 0) !== fence.gl.TIMEOUT_EXPIRED)) {
+        angle = (angle + (now - lastFrame) * rate) % 360;
+        lastFrame = now;
+        setPreview(Math.round(angle) % 360);
+      }
       id = requestAnimationFrame(frame);
-      return () => cancelAnimationFrame(id);
-    }
-    const timer = setInterval(
-      () =>
-        configure((old) => ({
-          ...old,
-          wavefield: {
-            ...old.wavefield,
-            degrees: ((old.wavefield?.degrees ?? 0) + 12) % 360,
-          },
-        })),
-      125,
-    );
-    return () => clearInterval(timer);
-  }, [playing, volume, scattering, configure, dynamic, w.speed]);
+    };
+    id = requestAnimationFrame(frame);
+    return () => cancelAnimationFrame(id);
+  }, [playing, volume, scattering, dynamic, w.speed, setPreview, pending]);
   return (
     <InspectorCard title="Wavefield" className="group wave-controls">
       {strengthAvailable && (
@@ -384,12 +402,22 @@ export function WavefieldControls({
               />
             </label>
           )}
+          {volume && optical==="Propagation" && <>
+            <Choice label="Amplitude range" value={String(w.amplitudePercentile??100)}
+              choices={{"100":"Full peak","99.9":"99.9th percentile","99":"99th percentile","95":"95th percentile"}}
+              onChange={v=>change({amplitudePercentile:Number(v)})}/>
+            <small>Fixed across the phase cycle. Higher amplitudes saturate at the displayed limits.</small>
+          </>}
           {(!volume || dynamic) && (
             <div className="wave-cycle">
               <button
                 aria-label={playing ? "Pause cycle" : "Play cycle"}
                 aria-pressed={playing}
-                onClick={() => play(!playing)}
+                onClick={() => {
+                  if (!playing) setPreview(degrees);
+                  if (playing && preview !== null) change({ degrees: preview });
+                  play(!playing);
+                }}
               >
                 {playing ? <Pause /> : <Play />}
               </button>
@@ -572,6 +600,7 @@ export function WavefieldControls({
 }
 
 export function Wavefield({
+  exporting,
   model,
   result,
   rows,
@@ -596,12 +625,16 @@ export function Wavefield({
   frame: boolean;
   shell?: Shell;
   configure: Dispatch<SetStateAction<VolumeState["options"]>>;
+  exporting: boolean;
   settings?: WaveSettings;
 }) {
   const host = useRef<HTMLDivElement>(null);
   const [view, setView] = useState<Viewport | null>(null);
   const component = components.find((c) => c.name === settings.component) ?? components[0];
-  const { degrees = 0, level = 28, cutoff = 30 } = settings;
+  const { phase, pending } = useContext(Cycle)!;
+  const animating = !exporting && phase !== null;
+  const degrees = animating ? phase : (settings.degrees ?? 0);
+  const { level = 28, cutoff = 30 } = settings;
   const reference = settings.scattering && rows?.[0]?.length === 12 ? tem : undefined;
   const flow = reference ? (settings.scatteringFlow ?? true) : settings.flow;
   const volume = !!reference || (settings.strength && !!rows);
@@ -759,7 +792,7 @@ export function Wavefield({
     (group) => {
       if (!shell || settings.hideGeometry || settings.ghost === 0) return;
       const opacity = (settings.ghost ?? 14) / 100;
-      const media = model.items.filter((i) => i.op === "layer").map((item) => item.mat.n);
+      const media = model.items.filter((i) => i.op === "layer").map((item) => item.mat);
       const labels = settings.indexTint ? [...new Set(shell.triangles.map((t) => t[3]))] : [0];
       for (const label of labels) {
         const layer = new GeometryShell({
@@ -767,9 +800,11 @@ export function Wavefield({
           opacity,
           triangles: label ? shell.triangles.filter((t) => t[3] === label) : shell.triangles,
         });
-        if (label)
+        const mat=media[label-1];
+        if (mat && mat.loss>mat.n) layer.fill.uniforms.tint.value.set(0xf5bd61);
+        else if (label)
           layer.fill.uniforms.tint.value.setHSL(
-            0.65 - 0.6 * Math.min(1, Math.max(0, ((media[label - 1] ?? 1) - 1) / 3)),
+            0.65 - 0.6 * Math.min(1, Math.max(0, ((mat?.n ?? 1) - 1) / 3)),
             0.8,
             0.6,
           );
@@ -797,13 +832,21 @@ export function Wavefield({
     window.addEventListener("studio-render",update);
     return ()=>window.removeEventListener("studio-render",update);
   },[]);
+  const vectorPhase = useRef({ value: 0 });
+  const gpuSurface = signed && animating;
+  const stillAngle = gpuSurface ? 0 : degrees;
   const surfaces = useMemo(
-    () => (signed ? signedSurfaces(result, component, degrees, level / 100) : []),
-    [signed, result, component, degrees, level],
+    () => (signed && !gpuSurface ? signedSurfaces(result, component, stillAngle, level / 100) : []),
+    [signed, gpuSurface, result, component, stillAngle, level],
   );
   useLayer(
     view,
     (group, viewport) => {
+      if (gpuSurface) {
+        group.add(phaseSurface(result.points, result.cells, component.real.values, component.imag.values,
+          component.peak * level / 100, vectorPhase.current, colors));
+        return;
+      }
       if (surfaces.length && settings.blend !== false) {
         const layers = surfaces.flatMap(({ points, triangles }, i) =>
           triangles.length ? [{ geometry: geometry(points, triangles), color: colors[i], opacity: 0.48 }] : [],
@@ -846,7 +889,7 @@ export function Wavefield({
         });
       });
     },
-    [blendRevision, surfaces, settings.blend],
+    [blendRevision, surfaces, settings.blend, gpuSurface, result, component, level],
   );
 
   const paths = useMemo(() => {
@@ -965,37 +1008,26 @@ export function Wavefield({
   );
   useEffect(() => {
     if (!view || !paths.length || !settings.particles || reference) return;
-    const beads = new T.InstancedMesh(
-      new T.SphereGeometry(length * 0.006, 8, 6),
-      new T.MeshBasicMaterial({ color: 0xffffff, depthTest: false }),
-      paths.length,
-    );
-    beads.frustumCulled = false;
+    const beads = new Transport(paths.map(({ points }) => ({ points, colors: [new T.Color(0xffffff)] })),
+      "Particles", length, 1);
     view.scene.add(beads);
-    const matrix = new T.Matrix4();
-    let id = 0;
+    let id = 0, last = 0;
     const tick = (t: number) => {
-      paths.forEach(({ points }, i) => {
-        const u = ((t / 4200 + i * 0.618) % 1) * (points.length - 1),
-          k = Math.floor(u);
-        const point = new T.Vector3(...points[k]).lerp(new T.Vector3(...points[k + 1]), u - k);
-        beads.setMatrixAt(i, matrix.makeTranslation(point.x, point.y, point.z));
-      });
-      beads.instanceMatrix.needsUpdate = true;
-      view.draw();
+      if (t - last >= 1000 / 30 - 1) {
+        last = t;
+        beads.advance(t / 4200);
+        view.draw();
+      }
       id = requestAnimationFrame(tick);
     };
     id = requestAnimationFrame(tick);
     return () => {
       cancelAnimationFrame(id);
-      view.scene.remove(beads);
-      beads.geometry.dispose();
-      beads.material.dispose();
       beads.dispose();
     };
   }, [paths, view, length, settings.particles, reference]);
 
-  const vectorPhase = useRef({ value: 0 });
+
   useLayer(
     view,
     (group) => {
@@ -1268,6 +1300,13 @@ export function Wavefield({
     accelerated?: boolean;
   }>();
   const gpu = !!settings.webgpu;
+  const sampler = useRef<Worker | null>(null);
+  const request = useRef(0);
+  const refine = !!preview && latticeMinimum > 28;
+  useEffect(() => () => {
+    sampler.current?.terminate();
+    sampler.current = null;
+  }, [result, refine]);
   useEffect(() => {
     if (!preview || !strength || latticeMinimum <= 28) {
       refined(undefined);
@@ -1284,10 +1323,11 @@ export function Wavefield({
       return;
     }
     const fail = () => refined({ preview, gpu, dimensions });
-    const mesh = { points: result.points, cells: result.cells };
+    const id = ++request.current;
+    const mesh = sampler.current ? undefined : packMesh(result);
     let worker: Worker;
     try {
-      worker = new Worker("/assets/fieldWorker.js");
+      worker = sampler.current ??= new Worker("/assets/fieldWorker.js");
     } catch {
       fail();
       return;
@@ -1295,8 +1335,8 @@ export function Wavefield({
     const sources = [strength];
     if (complex) sources.push(displayField(result, component.imag, projection));
     const fields = sources.map((field) => {
-      const v = new Float32Array(mesh.cells.length * 4);
-      mesh.cells.forEach((nodes, i) =>
+      const v = new Float32Array(result.cells.length * 4);
+      result.cells.forEach((nodes, i) =>
         nodes.forEach((node, j) => {
           v[4 * i + j] = field.corner ? field.corner(i, node) : field.values[node];
         }),
@@ -1304,24 +1344,27 @@ export function Wavefield({
       return v;
     });
     worker.onmessage = ({ data }) => {
-      refined({ preview, gpu, dimensions, ...data });
-      worker.terminate();
+      if (data.id === id) refined({ preview, gpu, dimensions, ...data });
     };
     worker.onerror = () => {
       fail();
       worker.terminate();
+      sampler.current = null;
     };
     worker.postMessage(
-      { mesh, fields, dimensions, size, gpu },
-      fields.map((a) => a.buffer),
+      { id, mesh, fields, dimensions, size, gpu },
+      [...fields.map(a => a.buffer), ...(mesh ? [mesh.xyz.buffer, mesh.cells.buffer] : [])],
     );
-    return () => worker.terminate();
+    return () => {
+      worker.onmessage = null;
+      worker.onerror = null;
+    };
   }, [preview, gpu, strength, complex, component, projection, result, latticeMinimum, size]);
   const fine = detail?.preview === preview && detail?.gpu === gpu ? detail : undefined;
   const cloud = useMemo(
     () =>
       preview && fine?.output
-        ? { ...preview, dimensions: fine.dimensions, samples: fine.output[0], quadrature: fine.output[1] }
+        ? { ...preview, skipEmpty: !!fine.output[1], dimensions: fine.dimensions, samples: fine.output[0], quadrature: fine.output[1] }
         : preview,
     [preview, fine],
   );
@@ -1350,6 +1393,22 @@ export function Wavefield({
     },
     [cloud, strength, model, result, settings.nested, complex, size, peak, settings.cut, palette, ramp],
   );
+  const percentile = settings.amplitudePercentile ?? 100;
+  const colorLimit = useMemo(() => optical==="Propagation" && cloud?.quadrature
+    ? propagationLimit(cloud.samples,cloud.quadrature,peak,percentile) : peak,
+    [cloud,peak,percentile,optical]);
+  const [tool, openTool] = useState<"Layers" | "Opacity" | "Inspect" | null>(null);
+  const opacityHistogram = useMemo(() => {
+    if (!complex) return histogram;
+    if (tool!=="Opacity" || !cloud?.quadrature || !(colorLimit>0)) return [];
+    const bins = Array<number>(40).fill(0);
+    for (let i=0; i<cloud.samples.length; i++) {
+      const amplitude = Math.hypot(cloud.samples[i],cloud.quadrature[i]);
+      if (amplitude>0) bins[Math.min(39, Math.floor(40*amplitude/colorLimit))]++;
+    }
+    const max = Math.log1p(Math.max(...bins));
+    return bins.map(n=>Math.log1p(n)/(max || 1));
+  }, [complex, histogram, tool, cloud, colorLimit]);
   const volumeMaterial = useRef<T.ShaderMaterial | null>(null);
   useLayer(
     view,
@@ -1367,13 +1426,46 @@ export function Wavefield({
   );
   useLayoutEffect(() => {
     if (!view || !cloud || !volumeMaterial.current) return;
-    return refineVolume(view, volumeMaterial.current, settings.quality ?? "Balanced");
-  }, [view, cloud, settings.quality]);
+    if (!animating) {
+      // refineVolume draws on setup. The uniform effect below already draws
+      // this frame, including the final angle when pausing playback.
+      let ready = false;
+      const release = refineVolume(
+        { ...view, draw: () => { if (ready) view.draw(); } },
+        volumeMaterial.current,
+        settings.quality ?? "Balanced",
+      );
+      ready = true;
+      return release;
+    }
+    // Retain the interpolated complex grid and intensity scale. Limit only the
+    // drawing buffer and ray integration cost while the phase is moving.
+    const root = host.current!;
+    const { gl } = view;
+    const steps = volumeMaterial.current.uniforms.raySteps;
+    const maximum = renderModes[settings.quality ?? "Balanced"];
+    const budget = () => {
+      const area = Math.max(1, root.clientWidth * root.clientHeight);
+      const automatic = appearance.quality === "Automatic" || appearance.quality === "Interactive";
+      const ratio = automatic ? Math.min(1, Math.sqrt(800000 / area)) : displayRatio(root);
+      if (gl.getPixelRatio() !== ratio) gl.setPixelRatio(ratio);
+      steps.value = automatic ? Math.min(maximum, 96) : maximum;
+    };
+    budget();
+    const observer = new ResizeObserver(budget);
+    observeFrame(root, observer);
+    window.addEventListener("studio-render", budget);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("studio-render", budget);
+      const ratio = displayRatio(root);
+      if (gl.getPixelRatio() !== ratio) gl.setPixelRatio(ratio);
+    };
+  }, [view, cloud, settings.quality, animating]);
   const change = (patch: WaveSettings) =>
     configure((old) => ({ ...old, wavefield: { ...old.wavefield, ...patch } }));
   const latestClip = useRef(50);
   latestClip.current = settings.clip ?? 50;
-  const [tool, openTool] = useState<"Layers" | "Opacity" | "Inspect" | null>(null);
   const [height, setHeight] = useState(() => {
     try{return Number(localStorage.getItem("profileHeight"))||40;}catch{return 40;}
   });
@@ -1414,7 +1506,11 @@ export function Wavefield({
     vectorPhase.current.value = (degrees * Math.PI) / 180;
     const uniforms = volumeMaterial.current?.uniforms;
     if (cloud && uniforms) {
-      uniforms.threshold.value = db ? 0 : (peak * threshold) / 100;
+      uniforms.threshold.value = db ? 0 : (colorLimit * threshold) / 100;
+      if(optical==="Propagation"){
+        uniforms.low.value=-colorLimit;
+        uniforms.high.value=colorLimit;
+      }
       uniforms.fronts.value = settings.fronts ?? 0;
       uniforms.brightness.value = settings.brightness ? 1 : 0;
       volumeMaterial.current!.visible = !settings.hideCloud;
@@ -1424,7 +1520,7 @@ export function Wavefield({
         (settings.opacity ?? 78) / 100,
       );
       uniforms.angle.value = (degrees * Math.PI) / 180;
-      uniforms.gain.value = peak;
+      uniforms.gain.value = colorLimit;
       uniforms.opticalMode.value = complex ? (optical === "Phase" ? 2 : 3) : 1;
       uniforms.decibels.value = db;
       uniforms.glow.value = settings.glow ? 0.75 : 0;
@@ -1432,7 +1528,22 @@ export function Wavefield({
       else uniforms.cutPlane.value.set(0, 0, 0, 1);
     }
     view?.draw();
-  });
+    if (animating && view) {
+      const gl = view.gl.getContext() as WebGL2RenderingContext;
+      const sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+      if (sync) {
+        pending.current = {gl, sync};
+        return () => {
+          gl.deleteSync(sync);
+          pending.current = null;
+        };
+      }
+    }
+  }, [
+    view, animating, pending, degrees, settings, cloud, colorLimit, threshold, complex, optical, db, axis, offset,
+    model, result, rows, component, reference, frame, grid, blendRevision,
+    shell?.points, shell?.triangles, shell?.light, shell?.opacity,
+  ]);
 
   return (
     <div
@@ -1534,11 +1645,11 @@ export function Wavefield({
             <OpacityEditor
               bins={
                 db
-                  ? histogram
-                  : histogram.map(
+                  ? opacityHistogram
+                  : opacityHistogram.map(
                       (_, i) =>
-                        histogram[
-                          Math.round(((histogram.length - 1) * threshold) / 100 + i * (1 - threshold / 100))
+                        opacityHistogram[
+                          Math.round(((opacityHistogram.length - 1) * threshold) / 100 + i * (1 - threshold / 100))
                         ],
                     )
               }
@@ -1573,7 +1684,8 @@ export function Wavefield({
                 </label>
               ))}
             </div>
-            <small>{db ? "−" + db + " dB" : threshold + "% of peak"} → peak</small>
+            <small>{colorLimit<peak ? threshold + "% of P" + percentile + " → P" + percentile
+              : (db ? "−" + db + " dB" : threshold + "% of peak") + " → peak"}</small>
             {!complex && (
               <>
                 <small>Bars show log cell counts</small>
@@ -1688,7 +1800,7 @@ export function Wavefield({
         {signed && (
           <div>
             {component.name} · {degrees}°
-            {surfaces.map(({ level }, i) => (
+            {[-1, 1].map(sign => sign * component.peak * level / 100).map((level, i) => (
               <span key={i}>
                 <i style={{ background: colors[i] }} />
                 {level > 0 ? "+" : "−"}
@@ -1714,8 +1826,9 @@ export function Wavefield({
           cloud &&
           (complex ? (
             <div>
+              {model.physics==="scattering" && (settings.source ?? "total")+" · "}
               {component.name} ·{" "}
-              {optical === "Phase" ? "−π" : degrees + "° · −" + formatQuantity(peak, component.real.unit, 3)}
+              {optical === "Phase" ? "−π" : degrees + "° · −" + formatQuantity(colorLimit, component.real.unit, 3)}
               <b
                 data-ramp={(optical === "Phase" ? palettes.Phase : palettes.Balance).join(",")}
                 style={{
@@ -1725,7 +1838,7 @@ export function Wavefield({
                     ")",
                 }}
               />
-              {optical === "Phase" ? "+π" : "+" + formatQuantity(peak, component.real.unit, 3)}
+              {optical === "Phase" ? "+π" : "+" + formatQuantity(colorLimit, component.real.unit, 3)}
             </div>
           ) : (
             <div>
@@ -1745,6 +1858,9 @@ export function Wavefield({
               {formatQuantity(peak, strength.unit, 3)}
             </div>
           ))}
+        {cloud && optical==="Propagation" && colorLimit<peak && <div>
+          P{percentile} · saturated above {formatQuantity(colorLimit,component.real.unit,3)} · peak {formatQuantity(peak,component.real.unit,3)}
+        </div>}
         {volume && !cloud && !reference && <div>No nonzero samples for this quantity</div>}
         {complex && optical === "Phase" && !!settings.fronts && (
           <div>
@@ -1763,6 +1879,7 @@ export function Wavefield({
                   (fine.accelerated ? "WebGPU interpolation" : gpu ? "CPU fallback" : "CPU interpolation")}
           </div>
         )}
+        {animating && (cloud || signed) && <div>Playback preview · pause for full quality</div>}
         {settings.glow && cloud && <div>Presentation glow</div>}
         {settings.cut && cloud && (
           <div>
@@ -1803,7 +1920,7 @@ export function Wavefield({
                 : "· cyan +z / coral −z"}
           </div>
         )}
-        {signed && !surfaces.some((s) => s.triangles.length) && (
+        {signed && !gpuSurface && !surfaces.some((s) => s.triangles.length) && (
           <div>No crossing. Lower the level or change the cycle angle.</div>
         )}
       </div>

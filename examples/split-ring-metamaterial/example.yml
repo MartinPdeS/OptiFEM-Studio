@@ -3,8 +3,8 @@ category: Maxwell
 description: Close the gaps in four dielectric rings and compare transmitted power.
 kind: volume
 thumbnail: thumbnail.webp
-thumbnail_caption: Power redistribution
-thumbnail_motion: redistribution
+thumbnail_caption: Wave propagation
+thumbnail_motion: wavefield
 model:
   project_format_version: 3
   name: Split-ring metamaterial
@@ -485,7 +485,6 @@ visualization:
     solution:
       field: '|E|'
       display: Wavefield
-      line_width: 150
       axis: 2
       position: 0.5
       palette: Auto

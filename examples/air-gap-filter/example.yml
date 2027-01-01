@@ -4,8 +4,8 @@ description: Tune a Fabry–Pérot filter with two subwavelength dielectric grat
   mirrors apart and track the shift in peak transmission near 300 GHz.
 kind: volume
 thumbnail: thumbnail.webp
-thumbnail_caption: Power redistribution
-thumbnail_motion: redistribution
+thumbnail_caption: Wave propagation
+thumbnail_motion: wavefield
 model:
   project_format_version: 3
   name: Tunable air-gap filter
@@ -207,7 +207,6 @@ visualization:
     solution:
       field: '|E|'
       display: Wavefield
-      line_width: 150
       axis: 1
       position: 0.5
       palette: Inferno

@@ -4,6 +4,7 @@ description: Measure capacitance between a circular target and a pickup on a gla
   base. Vary target thickness at a fixed center height to close the air gap.
 kind: volume
 thumbnail: thumbnail.webp
+thumbnail_motion: rotate
 thumbnail_caption: Potential
 model:
   project_format_version: 3

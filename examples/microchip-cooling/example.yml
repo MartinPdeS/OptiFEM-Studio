@@ -4,6 +4,7 @@ description: Compare thermal management of a microchip with and without a buried
   spreader.
 kind: volume
 thumbnail: thumbnail.webp
+thumbnail_motion: rotate
 thumbnail_caption: "Temperature"
 model:
   project_format_version: 3

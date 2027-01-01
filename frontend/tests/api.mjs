@@ -15,6 +15,11 @@ const built = await build({
       export * from "./src/engineering";
       export * from "./src/polygonSnap";
       export * from "./src/results/playback";
+      export * from "./src/motion";
+      export * from "./src/physicsPlots";
+      export * from "./src/plotDistribution";
+      export {defaultPlot} from "./src/exampleData";
+      export {velocityFields,coreSegments} from "./src/resultLayers";
       export * from "./src/geometry";
       export {spectrum,distribution,polarization} from "./src/statistics";
       export { tutorials } from "./src/tutorials";
@@ -64,6 +69,7 @@ const built = await build({
   write: false,
 });
 export const {
+  plotHistogram, percentileRange, propagationLimit, metallicScattering, recommendedPlot, physicsPlot, analysisPlots, physicsKey, defaultPlot,
   assessment, refineStudy, correlation, insideBrush, gridEffects, interpolateGrid, robustCandidate,
   StudyReuse, projectView, requestedViews, resolveStudyView, viewBytes, readingLabel, splitStudyPlan,
   compareMeasurements, ResultStream, resolveGeometry, describeFailure, guidanceText, SolverError, importStudyYaml, exportStudyYaml, readPlan, compareModes, auditRun, integrateField, lineReadings, selectionDraft, designFront,
@@ -75,7 +81,7 @@ export const {
   designSolid, body: designBody,
   studyReading, appendReading, studyDefaults, cellAt, traceFlow, flowTexture, checks, solveTiming, budgetGuide, previewRefinement, openArchive, readDrawings, writeDrawings, recoverVolume, saveDraft, runJob,
   sameStepSolids, stepMaterials, importBoxes, checkBoxMesh, sphereVolumes,pattern,probeTriangle,regionStats,alignment,isosurface,volumeFigure,displayQuantity, formatQuantity, parseQuantity, phaseSamples, companionVector, fieldRange, peakMagnitude, recoverCorners, fraction, crossing, levels, automaticPalette, palettes,
-  polygonTarget, blank, item, frameAtTime, sampleSeries, sectionFrame, referenceSamples,
+  coreSegments, velocityFields, polygonTarget, blank, item, frameAtTime, sampleSeries, sectionFrame, MotionClock, clipSeconds, rotorState, drivenShaft, referenceSamples,
   extremePoint,
   pathSample,
   onPath,

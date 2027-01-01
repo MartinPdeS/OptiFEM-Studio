@@ -7,6 +7,7 @@ description: Engineering showcase · Trace current across the spring fingers of 
   ideal bonded connector.
 kind: volume
 thumbnail: thumbnail.webp
+thumbnail_motion: rotate
 thumbnail_caption: Current density
 visualization:
   default: solution

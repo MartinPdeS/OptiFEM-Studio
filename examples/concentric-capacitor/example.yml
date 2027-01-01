@@ -3,6 +3,7 @@ category: Electrical
 description: Map the radial field between nested cylindrical electrodes.
 kind: volume
 thumbnail: thumbnail.webp
+thumbnail_motion: rotate
 thumbnail_caption: "Potential"
 model:
   project_format_version: 3

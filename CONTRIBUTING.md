@@ -34,7 +34,14 @@ Run `make previews` to capture the real Studio views with Playwright, solve
 the catalog and rebuild the packaged gallery. Use `make previews EXAMPLE="Directional coupler"`
 for one model and its attached studies or `make previews STUDY="core-map"`
 for one dashboard. Use `make previews CHANGED=1` for missing or stale captures.
-Run the full capture after changing the renderer. The testing and previews extras and Chromium are required.
+Run the full capture after changing the renderer. To resume an interrupted
+full render, create a timestamp file before starting, then pass its path to
+`tools/render_gallery.py --resume-since` on retries. Only matching receipts
+newer than that file are reused. Set `STUDIO_PREVIEW_BROWSER=chrome` for
+installed Chrome. For serial captures and catalog checks on a
+memory-constrained machine, `STUDIO_PREVIEW_RAM_PERCENT` sets the available
+RAM share (5–80) for models without an explicit setting. Mesh inputs stay
+unchanged. The testing and previews extras and Chromium are required.
 Inspect the images before committing. Keep the generated checks and images
 with their definitions. Avoid editing the packaged assets directly.
 
@@ -124,6 +131,22 @@ root containing `schema-fields.json`. Both capture and numerical validation
 write their reports to this directory. With sibling repositories, run
 `OPTIFEM_EXAMPLES="$PWD/../OptiFEM-Examples" make frontend` and start Studio.
 Use `make frontend` without the override to restore the bundled snapshot.
+
+## Audit sibling checkouts
+
+Run `make ecosystem` with the eight repositories in the same parent folder.
+It reads the installed distribution versions, source revisions, direct engine
+references and duplicate function candidates. It verifies both example
+libraries without replacing Studio assets. See `build/ecosystem/inventory.md`
+and `inventory.json` for the results and file-level evidence. A direct reference
+alone cannot tell you whether a feature is available in the interface.
+
+Use `make ecosystem REPORT=../OptiFEM-Benchmarks/build/report/report.json`
+after a full benchmark run to check embedded source hashes, numerical gates
+and measurement records. The checks use the current Python environment.
+See [the ecosystem audit](ECOSYSTEM_AUDIT.md) before updating the separate
+MIT catalog. To check a single external library without rebuilding Studio,
+set `OPTIFEM_EXAMPLES` and run `python tools/compile_examples.py --validate-only`.
 
 ## Preparing the 1.0 baseline
 

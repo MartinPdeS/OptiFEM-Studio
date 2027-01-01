@@ -3,14 +3,26 @@
     "version": "0.6.0",
     "files": {
       "vendor/scientific-renderer/LICENSE": "81ee7204da88f9cb786806e093a9de56a8e037423d446c22a1353b5847851fc2",
-      "vendor/scientific-renderer/appearance.ts": "edb89f12dec9d7482560430983d1fd4edbe0a95a1c066df022846ea3b6d75838",
+      "vendor/scientific-renderer/appearance.ts": "6bd92fb2bf524afe66fe305a5508e36f4a10eb03d33e0586c0ce62b0f19c2cce",
       "vendor/scientific-renderer/camera.ts": "75065edc00d19e9c06bcf6fa444070b1eeb743a18f198f6a04e877a00112bba5",
+      "vendor/scientific-renderer/compute.ts": "fe59b254346ae907b0c70962515c34f9a3cee10f0ac39a6b7ae4e2b925444cee",
+      "vendor/scientific-renderer/diagnostics.ts": "6bdc1570572247816e2cb701245e64d433d40d47bb6be666a988aa288e0fca4d",
+      "vendor/scientific-renderer/effects.ts": "761e37bda35296d4510c02684206415352ab234946932243182bd463732c64dc",
+      "vendor/scientific-renderer/fields.ts": "23159affe0b3fc20104836037b101b4ada771f9b4525ea603db3095b9aa7112c",
       "vendor/scientific-renderer/grid.ts": "6c6338f031d45275963e426a44286c0b42c20467cab6ca7b06ea60c7de905104",
-      "vendor/scientific-renderer/index.ts": "0009795953efa9c0c53ae631e7c427571b8c8e2dd44cb2b0eaa7e8bcf5a1cbcf",
-      "vendor/scientific-renderer/layers.ts": "fe844f6ca3b58930fb71f8c364445791632b753d3dd7f4ce44546c392b41f3bf",
+      "vendor/scientific-renderer/index.ts": "754e7f78ace9a959b3aedb7f2f3f4c0d8a017bfd1ef3167706db86a1054720bb",
+      "vendor/scientific-renderer/layers.ts": "0f17f78d9bff26b01918214ead98e438ccdf0514280e0054cbb435e8aabb29f3",
       "vendor/scientific-renderer/optics.ts": "34eb4d924f17d8265db2f24c7230ff8b95a52ebeb82290e389a6d8f5315b1073",
+      "vendor/scientific-renderer/peeling.ts": "d34519ceeca68253680da9c6b1a76a95216fc84e73db30d73c29cf0f7aee25bd",
+      "vendor/scientific-renderer/phaseSurface.ts": "2b7f7d1ba3c2972d0d3f69a2769a00fa7c764a7f8a623d2ad50a6f65b91c13e5",
+      "vendor/scientific-renderer/presentation.ts": "4ad307fa78df2de82a4bedcefe0f7eb64b1de8f16dbafad4047eb18855543392",
       "vendor/scientific-renderer/scale.ts": "99a0a59590d4f8045c23373effdbeafa9a3650c9c8750ad6958baacfe2481bcb",
-      "vendor/scientific-renderer/section.ts": "f7e01bfcc4a2cacc8e11ff85ed71d467e142faee815a5075357c3fc7b1ffbbd7"
+      "vendor/scientific-renderer/section.ts": "a92049b8a335c9c656d1b4a1c2acdf491d8f44f83d55f36a3de34c02e22e2be6",
+      "vendor/scientific-renderer/spatial.ts": "b9a51b38b0746af33869b9a34055d3f96170fe47c8d2810071b132082a6bd394",
+      "vendor/scientific-renderer/stream.ts": "71f0459f1fa037ee6bebc30e92ddf618f3b5adca964bf407a017bd497238eea6",
+      "vendor/scientific-renderer/transport.ts": "8e41f897f2f62d816e24d6f94d6e8c9f325d97d4c1fad160c1063dff1ad05dcc",
+      "vendor/scientific-renderer/visualization.ts": "a8578fa5f694bab46e0644815c4a283d4e27299cf384ee92f639c028872b86cd",
+      "vendor/scientific-renderer/volume.ts": "6023dfcfe760a519a3b1bb8720c515c886a1622f4a5e73a1c18ed6b68bdf1242"
     }
   },
   "Scientific-Studio": {

@@ -3,6 +3,7 @@ category: Electrical
 description: Follow current through a vertical conducting channel.
 kind: volume
 thumbnail: thumbnail.webp
+thumbnail_motion: rotate
 thumbnail_caption: "Potential"
 model:
   project_format_version: 3

@@ -4,6 +4,7 @@ description: Apply base acceleration to a silicon proof mass suspended on folded
   Measure the static inertial displacement and inspect stress at the spring roots.
 kind: volume
 thumbnail: thumbnail.webp
+thumbnail_motion: rotate
 thumbnail_caption: Displacement
 model:
   project_format_version: 3

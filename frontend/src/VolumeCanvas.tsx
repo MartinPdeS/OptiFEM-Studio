@@ -1,8 +1,11 @@
+import {fieldOverlays} from "./resultLayers";
+import {initialVisual} from "./Visualization";
+import { machineModel, gasOptions } from "./physicsRegistry";
 import { assign, materialId } from "./project3";
 import { ViewDivider } from "../vendor/scientific-studio/views";
 import { Wavefield } from "./Wavefield";
 import { bindView, planeDrag, viewportDefaults } from "../vendor/scientific-studio";
-import { cloneElement, useEffect, useRef, useState } from "react";
+import { useMemo, cloneElement, useEffect, useRef, useState } from "react";
 import { ViewportToolbar } from "./StudioControls";
 import { VolumeExport } from "./VolumeExport";
 import { OrientationAxes } from "./CameraTools";
@@ -31,11 +34,21 @@ export function VolumeCanvas({ state }: { state: Props }) {
     mesh, selected, hidden, light, tool, snap, rig, appearance, dimensionLabels,assignSurface, presentation, gridVisible,
     activeContact, scope, choose, chooseContact, setPicking, setEditingFaces, edit, menu, mark, figure,
     otherPlot, swipe, linked, result, field, useLog, probes, runId, timeline, frame, lastFrame, motion,
-    trueScale, amplification, cycling, viewing, layers, inspectionLine, setProbes, outline, selectArea,
+    trueScale, amplification, viewing, layers, inspectionLine, setProbes, outline, selectArea,
     openDrawer, traceSegment, inspect, setPlacingProbe, changeSavedRegion, drawer, isolines, refId, refTime,
     error, stage, run, measure,
     present, setDesignGrid, flow, fail, meshView, setMeshView
   } = state;
+  const {visual,inspectorData}=state;
+  const overlays=useMemo(()=>!inspectorData||!visual.layers.length || view==="Streamlines"||view==="Wavefield" ? []
+    :fieldOverlays(p,inspectorData,visual.layers.filter(layer=>view!=="Volume" || layer.kind!=="Volume")),
+    [p,inspectorData,visual.layers,view]);
+  const progress=state.exportIndex===null || view==="Deformation"?undefined:state.exportIndex/state.exportCount;
+  const composition=useMemo(()=>mode==="Results" && figure && result && visual!==initialVisual ? {
+    visual,overlays,result,flow,flowLayer:figure.flowLayer,trajectories:figure.trajectories,light,animate:!!options.animate,
+    progress:view==="Deformation"?undefined:progress,clock:(view==="Deformation" || state.sceneTrack) && !timeline?state.clock:undefined,
+    time:timeline && lastFrame ? frame/lastFrame : undefined,rotating:view==="Deformation"
+  }:undefined,[mode,figure,result,visual,overlays,flow,light,options.animate,progress,view,timeline,state.clock,state.sceneTrack,lastFrame,frame]);
   const [materialMesh, showMaterialMesh] = useState(true);
   const [isolated, isolate] = useState(false);
   const [extra, setExtra] = useState(false);
@@ -54,7 +67,6 @@ export function VolumeCanvas({ state }: { state: Props }) {
   }, [linked, !!otherPlot]);
   const layout = {extra:split, sync, width};
   const deformationFactor = trueScale ? 1 : amplification;
-  const cycleFraction = state.timeline || state.exportIndex === null ? 1 : (1 + Math.cos(2 * Math.PI * state.exportIndex / state.exportCount)) / 2;
   const activeView=()=>({
     renderControls:["style","quality","diagnostics",
       ...(modelView?["edges","silhouette","labels","transparency","ao"]:
@@ -155,6 +167,10 @@ export function VolumeCanvas({ state }: { state: Props }) {
       data-studio-stage={viewing ? undefined : "geometry"}
       data-result-field={viewing?field?.name:undefined}
       onPointerDownCapture={e => {
+        if(view==="Streamlines" && options.seeding?.source==="plane" && e.shiftKey && e.button===0 && (e.target as Element).closest(".flow-scene")){
+          planeDrag(e.nativeEvent,e.currentTarget,[0,1,2].map(i=>Number(i===axis)),position,()=>{},move);
+          return;
+        }
         if (boxed || !(e.shiftKey || e.altKey) || e.button !== 0 || !(["Clip","Slice"].includes(view) || view==="Volume" && (e.altKey || cutNormal)) || !(e.target as Element).closest(".plots3")) return;
         planeDrag(e.nativeEvent,e.currentTarget,options.normal??[0,1,2].map(i=>Number(i===axis)),position,
           n=>configure({...options,cross:false,normal:[n[0],n[1],n[2]]}),
@@ -199,18 +215,22 @@ export function VolumeCanvas({ state }: { state: Props }) {
         <div className={otherPlot && swipe?"plots3 swiping":otherPlot || linked || split ? "plots3 twin" : "plots3"} data-probing={placingProbe||areaTool}>
           {otherPlot && swipe && <Swipe/>}
           {view==="Wavefield" && result && state.components.length>0
-            ? <Wavefield configure={configure} key={String(perspective)} model={run?.project ?? p} result={result} rows={state.waveRows}
+            ? <Wavefield exporting={state.exportIndex !== null} configure={configure} key={String(perspective)} model={run?.project ?? p} result={result} rows={state.waveRows}
                 components={state.components} tem={state.tem} rig={rig} perspective={perspective}
                 grid={gridVisible} frame={options.frame} shell={figure.contextShell} settings={state.exportIndex === null ? options.wavefield :
                   {...options.wavefield, degrees: state.exportIndex * 360 / state.exportCount}}/>
             : view==="Streamlines" && result && field && !otherPlot
-            ? <FlowScene progress={state.exportIndex === null ? undefined : state.exportIndex/state.exportCount} perspective={perspective} rig={rig} figure={figure} options={options} size={p.size} light={light} unit={field.unit} log={useLog} probes={probes}/>
+            ? <FlowScene visual={visual} progress={state.exportIndex === null ? undefined : state.exportIndex/state.exportCount} perspective={perspective} rig={rig} figure={figure} options={options} size={p.size} light={light} unit={field.unit} log={useLog} probes={probes}/>
             : <div style={primaryStyle}>
             {otherPlot && <strong>#{runId}{timeline && " · " + formatQuantity(timeline.duration * frame / lastFrame,"ns",5)}</strong>}
-            <SceneView perspective={perspective}
+            <SceneView composition={composition} perspective={perspective}
               meshAnchor={mode==="Mesh" ? p.items[selected]?.center : undefined}
               fig={figure}
-              deformation={view==="Deformation" && motion ? {vectors:motion,factor:deformationFactor*cycleFraction,playing:cycling && state.exportIndex === null}:undefined}
+              deformation={view==="Deformation" && motion ? {vectors:motion,factor:deformationFactor,
+                assembly:machineModel(run?.project.analysis), tilt:result?.scanTilt, shaft:result?.rotor, modal:state.modalPlayback,
+                heldAngle:state.heldAngle,gas:gasOptions(run?.project.analysis), light, room:state.turbineRoom, airflow:state.airflow,
+                stator:result?.rotor?.stator, rows:state.stageRows,
+                clock:state.timeline ? undefined : state.clock}:undefined}
               rig={rig}
               interaction={viewing?{
                 region:point=>{
@@ -259,11 +279,11 @@ export function VolumeCanvas({ state }: { state: Props }) {
           {secondView}
           {linked && <SectionMap domain={p.size} figure={figure} axis={axis} normal={options.normal}
             probes={probes} place={placingProbe ? inspect : undefined}
-            overlay={options.overlay} meshOpacity={options.meshOpacity} meshColor={options.meshColor} contours={isolines} log={useLog}/>}
+            overlay={options.overlay} meshOpacity={options.meshOpacity} meshColor={options.meshColor} contours={isolines} intervals={options.intervals} log={useLog}/>}
           {otherPlot && (
             <div>
               <strong>#{refId}{refTime !== undefined && " · " + formatQuantity(refTime,"ns",5)}</strong>
-              <SceneView perspective={perspective} comparison
+              <SceneView composition={composition} perspective={perspective} comparison
                 fig={otherPlot}
                 rig={rig}
                 click={({ x, y, z, data }) => {

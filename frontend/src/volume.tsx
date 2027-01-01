@@ -1,4 +1,9 @@
+import {physicsPlot,physicsKey,metallicScattering} from "./physicsPlots";
+import {gasOptions, machineModel} from "./physicsRegistry";
+import {initialVisual} from "./Visualization";
+import { MotionClock, clipSeconds, drivenShaft } from "./motion";
 import { fittedDomain } from "./solid";
+import { WavePlayback } from "./Wavefield";
 import { ResultsDock } from "./ResultsPanel";
 import {hardwarePose} from "./hardware";
 import { motorcyclePose } from "./motorBike";
@@ -64,7 +69,7 @@ import {
   Contact, FaceMode, BoundaryTarget, Vec, Volume, Body, body, examples,
   preset, activePhysics, VolumeResult, extrude,
 } from "./solid";
-import { useEffect, useRef, useState, useMemo, useDeferredValue } from "react";
+import { useLayoutEffect, useEffect, useRef, useState, useMemo, useDeferredValue } from "react";
 import { geometryColors, numeric, parse } from "./model";
 import { roundLayers } from "./surfaces";
 import { volumeFigure } from "./volumeView";
@@ -341,7 +346,56 @@ export function useVolumeWorkspace({ initial }: { initial?: { model: Volume; sta
   }, [result, sourceField, fieldIndex, timeline, frame]);
   const imaginary = !optics.temporal && !reference && ["Slice","Clip","Surface"].includes(view) && sourceField?.name.startsWith("Re ")
     ? sourceField.imaginary ?? run?.data.fields.find(f=>f.name==="Im "+sourceField.name.slice(3)) : undefined;
+  const [visual,setVisual]=useState(initialVisual);
+  useEffect(()=>setVisual(initialVisual),[runId,mode]);
   const [cycling,cycle]=useState(false);
+  const [clock]=useState(()=>new MotionClock());
+  const [rate,setRate]=useState(1);
+  const playback={clock,rate,setRate,cycling,cycle,exporting:exportIndex!==null};
+  const sceneTrack=mode==="Results" && visual.sequence && !["Wavefield","Streamlines"].includes(view);
+  const clockActive=mode==="Results" && (view==="Deformation" || sceneTrack) && !timeline;
+  useEffect(()=>{if(!clockActive && mode==="Results" && view!=="Deformation")cycle(false)},[clockActive,mode,view]);
+  // Preview cycles loop exactly. Solved rotation keeps its physical rate
+  // over a fixed recording window, even at a fractional revolution.
+  const cycleExport=clockActive && (view!=="Deformation" || !result?.rotor);
+  useLayoutEffect(()=>{
+    if(!clockActive)return;
+    if(exportIndex!==null){
+      clock.sample(clipSeconds*(cycleExport?1:rate)*exportIndex/exportCount);
+      return;
+    }
+    clock.sample(clock.time);
+    if(cycling)return clock.play(rate);
+  },[clock,clockActive,cycling,rate,cycleExport,exportIndex,exportCount]);
+  useEffect(()=>{
+    clock.seek(0);
+    setRate(1);
+  },[mode,runId,view,clock]);
+  const [stageRows,setStageRows]=useState("both");
+  const [heldAngle,setHeldAngle]=useState<number>();
+  useEffect(()=>{setStageRows("both");setHeldAngle(undefined)},[runId]);
+  const [airflow,setAirflow]=useState(true);
+  const rotor=result?.rotor;
+  const spin=drivenShaft(rotor) && heldAngle===undefined && !(rotor?.stator && stageRows==="stator");
+  const wind=machineModel(run?.project.analysis)?.kind==="windDrive";
+  const movingAir=airflow && ((wind && drivenShaft(rotor)) || (!!gasOptions(run?.project.analysis) && !visual.spread));
+  const modeFrequency=result?.eigenmodes?.[(result.activeMode??1)-1]?.frequency;
+  const modalPlayback=!!modeFrequency && modeFrequency>0 && Number.isFinite(modeFrequency);
+  const rotorPlayback=spin || movingAir || sceneTrack;
+  useEffect(()=>{
+    if(mode==="Results" && view==="Deformation" && rotor && !rotorPlayback)cycle(false);
+  },[mode,view,rotor,rotorPlayback]);
+  const [turbineRoom,setTurbineRoom]=useState(false);
+  useEffect(()=>{
+    if(!turbineRoom)return;
+    const saved=rig.pose;
+    rig.restore("iso",{eye:{x:-4.6,y:1.45,z:2.7},center:{x:0,y:-.22,z:0},up:{x:0,y:1,z:0}});
+    const roomPose=rig.pose;
+    return ()=>{
+      if(rig.pose===roomPose || rig.pose.up.y===1)rig.restore("iso",saved);
+    };
+  },[rig,turbineRoom]);
+  useEffect(()=>setTurbineRoom(false),[mode,view,runId]);
   const [trueScale,actual]=useState(false);
   const pulse = run?.project.analysis?.kind==="impact" ? timeline : undefined;
   const wall = run?.project.analysis?.kind==="modalWall" ? timeline : undefined;
@@ -357,7 +411,7 @@ export function useVolumeWorkspace({ initial }: { initial?: { model: Volume; sta
     const wallPeak=wall?.ranges[2] && Math.max(...wall.ranges[2].map(Math.abs));
     const peak=wallPeak ?? pulse?.ranges[0]?.[1] ?? motion?.reduce((max,v)=>Math.max(max,Math.hypot(...v)),0);
     if (!peak) return 1;
-    const scale=defaultPlot(run?.project.name ?? "")?.deformation_scale;
+    const scale=run && defaultPlot(run.project)?.deformation_scale;
     return scale ?? Math.max(1,0.12*Math.min(...p.size)*1000/peak);
   },[motion,p.size,run,pulse,wall]);
   useEffect(()=>{cycle(false);actual(false);},[runId,mode,view]);
@@ -497,7 +551,7 @@ export function useVolumeWorkspace({ initial }: { initial?: { model: Volume; sta
             selected,
             {
               ...options, useSelectedPalette:options.palette!=="Auto",
-              crop, grid:gridVisible, isolines, showMax: view!=="Deformation" && options.showMax,
+              crop, grid:gridVisible, surfaceIntervals:method==="raw"?0:options.surfaceIntervals, isolines, showMax: view!=="Deformation" && options.showMax,
               meshView, revealPoor,
               quality,
               range: extent,
@@ -532,6 +586,7 @@ export function useVolumeWorkspace({ initial }: { initial?: { model: Volume; sta
       cad,
       useLog,
       gridVisible,
+      method,
       isolines,
     ],
   );
@@ -574,11 +629,11 @@ export function useVolumeWorkspace({ initial }: { initial?: { model: Volume; sta
             renderedLevel,
             light,
             -1,
-            { ...options, useSelectedPalette:options.palette!=="Auto", crop, grid:gridVisible,isolines,quality, range: extent, thresholdRange, sliceFlow: !earlierFrame && options.sliceFlow, paths: !earlierFrame && options.paths, log: useLog },
+            { ...options, useSelectedPalette:options.palette!=="Auto", crop, grid:gridVisible,surfaceIntervals:method==="raw"?0:options.surfaceIntervals,isolines,quality, range: extent, thresholdRange, sliceFlow: !earlierFrame && options.sliceFlow, paths: !earlierFrame && options.paths, log: useLog },
             probes,
           )
         : null,
-    [companion, reference, thresholdRange, earlierFrame, crop, view, axis, renderedPosition, renderedLevel, light, options, quality, extent, useLog, gridVisible, isolines, probes],
+    [companion, reference, thresholdRange, earlierFrame, crop, view, axis, renderedPosition, renderedLevel, light, options, quality, extent, useLog, gridVisible, method, isolines, probes],
   );
   function replace(next: Volume, id = selected, record = true, fitted?: VolumeResult) {
     if(next.equations || !["joule","heat"].includes(next.physics)) delete next.transient;
@@ -645,6 +700,11 @@ export function useVolumeWorkspace({ initial }: { initial?: { model: Volume; sta
     changeTool(i < 0 ? "select" : scale && mode === "Geometry" ? "scale" : "translate");
   }
   const previousResultView = useRef("Slice");
+  const previousPlot=useRef<{key:string;field:string;view:string}|undefined>(undefined);
+  useEffect(()=>{
+    if(run && activeField && !reference && view!=="Solids" && view!=="Mesh")
+      previousPlot.current={key:physicsKey(run.project),field:activeField.name,view};
+  },[run,activeField,view,reference]);
   function go(m: Mode) {
     if (solving) background.current = true;
     if (mode === "Results") previousResultView.current = view;
@@ -770,61 +830,68 @@ export function useVolumeWorkspace({ initial }: { initial?: { model: Volume; sta
     seek(Infinity);
     setRunId(out.id);
     compareTo(0);
-    const plot = defaultPlot(out.project.name);
-    const heating = out.project.physics === "scattering" && out.project.irradiance !== undefined;
-    const preferred = out.data.fields.findIndex(f => f.name === plot?.field);
-    const field = heating && plot?.field === "|E scattered|" ? "Temperature" : plot?.field;
-    pick(Math.max(0, out.data.fields.findIndex(f => f.name === (field ?? (heating ? "Temperature" : "")))));
     inspect(null);
     workspace("Results");
+    applyVolumePlot(out);
+  }
+  function applyVolumePlot(out:Run, reset=false) {
+    const example=reset ? undefined : defaultPlot(out.project);
+    const authored=example && example.display!=="Map" && example.display!=="Profile" &&
+      out.data.fields.some(f=>f.name===example.field) && (!out.data.rotor || example.display==="Deformation");
+    const plot=authored ? example : physicsPlot(out.project,out.data);
+    const previous=previousPlot.current;
+    const retained=!reset && previous?.key===physicsKey(out.project)
+      ? out.data.fields.findIndex(f=>f.name===previous.field) : -1;
     range(false);
     logarithm(false);
-    if (plot && preferred >= 0 && plot.display !== "Map" && plot.display !== "Profile") {
-      const scatteringView=plot.display==="Wavefield" && out.project.physics==="wave" && !out.project.guidedMode;
-      const currentView=mode==="Results" ? view : previousResultView.current;
-      if (scatteringView && runs.length) show(currentView);
-      else if (plot.display==="Wavefield" && !scatteringView) show("Slice");
-      else show(plot.display);
-      orient(plot.axis ?? 2);
-      move(plot.position ?? 0.5);
-      if (!runs.length) {
-        if (plot.direction) {
-          const [x,y,z] = plot.direction;
-          const scale = 2.4 / ((plot.zoom ?? 1) * Math.hypot(x,y,z));
-          const up = plot.up ?? "z";
-          rig.restore("iso", {
-            eye: { x:x*scale, y:y*scale, z:z*scale },
-            up: { x:Number(up==="x"), y:Number(up==="y"), z:Number(up==="z") },
-          });
-        } else if (plot.camera) rig.focus(plot.camera);
-        configure({...options, palette:plot.palette ?? "Auto", shellOpacity:plot.opacity,
-          ...(out.project.hardware ? {frame:false,resultGrid:false} : {}),
-          ...(out.project.windTunnel ? {seeding:{source:"boundary" as const, face:0},frame:false, resultGrid:false} : {}),
-          wavefield:out.project.physics==="wave" || out.project.physics==="scattering" ? {
-            strength:true, optical:"Intensity", cutoff:12, mid:26, opacity:78, ghost:14,
-            lineWidth:55, material:true, axis:1,
-          } : undefined,
-          overlay:new URLSearchParams(location.search).has("galleryCapture") ? plot.mesh ?? false : options.overlay, meshOpacity:plot.mesh_opacity,
-          cross:plot.cross ?? fieldDefaults.cross, density:plot.density ?? fieldDefaults.density,
-          paths:plot.paths ?? true, sliceFlow:plot.flow ?? false});
-        threshold(plot.level ?? 0.45);
-      }
-      if (plot.range && field===plot.field) {
-        lower(plot.range[0]);
-        upper(plot.range[1]);
-        range(true);
-      }
+    if(retained>=0 && previous &&
+      (previous.view!=="Deformation" || out.data.displacementNm) &&
+      (previous.view!=="Streamlines" || out.data.fields.some(f=>f.vectors))){
+      pick(retained);
+      show(previous.view);
       return;
     }
-    show(roundLayers(out.project).length && out.project.physics === "static" ? "Surface" : "Slice");
-    if (out.project.physics === "scattering") {
-      const [azimuth, elevation] = (out.project.angles ?? [0, 0, 0]).map((v) => (v * Math.PI) / 180);
-      const normal =
-        Math.abs(Math.sin(elevation)) < 0.5 ? 2 : Math.abs(Math.cos(azimuth)) > Math.abs(Math.sin(azimuth)) ? 1 : 0;
-      orient(normal);
-      if (!runs.length) rig.focus(["x", "y", "z"][normal]);
-    } else orient(["wave","fluid","solid"].includes(out.project.physics) ? 1 : 2);
-    move(0.5);
+    pick(Math.max(0,out.data.fields.findIndex(f=>f.name===plot.field)));
+    if(reset){
+      cycle(false);
+      optics.reset();
+      setVisual(current=>({...initialVisual,layers:current.layers,keys:current.keys}));
+    }
+    const propagation=metallicScattering(out.project) &&
+      out.data.fields.some(f=>f.name==="Re E scattered · pol" && f.vectors && f.imaginaryVectors);
+    const waveView=propagation || (out.project.physics==="wave" && !out.project.guidedMode);
+    show(plot.display==="Wavefield" && !waveView ? "Slice" : plot.display);
+    orient(plot.axis ?? 2);
+    move(plot.position ?? 0.5);
+    if (plot.direction) {
+      const [x,y,z] = plot.direction;
+      const scale = 2.4 / ((plot.zoom ?? 1) * Math.hypot(x,y,z));
+      const up = plot.up ?? "z";
+      rig.restore("iso", {
+        eye: { x:x*scale, y:y*scale, z:z*scale },
+        up: { x:Number(up==="x"), y:Number(up==="y"), z:Number(up==="z") },
+      });
+    } else if (plot.camera) rig.focus(plot.camera);
+    configure({...options, normal:undefined,sections:undefined,asinh:false,isolines:undefined,intervals:undefined,surfaceIntervals:undefined,
+      probeSeeds:false,seeding:undefined,
+      palette:plot.palette ?? "Auto", shellOpacity:plot.opacity,
+      ...(propagation ? {frame:false,resultGrid:false} : {}),
+      ...(out.project.hardware ? {frame:false,resultGrid:false} : {}),
+      ...(out.project.windTunnel ? {seeding:{source:"boundary" as const, face:0},frame:false, resultGrid:false} : {}),
+      wavefield:out.project.physics==="wave" || out.project.physics==="scattering" ? {
+        strength:true, optical:waveView ? "Propagation" : "Intensity", cutoff:12, mid:26, opacity:78, ghost:14,
+        lineWidth:55, material:true, axis:1,
+        ...(propagation ? {source:"scattered",cutoff:3,amplitudePercentile:99,mid:34,opacity:85,ghost:33,indexTint:true,quality:"Scientific"} : {}),
+      } : undefined,
+      overlay:new URLSearchParams(location.search).has("galleryCapture") ? plot.mesh ?? false : options.overlay, meshOpacity:plot.mesh_opacity,
+      cross:plot.cross ?? fieldDefaults.cross, density:plot.density ?? fieldDefaults.density,
+      paths:plot.paths ?? true, sliceFlow:plot.flow ?? false});
+    threshold(plot.level ?? 0.45);
+    if (plot.range) {
+      lower(plot.range[0]);
+      upper(plot.range[1]);
+      range(true);
+    }
   }
   function resizeMesh(change: (model: Volume) => void, region?: number) {
     if (!mesh) {
@@ -1213,6 +1280,7 @@ export function useVolumeWorkspace({ initial }: { initial?: { model: Volume; sta
       present, measure, warning, guidance, issues, budgetHelp, error, backgroundError, stage, scattering, activity, tab, panel
     },
     VolumeGeometry: {
+      hidden,webgl,choose,
       mode, showParameters, adding, addMenu, kinds, create, draft, regions, selected, designListener, solving, sensitivity, check,
       multi, p, axes, edit, second, current, fail, openArray, duplicate, remove, round, cornerSize,
       setCornerSize, extension, setExtension, snap
@@ -1228,6 +1296,9 @@ export function useVolumeWorkspace({ initial }: { initial?: { model: Volume; sta
       titleConfig, configs, saveConfigs, setPicking, hide, check, go
     },
     VolumeResults: {
+      onMotion: motion && !reference && (result?.rotor || modalPlayback || timeline) ? ()=>{
+        if(view!=="Deformation")show("Deformation");
+      } : undefined,
       selectMode: (number:number) => {
         const shape=run?.data.eigenmodes?.[number-1]?.shape;
         if(!run || !shape)return;
@@ -1249,6 +1320,8 @@ export function useVolumeWorkspace({ initial }: { initial?: { model: Volume; sta
       relative, pair, swipe, percent, result, wave, balance, powerNotice, displayRun, report
     },
     VolumeTools: {
+      resetPhysicsPlot:()=>run && applyVolumePlot(run,true),
+      visual,setVisual,clock,playback,timeline,setTurbineRoom,airflow,setAirflow,
       meshView, setMeshView, revealPoor, setRevealPoor, move, orient, rig,
       light, canWave:components.length>0 || !!(scattering && webgl && !reference && run?.data.fields.some(f=>f.name==="Re E total · pol" && f.imaginaryVectors)),
       mode, hasTools, presentation, current, multi, measuring, tool, measure, changeTool, snap,
@@ -1260,20 +1333,23 @@ export function useVolumeWorkspace({ initial }: { initial?: { model: Volume; sta
       supportsSampling, diagnostic, quadratic, setSampling, rawField, boxed, useLog, extent, figure
     },
     VolumeCanvas: {
+      visual,inspectorData,sceneTrack,heldAngle,rotorPlayback,modalPlayback,
+      clock,rate,exportDuration:cycleExport?clipSeconds/rate:clipSeconds,
       toggleLeft, components, tem, waveRows,
       canvas, boxed, view, cutNormal, options, axis, configure, move, position, areaTool, measuring, mode,
       wave, scattering, p, boundaries, placingProbe, faceMode, current, webgl, cad, designListener, draft,
       mesh, selected, hidden, light, tool, snap, rig, appearance, dimensionLabels,assignSurface, presentation, gridVisible,
       activeContact, scope, choose, chooseContact, setPicking, setEditingFaces, edit, menu, mark, figure,
       otherPlot, swipe, linked, result, field, useLog, probes, runId, timeline, frame, lastFrame, motion,
-      trueScale, amplification, cycling, exportIndex, setExportIndex, exportCount, setExportCount, phaseAvailable:!!imaginary || (optics.temporal && ["Slice","Clip","Surface"].includes(view)), viewing, layers, inspectionLine, setProbes, outline, selectArea,
+      trueScale, amplification, cycling, turbineRoom, airflow, stageRows, exportIndex, setExportIndex, exportCount, setExportCount, phaseAvailable:!!imaginary || (optics.temporal && ["Slice","Clip","Surface"].includes(view)), viewing, layers, inspectionLine, setProbes, outline, selectArea,
       openDrawer, traceSegment, inspect, setPlacingProbe, changeSavedRegion, drawer, isolines, refId, refTime,
       error, stage, solving, run, fieldIndex, method, companion, range, manual, lower, upper, measure,
       present, setDesignGrid, flow, fail, meshView, setMeshView
     },
     VolumeAnalysis: {
+      playback,heldAngle,setHeldAngle,spin,movingAir,rotorPlayback,modalPlayback,
       show, viewing, run, timeline, light, p, field, lastFrame, frame, seek, view, seedPlane, expanded, fieldIndex, inspectorData,
-      pick, range, logarithm, result, meshView, motion, cycling, cycle, amplification, trueScale,
+      pick, range, logarithm, result, meshView, motion, cycling, cycle, turbineRoom, setTurbineRoom, airflow, setAirflow, stageRows, setStageRows, amplification, trueScale,
       actual, imaginary, playingPhase, playPhase, phase, cutNormal, boxed, axes, axis, orient, configure,
       options, sample, move, level, threshold, levelMin, levelMax, above, drawer, openDrawer, probes, trace,
       min, max, placingProbe, setPlacingProbe, selectArea, outline, traceSegment, inspect, setBounds,
@@ -1546,6 +1622,7 @@ export function VolumeStudio(props: { initial?: { model: Volume; state?: VolumeS
           }}
         />
       </Modes>
+      <WavePlayback>
       <ResultsDock active={mode==="Results"}><section className="v-layout float-host">
         {treeOpen && <ModelTree close={()=>showTree(false)} model={draft} selected={selected} mode={mode} book={book} busy={solving} go={go}
           commit={next=>{if(next.format===3)edit(d=>{d.items=next.items;d.patterns=next.patterns})}}
@@ -1583,6 +1660,7 @@ export function VolumeStudio(props: { initial?: { model: Volume; state?: VolumeS
         />
         {docked && dock}
       </section></ResultsDock>
+      </WavePlayback>
       </div>
       {parameterDialog && <ParameterDialog model={draft} initial={selected} busy={solving}
         close={() => showParameters(false)} apply={next => replace(next)}/>}

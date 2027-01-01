@@ -3,6 +3,7 @@ category: Thermal
 description: Reduce the plate conductivity and watch the peak rise.
 kind: section
 thumbnail: thumbnail.webp
+thumbnail_motion: rotate
 thumbnail_caption: "Temperature"
 model:
   project_format_version: 2

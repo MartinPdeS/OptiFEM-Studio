@@ -7,6 +7,7 @@ description: Fully reversed elastic traction. Basquin stress-life estimate and l
   cycle damage. Material coefficients are illustrative. No mean stress correction.
 kind: volume
 thumbnail: thumbnail.webp
+thumbnail_motion: rotate
 thumbnail_caption: Cycle damage
 visualization:
   default: solution

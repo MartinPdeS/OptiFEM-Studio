@@ -1,5 +1,34 @@
 {
+  "controlChoices": {"prescribeSpeed": ["Gas driven", "Prescribed speed"]},
+  "visibleWhen": {"shaftDrag": ["prescribeSpeed", 0], "rpm": ["prescribeSpeed", 1]},
   "controls": {
+    "motorDrag": ["Speed-dependent load", "N·m·s/rad", 0.141125, 0.001, 100],
+    "loadTorque": ["Resisting torque", "N·m", 0, 0, 5000],
+    "generatorDrag": ["Generator drag at 12 m/s", "N·m·s/rad", 0.0478809, 0.001, 100],
+    "phaseCurrent": ["Phase current", "A RMS", 110, 0, 400],
+    "polePairs": ["Pole pairs", "", 4, 1, 8, true],
+    "fluxLinkage": ["PM flux linkage", "Wb", 0.095, 0.001, 0.5],
+    "phaseResistance": ["Phase resistance", "Ω", 0.018, 0.001, 0.2],
+    "coolantKelvin": ["Coolant temperature", "K", 303, 200, 500],
+    "thermalPath": ["Thermal resistance", "K/W", 0.07, 0.001, 0.5],
+    "windVelocity": ["Wind speed", "m/s", 12, 0, 30],
+    "tipRatio": ["Design tip speed ratio", "", 5, 1, 10],
+    "airMassDensity": ["Air density", "kg/m³", 1.225, 0.4, 2],
+    "featherAngle": ["Feather angle", "°", 0, 0, 85],
+    "powerFactor": ["Power coefficient", "", 0.4, 0.01, 0.59],
+    "thrustFactor": ["Thrust coefficient", "", 0.8, 0.05, 1],
+    "electrodeGap": ["Electrode gap", "µm", 8, 2, 100],
+    "biasVolts": ["Electrode voltage", "V", 60, 1, 200],
+
+    "massFlow": ["Gas mass flow", "kg/s", 8, 0.001, 1000],
+    "vaneAngle": ["Vane exit angle", "°", 54, 0, 60],
+    "swirl": ["Inlet swirl", "m/s", 260, 0, 1000],
+    "axialDrop": ["Axial speed drop", "m/s", 35, 0, 1000],
+    "exitSpeed": ["Axial exit speed", "m/s", 145, 1, 1000],
+    "prescribeSpeed": ["Rotation", "", 0, 0, 1, true],
+    "rpm": ["Shaft speed", "rpm", 9000, 0, 60000],
+    "shaftDrag": ["Shaft drag", "N·m·s/rad", 0.14, 0, 100],
+    "rotorDensity": ["Rotor density", "kg/m³", 8190, 1, 30000],
     "contactBias": ["Right contact bias", "mV", 45, -250, 250],
     "electronMobility": ["Electron mobility", "cm²/(V·s)", 1100, 0.1, 20000],
     "barrierRatio": ["Mobility ratio in layers", "", 0.04, 0.0001, 100],
@@ -145,6 +174,111 @@
       "controls": ["frequency", "sound", "pressure", "loss", "rigid", "radiating"],
       "metrics": ["Peak pressure (Pa)", "Pressure gain", "Spatial RMS amplitude (Pa)"],
       "description": "Drive the left wall of a homogeneous cavity. The right wall can radiate outgoing waves. Other walls are rigid. Enable rigid inserts to scatter waves from drawn regions. Play the steady pressure cycle or inspect the amplitude."
+    },
+    "pmDrive": {
+      "physics": "solid",
+      "adapter": "machine",
+      "title": "EV traction motor",
+      "dimension": 3,
+      "controls": [
+        "motorDrag",
+        "loadTorque",
+        "rotorDensity",
+        "phaseCurrent",
+        "polePairs",
+        "fluxLinkage",
+        "phaseResistance",
+        "coolantKelvin",
+        "thermalPath"
+      ],
+      "metrics": [
+        "Rotor speed (rpm)",
+        "Electromagnetic torque (N·m)",
+        "Shaft power (kW)",
+        "Copper loss (W)",
+        "Copper-only efficiency (%)",
+        "Winding temperature (K)",
+        "Electrical frequency (Hz)",
+        "Peak displacement (nm)",
+        "Peak von Mises (MPa)",
+        "Clamp reaction (N)"
+      ],
+      "description": "A synchronous permanent-magnet drive at zero d-axis current. Current sets torque. Shaft load and drag determine equilibrium speed. The lumped winding estimate includes copper loss only. Flux paths are illustrative."
+    },
+    "windDrive": {
+      "physics": "solid",
+      "adapter": "machine",
+      "title": "Offshore wind turbine · scale rotor",
+      "dimension": 3,
+      "controls": [
+        "rotorDensity",
+        "windVelocity",
+        "generatorDrag",
+        "tipRatio",
+        "airMassDensity",
+        "featherAngle",
+        "powerFactor",
+        "thrustFactor"
+      ],
+      "metrics": [
+        "Rotor speed (rpm)",
+        "Wind power captured (W)",
+        "Shaft torque (N·m)",
+        "Axial thrust (N)",
+        "Tip speed (m/s)",
+        "Peak displacement (nm)",
+        "Peak von Mises (MPa)",
+        "Clamp reaction (N)"
+      ],
+      "description": "A 1.2 m test rotor with twisted blades. Wind torque drives a generator with wind-dependent drag. The design tip ratio sets the torque coefficient. The wake is illustrative."
+    },
+    "mirrorDrive": {
+      "physics": "solid",
+      "adapter": "machine",
+      "title": "MEMS laser scanner",
+      "dimension": 3,
+      "controls": [
+        "biasVolts",
+        "electrodeGap",
+        "density"
+      ],
+      "metrics": [
+        "Electrode pressure (Pa)",
+        "Mirror tilt (°)",
+        "Beam deflection (°)",
+        "Estimated torsion frequency (Hz)",
+        "Peak displacement (nm)",
+        "Peak von Mises (MPa)",
+        "Clamp reaction (N)"
+      ],
+      "description": "Electrostatic pressure pulls one half of a silicon mirror on two torsion bars. Inspect the static tilt and doubled beam angle. The fixed-gap estimate omits fringing. A rigid-plate approximation estimates torsion frequency."
+    },
+    "rotation": {
+      "physics": "solid",
+      "adapter": "rotating",
+      "title": "Centrifugal loading",
+      "dimension": 3,
+      "controls": ["rpm", "rotorDensity"],
+      "metrics": ["Rotor speed (rpm)", "Polar inertia (kg·m²)", "Peak displacement (nm)", "Peak von Mises (MPa)", "Clamp reaction (N)"],
+      "description": "Rotate about the Z axis through the origin. The clamp moves with the solid. Stress and displacement are evaluated in this rotating frame."
+    },
+    "swirlDrive": {
+      "physics": "solid",
+      "adapter": "rotating",
+      "title": "Rotating machinery · inlet swirl",
+      "dimension": 3,
+      "controls": ["massFlow", "swirl", "axialDrop", "exitSpeed", "prescribeSpeed", "shaftDrag", "rpm", "rotorDensity"],
+      "metrics": ["Rotor speed (rpm)", "Gas torque (N·m)", "Gas power (kW)", "Axial thrust (N)", "Rotor inlet swirl (m/s)", "Polar inertia (kg·m²)", "Peak displacement (nm)", "Peak von Mises (MPa)", "Clamp reaction (N)"],
+      "description": "Prescribe incoming swirl and axial speed loss. Gas transfers momentum to the loaded face around the Z axis. Exhaust swirl follows blade speed."
+    },
+    "axialStage": {
+      "physics": "solid",
+      "adapter": "rotating",
+      "title": "Rotating machinery · guide vanes",
+      "dimension": 3,
+      "controls": ["massFlow", "vaneAngle", "axialDrop", "exitSpeed", "prescribeSpeed", "shaftDrag", "rpm", "rotorDensity"],
+      "metrics": ["Rotor speed (rpm)", "Gas torque (N·m)", "Gas power (kW)", "Axial thrust (N)", "Rotor inlet swirl (m/s)", "Stator volume flow (m³/s)", "Tetrahedra per stator passage", "Polar inertia (kg·m²)", "Peak displacement (nm)", "Peak von Mises (MPa)", "Clamp reaction (N)"],
+      "description": "Axial flow turns through 18 stationary vanes. A 3D potential-flow solve supplies swirl to a shaft torque balance. The rotating blades use equivalent momentum loads, without heating."
     },
     "modes": {
       "physics": "solid",

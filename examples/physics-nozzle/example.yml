@@ -8,6 +8,7 @@ description: Quasi-one-dimensional ideal air with a parabolic area profile. The 
   cross-section position.
 kind: section
 thumbnail: thumbnail.webp
+thumbnail_motion: rotate
 thumbnail_caption: Mach number
 visualization:
   default: solution

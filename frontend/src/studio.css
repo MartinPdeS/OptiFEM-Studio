@@ -1218,3 +1218,12 @@ select {
 .material-workspace .inverse fieldset { margin:16px 0; padding:16px; border:1px solid var(--line); border-radius:8px; }
 .material-workspace .inverse table { display:block; max-width:100%; overflow:auto; }
 .material-workspace .inverse button { white-space:normal; height:auto; min-height:32px; }
+
+.saved-result { display:flex; flex-direction:column; height:100dvh; font:14px system-ui,sans-serif; background:#0b1019; color:#e4ebf6; }
+.saved-result header,.saved-result footer { display:flex; align-items:center; flex-wrap:wrap; gap:14px; padding:14px 20px; background:#181d25; }
+.saved-result header a { color:#ffb268; text-decoration:none; }
+.saved-result select,.saved-result button { width:auto; max-width:100%; padding:6px 10px; background:#282f39; color:inherit; border:1px solid #444d5c; border-radius:6px; }
+.saved-result button:disabled { opacity:.45; }
+.saved-result .node-cloud { flex:1; min-height:0; overflow:hidden; }
+.saved-result footer { justify-content:space-between; font-size:13px; }
+.saved-result footer i { display:inline-block; width:110px; height:9px; border-radius:4px; }

@@ -1,3 +1,4 @@
+import {physicsPlot,physicsKey} from "./physicsPlots";
 import { ResultsDock } from "./ResultsPanel";
 import { describeFailure, focusSetting, type Guidance } from "./diagnostics";
 import { HistoryButtons } from "../vendor/scientific-studio/components";
@@ -118,7 +119,7 @@ export function usePlanarWorkspace({ actions: toolbar, initial, active, light, c
   const [seeding,setSeeding]=useState<import("./streamlines").SeedOptions>(session?.seeding ?? {});
   const [meshStyle, styleMesh] = useState<import("./MeshStyle").MeshStyle>(session?.meshStyle ?? {});
   const [smoothMap, smooth] = useState(session?.smoothMap ?? true);
-  const [mapLayers, styleLayers] = useState({interfaces:1, contours:1, contoursFirst:true});
+  const [mapLayers, styleLayers] = useState({interfaces:1, contours:1, contoursFirst:true, intervals:session?.intervals??10});
   const [contourLabels, showLabels] = useState(session?.contourLabels ?? false);
   const [scaleBar, showBar] = useState(session?.scaleBar ?? true);
   const [bounds, limits] = useState<[number, number] | null>(session?.bounds ?? null);
@@ -166,7 +167,7 @@ export function usePlanarWorkspace({ actions: toolbar, initial, active, light, c
       history:{past:edits.past,future:edits.future},plans:book.plans,
       path,
       profile,
-      contours, smoothMap, scaleBar, contourLabels,
+      contours, smoothMap, scaleBar, contourLabels, intervals:mapLayers.intervals,
       bounds,
       runs: studies.runs,
       jobs: studies.jobs,
@@ -323,7 +324,7 @@ export function usePlanarWorkspace({ actions: toolbar, initial, active, light, c
     show("result");
     probe(null);
     fitView();
-    setField(0);
+    applyMap(entry.project,entry.data);
     setScan(scan);
     panel("");
   }
@@ -406,10 +407,34 @@ export function usePlanarWorkspace({ actions: toolbar, initial, active, light, c
   const current = result?.fields[field];
   const vector = current && companionVector(result!.fields.filter(f=>f.planar),current.name);
   const timeNs = timeline ? timeline.duration * index / last : undefined;
-  const lastField = useRef<string | null>(null);
+  const lastField = useRef<{key:string;name:string} | null>(null);
   useEffect(() => {
-    if (current) lastField.current = solution?.fields[field]?.name ?? current.name;
-  }, [current]);
+    if (current && view==="result")
+      lastField.current = {key:physicsKey(p),name:solution?.fields[field]?.name ?? current.name};
+  }, [current,view,p,solution,field]);
+  function applyMap(model:Project, solved:Result, reset=false) {
+    const previous=lastField.current;
+    const retained=!reset && previous?.key===physicsKey(model)
+      ? solved.fields.findIndex(f=>f.name===previous.name) : -1;
+    if(retained>=0){
+      setField(retained);
+      return;
+    }
+    const example=reset ? undefined : defaultPlot(model);
+    const plot=example && solved.fields.some(f=>f.name===example.field) ? example : physicsPlot(model,solved);
+    setField(Math.max(0,solved.fields.findIndex(f=>f.name===plot.field)));
+    display("Map");
+    recolor(plot.palette??"Auto");
+    setLog(false);
+    limits(plot.range??null);
+    if(new URLSearchParams(location.search).has("galleryCapture")) setOverlay(plot.mesh??false);
+    if(plot.mesh_opacity!==undefined)styleMesh({meshOpacity:plot.mesh_opacity});
+    if(reset){
+      optics.reset();
+      showFlow(false);
+      arrows(!model.flow?.particles);
+    }
+  }
   const other =
     shownReference && current && p.w === shownReference.project.w && p.h === shownReference.project.h
       ? shownReference.data.fields.findIndex((f) => f.name === current.name && f.unit === current.unit)
@@ -673,25 +698,8 @@ export function usePlanarWorkspace({ actions: toolbar, initial, active, light, c
         pair(true);
       }
       data(out);
-      const plot = defaultPlot(p.name);
-      const retained = out.fields.findIndex((f) => f.name === (lastField.current || plot?.field));
-      if (!lastField.current && retained >= 0 && plot) {
-        if (new URLSearchParams(location.search).has("galleryCapture")) setOverlay(plot.mesh ?? false);
-        if (plot.mesh_opacity !== undefined) styleMesh({meshOpacity:plot.mesh_opacity});
-        recolor(plot.palette ?? "Auto");
-        limits(plot.range ?? null);
-      }
-      setField(
-        retained >= 0
-          ? retained
-          : p.flow?.wake ? Math.max(0, out.fields.findIndex(f=>f.name==="Vorticity"))
-          : p.physics.electric === "static"
-            ? Math.max(
-                0,
-                out.fields.findIndex((f) => f.name === "Electric field"),
-              )
-            : 0,
-      );
+      if(action==="solve")applyMap(p,out);
+      else setField(0);
       if (!reference) probe(null);
       if (!pin && !reference) direction(out.fields[0]?.name === "Temperature");
       select(dest);
@@ -1018,6 +1026,7 @@ export function usePlanarWorkspace({ actions: toolbar, initial, active, light, c
       failure, progress, calculate, duplicate, remove, blocked, update
     },
     PlanarTools: {
+      resetPhysicsPlot:()=>solution && applyMap(p,solution,true),
       meshStyle, styleMesh,
       dimension, node, mode, p, setDimension, message, edit, context, ids, setContext, go, duplicate,
       locked, open, remove, active, view, tools, tool, measure, setTool, snap, snapping, result,

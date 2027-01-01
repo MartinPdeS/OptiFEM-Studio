@@ -4,7 +4,8 @@ description: Choose an etch stop for a 280 nm perforated optical membrane. Compa
   with blind holes that leave a thin dielectric floor.
 kind: volume
 thumbnail: thumbnail.webp
-thumbnail_caption: Power redistribution
+thumbnail_caption: Wave propagation
+thumbnail_motion: wavefield
 model:
   project_format_version: 3
   name: Photonic crystal slab
@@ -439,7 +440,6 @@ visualization:
     solution:
       field: '|E|'
       display: Wavefield
-      line_width: 150
       axis: 2
       position: 0.54
       palette: Inferno
@@ -512,4 +512,3 @@ studies:
       x: wavelength
       second: Parameter · residual
       y: Unreturned power (%)
-thumbnail_motion: redistribution

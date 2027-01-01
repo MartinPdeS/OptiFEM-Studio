@@ -7,12 +7,13 @@ description: Engineering showcase · Inspect the standing wave between two parti
   reflectors around a dielectric load. Matched guide test, without free-space radiation.
 kind: volume
 thumbnail: thumbnail.webp
-thumbnail_caption: '|E|'
+thumbnail_caption: Wave propagation
+thumbnail_motion: wavefield
 visualization:
   default: solution
   plots:
     solution:
-      display: Slice
+      display: Wavefield
       field: '|E|'
       palette: Inferno
       axis: 1

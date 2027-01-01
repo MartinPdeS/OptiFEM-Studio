@@ -46,7 +46,7 @@ type Props = {
   profile: boolean;
   contours: boolean;
   smoothMap: boolean;
-  mapLayers?: {interfaces:number; contours:number; contoursFirst:boolean};
+  mapLayers?: {interfaces:number; contours:number; contoursFirst:boolean; intervals:number};
   contourLabels: boolean;
   scaleBar: boolean;
   materialsOnly: boolean;
@@ -517,7 +517,7 @@ export function Drawing(props: Props) {
       if (field) {
         const paintContours=()=>{
           if (props.contours && corners && high > low) {
-            const values = levels(low, high, log);
+            const values = levels(low, high, log, undefined, props.mapLayers?.intervals);
             const labels = new Map<number,Point>();
             ctx.beginPath();
             modelData.cells.forEach((tri,i)=>{
@@ -557,7 +557,7 @@ export function Drawing(props: Props) {
             ctx.strokeStyle = "rgba(16,24,39,.63)";
             ctx.lineWidth = 1;
             modelData.cells.forEach((cell, i) => {
-              const band = Math.floor(clamp(normalize(field.values[i]), 0, 0.999999) * 10);
+              const band = Math.floor(clamp(normalize(field.values[i]), 0, 0.999999) * (props.mapLayers?.intervals??10));
               cell.forEach((a, k) => {
                 const b = cell[(k + 1) % 3],
                   id = Math.min(a, b) * points.length + Math.max(a, b);

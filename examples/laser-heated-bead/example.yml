@@ -5,6 +5,7 @@ description: Convert absorbed optical power into a temperature map with fixed ou
 kind: volume
 thumbnail: thumbnail.webp
 thumbnail_surface: true
+thumbnail_motion: rotate
 thumbnail_caption: "Temperature"
 model:
   project_format_version: 3
@@ -68,7 +69,7 @@ visualization:
       mesh: true
       mesh_opacity: 0.28
       field: Temperature
-      display: Slice
+      display: Surface
       axis: 2
       position: 0.5
       camera: z

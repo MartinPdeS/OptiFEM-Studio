@@ -46,6 +46,19 @@ def application():
             pass
         await process.wait()
 
+    def worker_revision():
+        """Pair cached workers with the browser bundle and Studio solver sources."""
+        files = [_ASSETS / "app.js", *Path(__file__).parent.glob("*.py")]
+        stamps = {}
+        for path in files:
+            try:
+                info = path.stat()
+            except FileNotFoundError:
+                # A rebuild may temporarily remove an asset before replacing it.
+                continue
+            stamps[path.name] = (info.st_mtime_ns, info.st_size)
+        return stamps
+
     async def new_worker():
         return await asyncio.create_subprocess_exec(
             sys.executable, "-m", "optifem_studio.worker",
@@ -59,7 +72,8 @@ def application():
         running = True
         try:
             if os.environ.get("OPTIFEM_WARM_WORKER") == "1":
-                idle.append((await new_worker(), 0))
+                revision = await run_in_threadpool(worker_revision)
+                idle.append((await new_worker(), 0, revision))
             yield
         finally:
             running = False
@@ -67,7 +81,7 @@ def application():
             if reaping:
                 await asyncio.gather(*reaping)
             while idle:
-                process, _ = idle.pop()
+                process, _, _ = idle.pop()
                 await stop(process)
 
     app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan)
@@ -116,9 +130,10 @@ def application():
 
     @app.get("/")
     @app.get("/examples")
-    async def workspace():
+    async def workspace(request: Request):
         """Load the compiled workspace for either entry point."""
-        return FileResponse(_ASSETS / "index.html", headers={"Cache-Control": "no-store"})
+        page = "result.html" if "result" in request.query_params else "index.html"
+        return FileResponse(_ASSETS / page, headers={"Cache-Control": "no-store"})
 
     @app.get("/api/runtime")
     async def runtime():
@@ -357,10 +372,13 @@ def application():
                     await socket.send_json({"error": "Invalid JSON solver request or RAM share."})
                     return
                 async with slot(max(shares,default=40)):
-                    while idle and idle[-1][0].returncode is not None:
+                    # Never interrupt an active solve. A worker spawned before a
+                    # rebuild retains its old revision when it re-enters the pool.
+                    revision = await run_in_threadpool(worker_revision)
+                    while idle and (idle[-1][0].returncode is not None or idle[-1][2] != revision):
                         await stop(idle.pop()[0])
                     if idle:
-                        process, completed = idle.pop()
+                        process, completed, _ = idle.pop()
                     else:
                         process = await new_worker()
                         completed = 0
@@ -420,7 +438,7 @@ def application():
                         await socket.send_json({"error": "Solver worker exited unexpectedly. Check the mesh and materials."})
                     finally:
                         if recycle:
-                            idle.append((process, completed + 1))
+                            idle.append((process, completed + 1, revision))
                         else:
                             # A second disconnect may cancel this task during pipe draining.
                             cleanup = asyncio.create_task(stop(process))

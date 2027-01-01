@@ -3,9 +3,9 @@
   "thumbnail_colorbar": false,
   "motion": "timeline",
   "images": {
-    "thumbnail.webp": "8004f76adf7b2fc979effbadd06bd480b34e241bfe924c5d408bb1e876feb943",
-    "time.webp": "7bdd422dc3f221224d311531f1a60aa6c81578b338ec0a4573ac0f1dc5c46669",
-    "geometry.webp": "93baafc145ea33391987a86d75eea4e381d17bb418f8078cc21c8cddb4509be7",
-    "mesh.webp": "dc34b71d21aabb58652e622c1d92058778a65a66203e52bc053b8458638bee7c"
+    "thumbnail.webp": "ff3a0ea477f8d6a11f381c55b703cb866eac93d32d5fa9b61ae50af9e9fbb318",
+    "time.webp": "6276458b3c2038684715a3a6630c75f4c15d61b7cfdf9d555b598ce96d40844e",
+    "geometry.webp": "4d698998d39a89833c2880a87e099d14d14396b4ef7d1f466a657bf121227f9d",
+    "mesh.webp": "716a03b42cf572c1eea11b993101b192e2cd33bc46fbb56b2f299c5306e00bc9"
   }
 }

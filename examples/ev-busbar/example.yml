@@ -4,6 +4,7 @@ description: Trace current between opposite lugs of a scaled battery interconnec
   eight parallel welded tabs and inspect crowding at the takeoff.
 kind: volume
 thumbnail: thumbnail.webp
+thumbnail_motion: rotate
 thumbnail_caption: Current density
 model:
   project_format_version: 3

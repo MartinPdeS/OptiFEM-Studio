@@ -1,0 +1,123 @@
+name: EV traction motor
+schema_version: 2
+catalog_order: 494
+new: true
+category: Mechanics
+description: A synchronous permanent-magnet drive at zero d-axis current. Current sets torque. Shaft load and drag
+  determine equilibrium speed. The lumped winding estimate includes
+  copper loss only. Flux paths are illustrative.
+kind: volume
+thumbnail: thumbnail.webp
+thumbnail_caption: Displacement
+visualization:
+  default: solution
+  plots:
+    solution:
+      field: Displacement
+      palette: Marine
+      display: Deformation
+      axis: 1
+      position: 0.5
+      direction:
+      - 0.9
+      - -1.15
+      - 1.42
+      up: y
+      zoom: 0.73
+      deformation_scale: 500
+      mesh: false
+validation:
+  finite_fields: true
+  required_fields:
+  - Displacement
+  metrics:
+  - name: Shaft power (kW)
+    expected: 55.713752044505924
+    tolerance: 0.055713752044505925
+  - name: Peak displacement (nm)
+    expected: 1206.3526434594278
+    tolerance: 1.2063526434594278
+model:
+  project_format_version: 3
+  name: EV traction motor
+  size_micrometers:
+  - 140000
+  - 140000
+  - 80000
+  grid:
+  - 10
+  - 10
+  - 10
+  physics: solid
+  background_material:
+    refractive_index: 1
+    loss: 0
+    thermal_conductivity: 1.4
+    volumetric_heat_source: 0
+    electrical_conductivity: 1
+    relative_permittivity: 1
+  items: []
+  voltage: 2
+  electrodes: x
+  sink: z_min
+  temperature: 293.15
+  absorbing_layer: 0
+  wavelength_micrometers: 1
+  solid:
+    young: 205
+    poisson: 0.29
+    contrast: 1
+    clamp: y_min
+    face: z_min
+    traction: 0
+    stop: null
+    gap: 0.3
+    penalty: 50
+    steps: 2
+  analysis:
+    kind: pmDrive
+    options:
+      motor_drag: 0.141125
+      load_torque: 0
+      rotor_density: 7650
+      phase_current: 110
+      pole_pairs: 4
+      flux_linkage: 0.095
+      phase_resistance: 0.018
+      coolant_kelvin: 303
+      thermal_path: 0.07
+  hardware_design: tractioncore
+studies:
+- id: tractioncore-sweep
+  hint: At fixed shaft drag, compare linear torque gain and quadratic winding loss.
+  plan:
+    version: 1
+    title: Traction torque and winding loss
+    method: Sweep
+    axes:
+    - key: Phase current
+      low: 20
+      high: 180
+      count: 11
+      spacing: Linear
+    metric: Electromagnetic torque (N·m)
+    monitors:
+    - Copper loss (W)
+    - Winding temperature (K)
+    goal: Minimize
+    target: 0
+    constraint: ''
+    direction: ≤
+    limit: 35000
+    seed: 42
+    draws: 12
+    plots:
+    - kind: Line
+      x: Phase current
+      y: Electromagnetic torque (N·m)
+    - kind: Line
+      x: Phase current
+      y: Copper loss (W)
+    layout: Grid
+  order: 495
+thumbnail_motion: rotate

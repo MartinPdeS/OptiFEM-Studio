@@ -127,7 +127,7 @@ visualization:
   plots:
     solution:
       field: Temperature
-      display: Slice
+      display: Surface
       axis: 1
       position: 0.5
       palette: Inferno

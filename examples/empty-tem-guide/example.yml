@@ -3,7 +3,8 @@ category: Maxwell
 description: Check transmission through a uniform guide before adding a scatterer.
 kind: volume
 thumbnail: thumbnail.webp
-thumbnail_caption: "|E|"
+thumbnail_caption: Wave propagation
+thumbnail_motion: wavefield
 model:
   project_format_version: 3
   name: Empty TEM guide
@@ -38,7 +39,7 @@ visualization:
   plots:
     solution:
       field: '|E|'
-      display: Clip
+      display: Wavefield
       axis: 1
       position: 0.4
       palette: Auto

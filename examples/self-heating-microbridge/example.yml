@@ -3,6 +3,7 @@ category: Coupled
 description: Drive a narrow resistive neck and test how self-heating changes the power.
 kind: volume
 thumbnail: thumbnail.webp
+thumbnail_motion: rotate
 thumbnail_caption: "Temperature"
 model:
   project_format_version: 3

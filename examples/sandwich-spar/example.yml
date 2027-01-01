@@ -4,6 +4,7 @@ description: Compress a foam core between stiff face sheets with twin side webs.
   how the reinforcement stiffness changes axial shortening and load transfer.
 kind: volume
 thumbnail: thumbnail.webp
+thumbnail_motion: rotate
 thumbnail_caption: Displacement
 model:
   project_format_version: 3

@@ -4,6 +4,7 @@ description: Compress a five-by-five re-entrant honeycomb. Track the inward moti
   the outer rows as the inclined ligaments steepen.
 kind: volume
 thumbnail: thumbnail.webp
+thumbnail_motion: rotate
 thumbnail_caption: Displacement
 model:
   project_format_version: 3

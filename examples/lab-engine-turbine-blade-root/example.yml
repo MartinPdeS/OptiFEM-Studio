@@ -7,6 +7,7 @@ description: Engineering showcase · Pull a tapered blade with a fir-tree root u
   an equivalent tip traction. Scaled extruded section.
 kind: volume
 thumbnail: thumbnail.webp
+thumbnail_motion: rotate
 thumbnail_caption: Displacement
 visualization:
   default: solution

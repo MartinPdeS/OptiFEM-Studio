@@ -1,3 +1,4 @@
+import {brickMaxima} from "./volume";
 import * as T from "three";
 import { fraction } from "./scale";
 
@@ -13,6 +14,7 @@ export type Layer =
       type: "surface";
       points: Vec[];
       triangles: number[][];
+      indexed?: boolean;
       intensity?: number[];
       perCell?: boolean;
       relief?: boolean;
@@ -24,7 +26,7 @@ export type Layer =
       name?: string;
       meta?: number;
     }
-  | { type: "volume"; quadrature?: Float32Array; samples: Float32Array; dimensions: Vec; scale: Scale; threshold: number; transfer?: Vec; extinction?: number; plane?: [number,number,number,number] };
+  | { type: "volume"; skipEmpty?:boolean; gradient?:number; quadrature?: Float32Array; samples: Float32Array; dimensions: Vec; scale: Scale; threshold: number; transfer?: Vec; extinction?: number; plane?: [number,number,number,number] };
 
 export function ramp(stops: Scale["stops"], t: number) {
   const i = stops.findIndex(([u]) => u >= t);
@@ -39,6 +41,8 @@ const mapShader = `
  uniform float low,high,scaleFactor;
  uniform bool logarithmic;
  uniform sampler2D palette;
+ uniform vec4 sections[6],clipBall;
+ uniform int sectionCount;
  vec3 shade(float value){
   float t=high>low?(value-low)/(high-low):.5;
   float floorValue=max(low,high*1.e-6);
@@ -51,7 +55,10 @@ const mapShader = `
 `;
 const rayShader = `
  precision highp sampler3D;
- uniform sampler3D field;
+ uniform sampler3D field,bricks;
+ uniform bool skipEmpty,customCurve;
+ uniform float gradientStrength;
+ uniform sampler2D curve;
  uniform sampler2D opaqueDepth;
  uniform bool depthEnabled;
  uniform vec2 depthSize;
@@ -85,6 +92,21 @@ const rayShader = `
   float rate=dot(direction,cutPlane.xyz);
   if(rate<0.)lengthInside=min(lengthInside,-entry/rate);
   float begin=entry<0. && rate>0.?-entry/rate:0.;
+  for(int plane=0;plane<6;plane++){
+    if(plane>=sectionCount)break;
+    float offset=dot(sections[plane],vec4(local,1.));
+    float slope=dot(direction,sections[plane].xyz);
+    if(abs(slope)<1.e-12){if(offset<0.)discard;}
+    else if(slope<0.)lengthInside=min(lengthInside,-offset/slope);
+    else begin=max(begin,-offset/slope);
+  }
+  if(clipBall.w>0.){
+    vec3 q=local-clipBall.xyz;
+    float b=dot(q,direction);
+    float disc=b*b-dot(q,q)+clipBall.w*clipBall.w;
+    if(disc<0.)discard;
+    begin=max(begin,-b-sqrt(disc));lengthInside=min(lengthInside,-b+sqrt(disc));
+  }
   if(lengthInside<=begin || (entry<0. && rate<=0.))discard;
   vec3 dims=vec3(textureSize(field,0));
   vec4 sum=vec4(0.);
@@ -97,6 +119,28 @@ const rayShader = `
     vec3 p=start+stepDir*(distanceAlong+.5*ds);
     if(dot(cutPlane,vec4((p-.5)*span,1.))<0.){ distanceAlong+=ds; continue; }
     vec3 uv=(p*(dims-1.)+.5)/dims;
+    // Advance only by whole sample strides so interpolation stays aligned.
+    // Do not skip adaptive half-steps at steep optical transitions.
+    bool complexGrid = opticalMode==2 || opticalMode==3;
+    if(skipEmpty && (opticalMode==0 || (complexGrid && previous<.079*gain && threshold>0.))){
+      vec3 voxel=clamp(p,0.,1.)*(dims-1.);
+      ivec3 cell=ivec3(floor(voxel/8.));
+      float bound=texelFetch(bricks,cell,0).r;
+      float limit=complexGrid ? min(threshold*.99999,.079*gain) : threshold;
+      if(bound<limit){
+        vec3 velocity=stepDir*(dims-1.);
+        vec3 edge=(vec3(cell)+step(vec3(0.),velocity))*8.;
+        vec3 delta=mix(vec3(1.e30),(edge-voxel)/(velocity+vec3(1.e-30)),greaterThan(abs(velocity),vec3(1.e-15)));
+        float jump=min(delta.x,min(delta.y,delta.z));
+        // Leave one sample in the brick to seed the next gradient test.
+        float count=floor(jump/stride);
+        if(!complexGrid || count>=2.){
+          distanceAlong+=stride*max(1.,count-(complexGrid?1.:0.));
+          if(complexGrid) previous=0.;
+          continue;
+        }
+      }
+    }
     float v=texture(field,uv).r;
     float colorValue=v;
     if(opticalMode==2 || opticalMode==3){
@@ -130,10 +174,18 @@ const rayShader = `
       colorValue=fraction*high;
     }
     float weight=fraction<.5 ? mix(transfer.x,transfer.y,2.*fraction) : mix(transfer.y,transfer.z,2.*fraction-1.);
+    if(customCurve)weight=texture2D(curve,vec2((fraction*255.+.5)/256.,.5)).r;
     float density=extinction>=0. ? extinction*max(v,0.) :
       8.*weight/(opticalMode>0 ? max(min(span.x,min(span.y,span.z)),.18*max(span.x,max(span.y,span.z))) : max(span.x,max(span.y,span.z)));
     float alpha=1.-exp(-density*ds);
     vec3 rgb=shade(colorValue);
+    if(gradientStrength>0.){
+      vec3 h=1./dims;
+      vec3 g=vec3(texture(field,uv+vec3(h.x,0,0)).r-texture(field,uv-vec3(h.x,0,0)).r,
+        texture(field,uv+vec3(0,h.y,0)).r-texture(field,uv-vec3(0,h.y,0)).r,
+        texture(field,uv+vec3(0,0,h.z)).r-texture(field,uv-vec3(0,0,h.z)).r)*(dims-1.)/span;
+      if(length(g)>0.)rgb*=mix(1.,.35+.65*abs(dot(normalize(g),direction)),gradientStrength);
+    }
     if(opticalMode==2){
       rgb*=mix(1.,sqrt(clamp(v/gain,0.,1.)),brightness);
       if(fronts>0.){
@@ -235,12 +287,29 @@ export function buildLayer(layer: Layer | PackedLayer, domain: Vec, linearFloat:
     );
   }
   if (layer.type === "surface") {
-    const count = layer.triangles.length * 3;
+    const shared = layer.indexed && !layer.perCell && !layer.facecolor;
+    const count = shared ? layer.points.length : layer.triangles.length * 3;
     const positions = new Float32Array(count * 3);
     const samples = layer.intensity && new Float32Array(count);
     const colors = !layer.scale && (layer.facecolor || layer.vertexcolor) ? new Float32Array(count * 3) : undefined;
     const tint = new T.Color();
-    layer.triangles.forEach((face, i) => {
+    if(shared){
+      const ids = count>65535 ? new Uint32Array(3*layer.triangles.length) : new Uint16Array(3*layer.triangles.length);
+      layer.triangles.forEach((face,i)=>{
+        // Additional entries are FEM region and boundary tags.
+        for(let k=0;k<3;k++){
+          const j=face[k];
+          if(!Number.isInteger(j)||j<0||j>=count)throw RangeError("Invalid surface triangle");
+          ids[3*i+k]=j;
+        }
+      });
+      geometry.setIndex(new T.BufferAttribute(ids,1));
+      layer.points.forEach((point,i)=>{
+        positions.set(point,i*3);
+        if(samples)samples[i]=layer.intensity![i];
+        if(colors)tint.set(layer.vertexcolor![i]).toArray(colors,i*3);
+      });
+    }else layer.triangles.forEach((face, i) => {
       for (let k = 0; k < 3; k++) {
         const j = face[k], offset = i * 3 + k;
         positions.set(layer.points[j], offset * 3);
@@ -286,6 +355,12 @@ export function buildLayer(layer: Layer | PackedLayer, domain: Vec, linearFloat:
     texture.magFilter = texture.minFilter = linearFloat ? T.LinearFilter : T.NearestFilter;
     texture.needsUpdate = true;
   }
+  const grid = volume && (layer.skipEmpty ?? (!layer.quadrature && layer.samples.length >= 128**3 && layer.threshold > 0))
+    ? brickMaxima(layer.samples, layer.dimensions, layer.quadrature) : null;
+  const bricks=grid?new T.Data3DTexture(grid.maxima,...grid.shape):null;
+  if(bricks){bricks.format=T.RedFormat;bricks.type=T.FloatType;bricks.needsUpdate=true}
+  const curve=volume?new T.DataTexture(new Uint8Array(256),256,1,T.RedFormat):null;
+  if(curve){curve.minFilter=curve.magFilter=T.LinearFilter;curve.needsUpdate=true}
   const alpha = layer.type === "surface" ? layer.opacity ?? 1 : 1;
   const material = new T.ShaderMaterial({
     side: volume ? T.FrontSide : T.DoubleSide,
@@ -295,6 +370,8 @@ export function buildLayer(layer: Layer | PackedLayer, domain: Vec, linearFloat:
     polygonOffsetFactor: 1,
     polygonOffsetUnits: 1,
     uniforms: {
+      sections:{value:Array.from({length:6},()=>new T.Vector4())},
+      sectionCount:{value:0},clipBall:{value:new T.Vector4(0,0,0,0)},
       surfaceAlpha: { value: alpha },
       relief: { value: layer.type === "surface" && !!layer.relief },
       palette: { value: palette },
@@ -304,6 +381,9 @@ export function buildLayer(layer: Layer | PackedLayer, domain: Vec, linearFloat:
       scaleFactor: { value: layer.scale!.scaleFactor??0 },
       span: { value: new T.Vector3(...domain) },
       field: { value: field },
+      bricks:{value:bricks??field},skipEmpty:{value:!!bricks},
+      gradientStrength:{value:volume?Math.max(0,Math.min(1,layer.gradient??0)):0},
+      curve:{value:curve},customCurve:{value:false},
       quadrature: { value: quadrature ?? field },
       fronts:{value:0}, brightness:{value:0}, opticalMode: { value: 0 }, raySteps: { value: 128 },
       angle: { value: 0 }, gain: { value: max }, decibels: { value: 0 }, glow: { value: 0 },
@@ -314,12 +394,17 @@ export function buildLayer(layer: Layer | PackedLayer, domain: Vec, linearFloat:
     },
     vertexShader: volume
       ? `varying vec3 local;void main(){local=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`
-      : `attribute float scalar;varying vec3 eyePosition;varying float value;void main(){eyePosition=(modelViewMatrix*vec4(position,1.)).xyz;value=scalar;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+      : `attribute float scalar;varying vec3 eyePosition,localPoint;varying float value;void main(){localPoint=position;eyePosition=(modelViewMatrix*vec4(position,1.)).xyz;value=scalar;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
     fragmentShader:
       mapShader +
       (volume
         ? rayShader
-        : `varying vec3 eyePosition;uniform bool relief;uniform float surfaceAlpha;varying float value;void main(){
+        : `varying vec3 eyePosition,localPoint;uniform bool relief;uniform float surfaceAlpha;varying float value;void main(){
+    for(int i=0;i<6;i++){
+      if(i>=sectionCount)break;
+      if(dot(sections[i],vec4(localPoint,1.))<0.)discard;
+    }
+    if(clipBall.w>0.&&distance(localPoint,clipBall.xyz)>clipBall.w)discard;
     vec3 rgb=shade(value);
     if(relief){
        vec3 n=normalize(cross(dFdx(eyePosition),dFdy(eyePosition)));
@@ -332,6 +417,7 @@ export function buildLayer(layer: Layer | PackedLayer, domain: Vec, linearFloat:
   material.userData.volume=volume;
   material.addEventListener("dispose", () => {
     palette.dispose();
+    bricks?.dispose();curve?.dispose();
     field?.dispose();
     quadrature?.dispose();
   });

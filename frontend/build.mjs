@@ -6,8 +6,9 @@ const demoTests = process.argv.includes("--demo-tests");
 if (demoTests && !process.env.STUDIO_OUT) throw Error("Demo tests require a temporary output directory.");
 const { outputFiles } = await build({
   write: false,
-  entryPoints: ["src/app.tsx", "src/flowWorker.ts","src/fieldWorker.ts","src/differenceWorker.ts"],
+  entryPoints: ["src/app.tsx", "src/resultViewer.tsx", "src/flowWorker.ts","src/fieldWorker.ts","src/differenceWorker.ts"],
   bundle: true,
+  loader: {".svg":"dataurl"},
   minify: true,
   legalComments: "inline",
   outdir,
@@ -22,6 +23,7 @@ const notices = ["gifenc", "mp4-muxer", "react", "react-dom", "scheduler", "luci
 for (const file of [
   ...outputFiles,
   { path: outdir + "/NOTICE.txt", contents: notices },
+  { path: outdir + "/result.html", contents: readFileSync("index.html", "utf8").replace("/assets/app.js", "/assets/resultViewer.js") },
   { path: outdir + "/index.html", contents: readFileSync("index.html") },
 ]) {
   const pending = file.path + "." + process.pid + ".tmp";

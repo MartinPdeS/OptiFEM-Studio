@@ -1,5 +1,5 @@
 import {fittedDomain} from "./solid";
-import { analyses, controls } from "./physicsRegistry";
+import { machineModel, activeControls, isRotating, analyses, controls } from "./physicsRegistry";
 import { studyScale, studyLabels } from "./studyScale";
 import studyLimits from "../../optifem_studio/limits.json";
 import {openArchive, runtime} from "./archive";
@@ -191,14 +191,14 @@ export function Experiment({ close, ...props }: LabProps & { close: () => void }
 export function studyInputs(base: Model) {
   const analysis=base.analysis;
   if (analysis) {
-    const inputs=analyses[analysis.kind].controls.flatMap((id):Axis[]=>{
+    const inputs=activeControls(analysis).flatMap((id):Axis[]=>{
       const [key,unit,initial,,,integer]=controls[id];
       if(integer)return [];
       return [{key,unit,value:analysis.options[id]??initial,set:(p,n)=>{p.analysis!.options[id]=n}}];
     });
     if(base.format===3 && base.physics==="solid"){
       inputs.push({key:"Young modulus",unit:"GPa",value:base.solid!.young,set:(p,v)=>{if(p.format===3)p.solid!.young=v}});
-      if(analysis.kind!=="modes" && analysis.kind!=="piezo") inputs.push({key:"Traction",unit:"MPa",value:base.solid!.traction,set:(p,v)=>{if(p.format===3)p.solid!.traction=v}});
+      if(!machineModel(analysis) && !isRotating(analysis) && analysis.kind!=="modes" && analysis.kind!=="piezo") inputs.push({key:"Traction",unit:"MPa",value:base.solid!.traction,set:(p,v)=>{if(p.format===3)p.solid!.traction=v}});
     }
     return inputs;
   }

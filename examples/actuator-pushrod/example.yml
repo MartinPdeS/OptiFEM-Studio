@@ -5,6 +5,7 @@ description: Compress a polymer actuator rod with a stiff central spine and two 
   drive band.
 kind: volume
 thumbnail: thumbnail.webp
+thumbnail_motion: rotate
 thumbnail_caption: Displacement
 model:
   project_format_version: 3

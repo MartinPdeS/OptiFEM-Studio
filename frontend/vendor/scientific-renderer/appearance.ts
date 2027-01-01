@@ -1,3 +1,4 @@
+import {hasIndex} from "./spatial";
 import * as T from "three";
 
 export const appearance = {style:"Engineering", quality:"Automatic", labels:"X-ray", edges:true,
@@ -21,7 +22,7 @@ export function positionLabel(camera:T.Camera, at:T.Vector3, node:HTMLElement, s
   if(projected.z < -1 || projected.z > 1){node.hidden=true;return}
   // Bound CPU picking work during navigation on large meshes.
   let vertices=0;
-  for(const s of surfaces)if(s instanceof T.Mesh)vertices+=s.geometry.index?.count??s.geometry.attributes.position?.count??0;
+  for(const s of surfaces)if(s instanceof T.Mesh&&!hasIndex(s))vertices+=s.geometry.index?.count??s.geometry.attributes.position?.count??0;
   if(vertices>300000)return;
   const ray=new T.Raycaster();
   ray.setFromCamera(new T.Vector2(projected.x,projected.y),camera);

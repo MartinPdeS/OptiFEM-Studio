@@ -3,6 +3,7 @@ category: Maxwell
 description: Illuminate a finite cylinder from the side in free space.
 kind: volume
 thumbnail: thumbnail.webp
+thumbnail_motion: rotate
 thumbnail_caption: "|E scattered|"
 model:
   project_format_version: 3

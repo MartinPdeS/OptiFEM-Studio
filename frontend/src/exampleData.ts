@@ -1,3 +1,6 @@
+import { physicsKey } from "./physicsPlots";
+import type { Project } from "./model";
+import type { Volume } from "./solid";
 import type { Palette } from "./fieldScale";
 import type { Plan } from "./studyPlan";
 export type ExamplePlot = {
@@ -49,12 +52,24 @@ exampleData.sort((a, b) => a.catalog_order - b.catalog_order);
 export function loadExample(name: string, kind: string): unknown {
   const entry = exampleData.find((item) => item.name === name && item.kind === kind);
   if (!entry) throw Error("Unknown example: " + name);
-  return structuredClone(entry.model);
+  const model = structuredClone(entry.model) as {ramPercent?:number};
+  if (kind!=="guided") applyPreviewResources(model);
+  return model;
 }
 
-export function defaultPlot(name: string) {
-  const view = exampleData.find((item) => item.name === name)?.visualization;
-  return view?.plots[view.default];
+export function applyPreviewResources(model:{ramPercent?:number}) {
+  if (typeof location==="undefined") return;
+  const params = new URLSearchParams(location.search);
+  const share = Number(params.get("previewRam"));
+  if (params.has("galleryCapture") && Number.isInteger(share) && share>=5 && share<=80)
+    model.ramPercent ??= share;
+}
+
+export function defaultPlot(model: Project | Volume) {
+  const entry = exampleData.find(item => item.name === model.name);
+  const original = entry?.model as Project | Volume | undefined;
+  if (!entry || original?.format !== model.format || physicsKey(original) !== physicsKey(model)) return;
+  return entry.visualization.plots[entry.visualization.default];
 }
 
 export function attachedStudies(model: Plan["source"]): Plan[] {

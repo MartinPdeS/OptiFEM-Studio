@@ -7,6 +7,7 @@ description: Measure thermal drift of a 14-groove aluminium horn under uniform h
   with a cooled, fixed flange.
 kind: volume
 thumbnail: thumbnail.webp
+thumbnail_motion: rotate
 thumbnail_caption: Displacement
 visualization:
   default: solution

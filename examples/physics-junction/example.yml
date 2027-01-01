@@ -8,6 +8,7 @@ description: Draw n-type regions in a p-type silicon background. Boltzmann elect
   bias.
 kind: section
 thumbnail: thumbnail.webp
+thumbnail_motion: rotate
 thumbnail_caption: Electric field
 visualization:
   default: solution

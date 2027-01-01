@@ -3,6 +3,7 @@ category: Coupled
 description: Locate Joule heating where a conducting bridge narrows.
 kind: section
 thumbnail: thumbnail.webp
+thumbnail_motion: rotate
 thumbnail_caption: "Temperature"
 model:
   project_format_version: 2

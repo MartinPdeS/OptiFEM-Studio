@@ -4,8 +4,8 @@ description: Design a four-layer crossed-bar reflector for a fibre-optic test fi
   stack that returns 60% of incident power across five wavelengths.
 kind: volume
 thumbnail: thumbnail.webp
-thumbnail_motion: redistribution
-thumbnail_caption: Power redistribution
+thumbnail_caption: Wave propagation
+thumbnail_motion: wavefield
 model:
   project_format_version: 3
   name: Photonic crystal woodpile
@@ -421,7 +421,6 @@ visualization:
     solution:
       field: '|E|'
       display: Wavefield
-      line_width: 150
       axis: 1
       position: 0.5
       palette: Inferno

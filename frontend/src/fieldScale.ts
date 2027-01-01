@@ -20,11 +20,13 @@ export function automaticPalette(name: string, signed: boolean): Palette {
 
 export { fraction } from "../vendor/scientific-renderer";
 
-export function levels(low: number, high: number, log: boolean, factor?:number) {
+export const contourIntervals = [5, 10, 15, 20, 30];
+
+export function levels(low: number, high: number, log: boolean, factor?:number, intervals=10) {
   const floor = Math.max(low, high * 1e-6);
   if (!(high > low)) return [];
-  return Array.from({ length: 9 }, (_, i) => {
-    const t = (i + 1) / 10;
+  return Array.from({ length: intervals-1 }, (_, i) => {
+    const t = (i + 1) / intervals;
     if(factor) return factor*Math.sinh((1-t)*Math.asinh(low/factor)+t*Math.asinh(high/factor));
     return log && floor > 0 ? floor * (high / floor) ** t : low + t * (high - low);
   });

@@ -1,3 +1,5 @@
+import { ContourIntervals } from "./ContourIntervals";
+import { RotateCcw } from "lucide-react";
 import { ResultSlot } from "./ResultsPanel";
 import { LayerControl } from "../vendor/scientific-studio/views";
 import { FieldViews, GeometryButton } from "../vendor/scientific-studio/components";
@@ -140,9 +142,12 @@ export function PlanarTools({ state }: { state: Props }) {
         )
       )}
     </div></ResultSlot>
+    {active && view==="result" && current && !compare && <ResultSlot name="appearance">
+      <button type="button" className="plot-reset" onClick={state.resetPhysicsPlot}
+        data-help="Show the recommended field and color scale for this physics."><RotateCcw size={14}/>Physics defaults</button>
+    </ResultSlot>}
     {active && view === "result" && current && !alternate && (
       <ResultSlot name="appearance"><div id="plot-settings">
-
         {overlay && <MeshStyleEditor planar value={state.meshStyle} change={state.styleMesh}/>}
         {vector && <Options label="Flow style" caption="Flow style" value={texture?"texture":"lines"} onPick={v=>{setTexture(v==="texture");if(v==="lines") arrows(false);showFlow(true)}}>
           <option value="lines">Lines</option><option value="texture">Texture</option>
@@ -185,6 +190,7 @@ export function PlanarTools({ state }: { state: Props }) {
               opacityLabel="Interface opacity" opacity={mapLayers.interfaces} fade={interfaces=>styleLayers({...mapLayers,interfaces})}/>
             <LayerControl label={smoothMap?"Isolines":"Cell contours"} visible={contours} toggle={contour}
               opacityLabel="Contour opacity" opacity={mapLayers.contours} fade={contours=>styleLayers({...mapLayers,contours})}>
+              <ContourIntervals value={mapLayers.intervals} change={intervals=>styleLayers({...mapLayers,intervals})}/>
               {smoothMap && <Check label="Label isolines" value={contourLabels} onChange={showLabels}/>}
             </LayerControl>
             {outlines && contours && <label>On top<select value={mapLayers.contoursFirst?"interfaces":"contours"}

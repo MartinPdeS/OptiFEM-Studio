@@ -4,6 +4,7 @@ description: A III–V ridge sits above a silicon guide. Vary the oxide bond gap
   the two supermodes concentrate.
 kind: section
 thumbnail: thumbnail.webp
+thumbnail_motion: rotate
 thumbnail_caption: Mode 1 · |E|²
 model:
   project_format_version: 2

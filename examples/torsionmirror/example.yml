@@ -1,0 +1,117 @@
+name: MEMS laser scanner
+schema_version: 2
+catalog_order: 496
+new: true
+category: Mechanics
+description: Electrostatic pressure pulls one half of a silicon mirror on two torsion
+  bars. Inspect the static tilt and doubled beam angle. The fixed-gap estimate omits
+  fringing. A rigid-plate approximation estimates torsion frequency.
+kind: volume
+thumbnail: thumbnail.webp
+thumbnail_caption: Displacement
+visualization:
+  default: solution
+  plots:
+    solution:
+      field: Displacement
+      palette: Marine
+      display: Deformation
+      axis: 1
+      position: 0.5
+      direction:
+      - 0.67
+      - -1.4
+      - 1.32
+      up: z
+      zoom: 0.93
+      deformation_scale: 2200
+      mesh: false
+validation:
+  finite_fields: true
+  required_fields:
+  - Displacement
+  metrics:
+  - name: Mirror tilt (°)
+    expected: 0.001199412272825991
+    tolerance: 1.199412272825991e-06
+  - name: Peak displacement (nm)
+    expected: 27.662011998374325
+    tolerance: 0.027662011998374324
+model:
+  project_format_version: 3
+  name: MEMS laser scanner
+  size_micrometers:
+  - 3000
+  - 1500
+  - 50
+  grid:
+  - 10
+  - 10
+  - 10
+  physics: solid
+  background_material:
+    refractive_index: 1
+    loss: 0
+    thermal_conductivity: 1.4
+    volumetric_heat_source: 0
+    electrical_conductivity: 1
+    relative_permittivity: 1
+  items: []
+  voltage: 2
+  electrodes: x
+  sink: z_min
+  temperature: 293.15
+  absorbing_layer: 0
+  wavelength_micrometers: 1
+  solid:
+    young: 169
+    poisson: 0.22
+    contrast: 1
+    clamp: y_min
+    face: z_min
+    traction: 0
+    stop: null
+    gap: 0.3
+    penalty: 50
+    steps: 2
+  analysis:
+    kind: mirrorDrive
+    options:
+      bias_volts: 60
+      electrode_gap: 8
+      density: 2330
+  hardware_design: torsionmirror
+studies:
+- id: torsionmirror-sweep
+  hint: Compare beam deflection with plate travel as the electrode voltage rises.
+  plan:
+    version: 1
+    title: Voltage and laser steering
+    method: Sweep
+    axes:
+    - key: Electrode voltage
+      low: 10
+      high: 100
+      count: 11
+      spacing: Linear
+    metric: Beam deflection (°)
+    monitors:
+    - Peak displacement (nm)
+    - Mirror tilt (°)
+    goal: Minimize
+    target: 0
+    constraint: ''
+    direction: ≤
+    limit: 35000
+    seed: 42
+    draws: 12
+    plots:
+    - kind: Line
+      x: Electrode voltage
+      y: Beam deflection (°)
+    - kind: Line
+      x: Electrode voltage
+      y: Peak displacement (nm)
+    layout: Grid
+  order: 496
+thumbnail_motion: rotate

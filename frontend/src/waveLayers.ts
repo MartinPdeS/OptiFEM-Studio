@@ -75,6 +75,7 @@ export type WaveSettings = {
   material?: boolean;
   indexTint?: boolean;
   maximum?: number;
+  amplitudePercentile?: number;
   component?: string;
   strength?: boolean;
   scattering?: boolean;
@@ -107,6 +108,7 @@ export function validWaveSettings(value: WaveSettings) {
     (value.axis === undefined || [0, 1, 2].includes(value.axis)) &&
     (value.seeds === undefined || ["domain", "plane", "boundary", "power", "point"].includes(value.seeds)) &&
     (value.flowColor === undefined || ["plain", "direction", "power"].includes(value.flowColor)) &&
+    (value.amplitudePercentile === undefined || [95,99,99.9,100].includes(value.amplitudePercentile)) &&
     (value.maximum === undefined || (Number.isFinite(value.maximum) && value.maximum > 0)) &&
     [
       value.low,
@@ -251,4 +253,15 @@ export function apertureArea(points: Vec[], start: Vec, end: Vec, axis: number) 
     twice += (a[u] - p[u]) * (b[v] - p[v]) - (b[u] - p[u]) * (a[v] - p[v]);
   }
   return Math.abs(twice) / 2;
+}
+
+// A phasor magnitude does not change while scrubbing the phase. Compute
+// display limits on the same grid as the ray marcher without altering it.
+export function propagationLimit(real: Float32Array, imag: Float32Array, peak: number, percentile: number) {
+  if (percentile === 100 || !real.length) return peak;
+  const amplitude = new Float32Array(real.length);
+  for (let i=0; i<real.length; i++) amplitude[i]=Math.hypot(real[i],imag[i]);
+  amplitude.sort();
+  const limit=amplitude[Math.ceil(amplitude.length*percentile/100)-1];
+  return limit>0 ? Math.min(peak,limit) : peak;
 }

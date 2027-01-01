@@ -10,6 +10,9 @@ import sys
 import yaml
 from catalog_receipts import capture, dashboard, digest, preview_motion
 
+loader = getattr(yaml, "CSafeLoader", yaml.SafeLoader)
+
+
 root = Path(__file__).resolve().parents[1]
 library = Path(os.environ.get("OPTIFEM_EXAMPLES", root / "examples")).resolve()
 output = root / "frontend/src/generated-examples.json"
@@ -83,7 +86,7 @@ def check_study(study, model):
 entries = {}
 for path in sorted(library.glob("*/example.yml")):
     try:
-        data = yaml.safe_load(path.read_text(encoding="utf-8"))
+        data = yaml.load(path.read_text(encoding="utf-8"), Loader=loader)
         if not re.fullmatch("[a-z0-9-]+", path.parent.name):
             raise ValueError("Invalid example folder name")
         if not isinstance(data, dict):
@@ -121,7 +124,9 @@ for path in sorted(library.glob("*/example.yml")):
         if not isinstance(model, dict) or model.get("name", name) != name:
             raise ValueError("model must be a mapping with a matching name")
         if data.get("thumbnail_motion") in ("wavefield", "redistribution") and (
-            data["kind"] != "volume" or model.get("physics") != "wave" or data.get("thumbnail_surface")
+            data["kind"] != "volume" or data.get("thumbnail_surface")
+            or model.get("physics") not in ("wave", "scattering")
+            or (model.get("physics") == "scattering" and data["thumbnail_motion"] != "wavefield")
         ):
             raise ValueError("Wavefield previews require a Maxwell volume without a surface override")
         if data["kind"] == "section" and model.get("project_format_version") != 2:
@@ -194,8 +199,8 @@ for path in sorted(library.glob("*/example.yml")):
                     raise ValueError("Deformation scale requires a deformation plot and a finite factor of at least one")
             if plot["display"] == "Wavefield":
                 width = plot.get("line_width", 100)
-                if not motion_is_lines or type(width) is not int or not 25 <= width <= 200:
-                    raise ValueError("Wavefield requires a redistribution preview and line width from 25 to 200")
+                if data.get("thumbnail_motion") not in ("wavefield", "redistribution") or type(width) is not int or not 25 <= width <= 200:
+                    raise ValueError("Wavefield requires a wavefield or redistribution preview and line width from 25 to 200")
             if data["kind"] != "guided" and (
                 not plot.get("field")
                 or plot["palette"]
@@ -273,9 +278,17 @@ if not entries:
     raise SystemExit("No examples found")
 standalone = []
 for path in sorted((library / "studies").glob("*.yml")):
-    study = yaml.safe_load(path.read_text(encoding="utf-8"))
+    study = yaml.load(path.read_text(encoding="utf-8"), Loader=loader)
     check_study(study, study["source"])
     standalone.append(study)
+if "--validate-only" in sys.argv:
+    if pending:
+        raise SystemExit("Full validation requires capture receipts")
+    invalid = sorted(name for name, entry in entries.items() if not entry["verified"])
+    if invalid or set(results) != set(entries):
+        raise SystemExit(f"Unverified or stale validation records: {invalid + sorted(set(results)-set(entries))}")
+    print(f"Verified {len(entries)} model records and {len(study_ids)} study captures in {library}")
+    raise SystemExit(0)
 if "--check" not in sys.argv:
     assets.mkdir(exist_ok=True)
 for target, content in packaged.items():

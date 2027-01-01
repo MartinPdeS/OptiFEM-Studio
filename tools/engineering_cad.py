@@ -5,6 +5,7 @@ An optional --cad directory receives neutral STEP files and the implicit gyroid 
 """
 
 import argparse
+import gzip
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
@@ -85,6 +86,8 @@ def vanes(sections, n):
 
 
 sizes = {
+    "birdsx": 10,
+    "reflector": 22, "ventrotor": 13, "waterblock": 5, "ignition": .65, "c3x": 4,
     "regen": 8,
     "fanjet": 6,
     "vblock": 13,
@@ -100,7 +103,61 @@ for key in args.designs or sizes:
     gmsh.clear()
     model.add(key)
     print("Building", key, flush=True)
-    if key == "regen":
+    if key == "birdsx":
+        with TemporaryDirectory() as temp:
+            path = Path(temp) / "birdsx.step"
+            path.write_bytes(gzip.decompress((root / "tools/cad/birdsx.step.gz").read_bytes()))
+            frame = occ.importShapes(str(path))
+        if len(frame) != 7:
+            raise ValueError("Expected four rails and three bulkheads")
+        # Bond nearly coincident rail interfaces by expanding each rail about its centre.
+        for rail in frame[:4]:
+            x0, y0, _, x1, y1, _ = occ.getBoundingBox(*rail)
+            occ.dilate([rail], (x0+x1)/2, (y0+y1)/2, 0, 1.015, 1.015, 1)
+        fuse(frame)
+    elif key == "reflector":
+        # 600 mm prime-focus dish. Two parabolic Bezier meridians, f/D = 0.4.
+        curves = []
+        for dz in (0, -6):
+            vertices = [occ.addPoint(r, 0, z + dz) for r, z in
+                        [(24, .6), (162, 7.5), (300, 93.75)]]
+            curves.append((vertices, occ.addBezier(vertices)))
+        (u, top), (v, back) = curves
+        wire = occ.addCurveLoop([top, occ.addLine(u[-1], v[-1]), -back, occ.addLine(v[0], u[0])])
+        shell = occ.revolve([(2, occ.addPlaneSurface([wire]))], 0, 0, 0, 0, 0, 1, tau)[1]
+        mount = cut(ring(24, 72, -28, 27), array(cylinder(5, -29, 18, 53), 8))
+        mast = profile([(13, 215), (13, 253), (23, 253), (23, 233), (41, 215)])
+        leg = (3, occ.addCylinder(274, 0, 76, -246, 0, 145, 6))
+        fuse([shell, mount, ring(292, 300, 77, 12), mast, *array(leg, 4)])
+    elif key == "ventrotor":
+        # Twin friction rings joined by swept vanes and an offset mounting bell.
+        bell = profile([(34, 39), (34, 48), (86, 48), (86, 6), (96, 6), (96, 0), (76, 0), (76, 39)])
+        bell = cut(bell, array(cylinder(7, 37, 13, 57), 5))
+        vane = box(95, -4, 6, 53, 8, 18)
+        occ.rotate([vane], 95, 0, 0, 0, 0, 1, .41)
+        fuse([bell, ring(91, 158, 0, 8), ring(91, 158, 22, 8), *array(vane, 32)])
+    elif key == "c3x":
+        # NASA CR-174827 Table II stations in cm. Simplified round coolant passages.
+        xy = np.loadtxt(root / "tools/cad/c3x.csv", delimiter=",", skiprows=1) * 10
+        nodes = [occ.addPoint(x, y, 0) for x, y in xy]
+        loop = occ.addCurveLoop([occ.addSpline(nodes + nodes[:1])])
+        face = occ.addPlaneSurface([loop])
+        vane = occ.extrude([(2, face)], 0, 0, 76.2)[1]
+        holes = np.loadtxt(root / "tools/cad/passages.csv", delimiter=",", skiprows=1)
+        cut(vane, [cylinder(r, -1, 79, x, y) for x, y, r in holes])
+    elif key == "waterblock":
+        # Open copper block. The two vertical manifold ports enter from below.
+        base = box(-51, -38, 0, 102, 76, 12)
+        cavity = box(-43, -30, 4, 86, 60, 10)
+        base = cut(base, [cavity, *[cylinder(5, -1, 7, x) for x in (-35, 35)],
+                          *[cylinder(2.6, -1, 15, x, y) for x in (-46, 46) for y in (-33, 33)]])
+        fuse([base, *[box(-26, y-0.8, 3, 52, 1.6, 9) for y in range(-27, 28, 3)]])
+    elif key == "ignition":
+        # Solve the dielectric surrounding a pin and J-shaped return electrode.
+        pin = cylinder(1.05, -1, 5)
+        strap = fuse([box(-1.6, -1.3, 4.9, 6.4, 2.6, 1.4), box(3.4, -1.3, -1, 1.4, 2.6, 7)])
+        cut(cylinder(7, 0, 9), [pin, strap])
+    elif key == "regen":
         # Coolant bores follow the throat and divergent section of a bell nozzle.
         line = [(90, 0), (72, 26), (50, 67), (32, 113), (29, 132), (33, 146), (49, 165), (54, 180), (54, 242)]
         jacket = profile(line + [(r + 14, z) for r, z in reversed(line)])
@@ -258,10 +315,10 @@ for key in args.designs or sizes:
 
     model.mesh.setOrder(1)
     gmsh.option.setNumber("Mesh.MeshSizeExtendFromBoundary", 0)
-    gmsh.option.setNumber("Mesh.MeshSizeMin", sizes[key] * 0.55)
+    gmsh.option.setNumber("Mesh.MeshSizeMin", {"birdsx": 1.3, "reflector": 4.5, "c3x": 0.85}.get(key, sizes[key] * 0.55))
     gmsh.option.setNumber("Mesh.MeshSizeMax", sizes[key])
-    gmsh.option.setNumber("Mesh.MinimumCirclePoints", 12 if key in ("runner", "regen") else 18)
-    gmsh.option.setNumber("Mesh.MeshSizeFromCurvature", 0 if key in ("fanjet", "runner", "blisk") else 22)
+    gmsh.option.setNumber("Mesh.MinimumCirclePoints", 12 if key in ("runner", "regen") else 6 if key == "birdsx" else 18)
+    gmsh.option.setNumber("Mesh.MeshSizeFromCurvature", 0 if key in ("fanjet", "runner", "blisk") else 6 if key == "birdsx" else 22)
     model.mesh.generate(3)
     if key in ("manipulator", "runner", "fanjet"):
         model.mesh.optimize("Netgen")

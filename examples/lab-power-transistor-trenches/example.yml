@@ -7,6 +7,7 @@ description: Engineering showcase · Inspect dielectric field redistribution in 
   oxide trench stack without mobile charge.
 kind: volume
 thumbnail: thumbnail.webp
+thumbnail_motion: rotate
 thumbnail_caption: Potential
 visualization:
   default: solution

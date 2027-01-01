@@ -3,6 +3,7 @@ category: Fluid dynamics
 description: Turn a water stream through 90° and check the inlet and outlet flow rates.
 kind: volume
 thumbnail: thumbnail.webp
+thumbnail_motion: rotate
 thumbnail_caption: "Speed"
 model:
   project_format_version: 3

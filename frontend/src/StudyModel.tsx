@@ -373,7 +373,7 @@ export function StudyModel({
       ) : (
         <div className="study-cad">
           {figure ? (
-            <SceneView fig={figure} rig={camera} deformation={fieldMode&&view.display==="Deformation"&&motion?{vectors:motion,factor:1,playing:false}:undefined} />
+            <SceneView fig={figure} rig={camera} deformation={fieldMode&&view.display==="Deformation"&&motion?{vectors:motion,factor:1}:undefined} />
           ) : (
             <Cad
               p={model}

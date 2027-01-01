@@ -4,7 +4,8 @@ description: Illuminate two 40 nm thick gold prisms at normal incidence. Rotate 
   the gap axis to compare scattering at 800 nm.
 kind: volume
 thumbnail: thumbnail.webp
-thumbnail_caption: '|E total|'
+thumbnail_caption: Scattered E · wave propagation
+thumbnail_motion: wavefield
 model:
   project_format_version: 3
   name: Plasmonic bowtie nanoantenna
@@ -398,23 +399,14 @@ visualization:
   default: solution
   plots:
     solution:
-      field: '|E total|'
-      display: Slice
+      field: '|E scattered|'
+      display: Wavefield
       axis: 2
       position: 0.5
-      palette: Inferno
-      direction:
-      - 0
-      - 0
-      - 1
+      palette: Balance
+      direction: [0.26, -0.32, 1]
       up: y
-      zoom: 2.35
-      opacity: 0.32
-      range:
-      - 0
-      - 8
-      mesh: true
-      mesh_opacity: 0.22
+      zoom: 1.72
 validation:
   finite_fields: true
   required_fields:
