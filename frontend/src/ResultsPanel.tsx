@@ -1,12 +1,10 @@
-import {createContext, useContext, useId, useState, type ReactNode} from "react";
+import {Dock, type Slot, type Targets} from "./resultsDock";
+import {useContext, useId, useState, type ReactNode} from "react";
 import {createPortal} from "react-dom";
 import "./resultsPanel.css";
 
 const allTabs = ["Plot","Motion","Measure","Compare","Export"] as const;
 type Tab = typeof allTabs[number];
-type Slot = "studio" | "motion" | "field" | "overview" | "verdict" | "display" | "playback" | "plane" | "appearance" | "layers" | "measureTools" | "measure" | "compare" | "export";
-type Targets = Partial<Record<Slot, HTMLElement | null>>;
-const Dock = createContext<{targets:Targets; register:(key:Slot,node:HTMLElement|null)=>void}|null>(null);
 
 // The renderer owns live controls such as the wavefield histogram. Mount
 // them in the inspector without duplicating render state or GPU resources.
@@ -54,19 +52,19 @@ export function ResultsPanel({children,run,onMotion}:{children:ReactNode;run?:nu
           }}>{name}</button>)}
       </div>
     </header>
-    {tabs.map(name=><div role="tabpanel" key={name} aria-labelledby={id+name} id={id+name+"Panel"} hidden={tab!==name}>
+    {tabs.map(name=><div role="tabpanel" className={name==="Plot"?"plot-inspector":undefined} key={name} aria-labelledby={id+name} id={id+name+"Panel"} hidden={tab!==name}>
       {name==="Measure" && <><Outlet name="overview"/><Outlet name="measureTools"/><Outlet name="verdict"/></>}
       {name==="Plot" ? <>
         <Outlet name="field"/>
+        <div className="plot-toolbar"><strong>Plot type</strong><Outlet name="reset"/></div>
         <Outlet name="display"/>
         <Outlet name="playback"/>
         <Outlet name="plane"/>
         <Outlet name="appearance"/>
         <Outlet name="layers"/>
-        <Outlet name="studio"/>
         {children}
+        <Outlet name="studio"/>
       </> : <Outlet name={name.toLowerCase() as Slot}/>}
     </div>)}
   </div>;
 }
-export function useResultsDock() { return !!useContext(Dock); }

@@ -299,23 +299,21 @@ dialog.far-dialog {
     font-size: 10px;
   }
 }
-@media (min-width: 901px) {
-  .float-host .plots3:not(.twin) .wave-plot:not(:fullscreen) {
-    --wave-reserve: var(--reserve, 0px);
-  }
-  .float-host :fullscreen .wave-plot {
-    --wave-reserve: 0px !important;
-  }
-  .wave-plot .wave-tools {
-    right: calc(var(--wave-reserve, 0px) + 12px);
-    max-width: calc(100% - var(--wave-reserve, 0px) - 24px);
-  }
-  .wave-plot .optical-profile {
-    right: var(--wave-reserve, 0px);
-  }
-  .wave-plot .probe-resizer {
-    width: calc(100% - var(--wave-reserve, 0px));
-  }
+.float-host .plots3:not(.twin) .wave-plot:not(:fullscreen) {
+  --wave-reserve: var(--reserve, 0px);
+}
+.float-host :fullscreen .wave-plot {
+  --wave-reserve: 0px !important;
+}
+.wave-plot .wave-tools {
+  right: calc(var(--wave-reserve, 0px) + 12px);
+  max-width: calc(100% - var(--wave-reserve, 0px) - 24px);
+}
+.wave-plot .optical-profile {
+  right: var(--wave-reserve, 0px);
+}
+.wave-plot .probe-resizer {
+  width: calc(100% - var(--wave-reserve, 0px));
 }
 .wave-tools {
   pointer-events: none;

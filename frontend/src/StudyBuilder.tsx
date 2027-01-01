@@ -21,7 +21,7 @@ import { studyLabels } from "./studyScale";
 import { StudySeries, StudyTable } from "./StudySamples";
 import { StudioCamera } from "../vendor/scientific-renderer";
 import { physicsKind } from "./modes";
-import { StudioHome, useDesktop } from "./StudioBar";
+import { StudioHome } from "./StudioBar";
 import {
   ArrowLeft,
   Square,
@@ -102,7 +102,6 @@ export function StudyBuilder({
   book,
 }: Props) {
   const light = useStudioLight();
-  const desktop = useDesktop();
   const [sidebar,showSidebar]=useState(()=>readPreference("study.navigation")!=="false");
   const [details,showDetails]=useState(()=>readPreference("study.inspector")!=="false");
   const [popout,setPopout]=useState<Window>();
@@ -182,7 +181,6 @@ export function StudyBuilder({
   const [inspector, setInspector] = useState<HTMLDivElement | null>(null);
   const [measurements, showMeasurements] = useState(true);
   const setupPanel = useRef<HTMLElement>(null);
-  const measurementPanel = useRef<HTMLElement>(null);
   const output = useRef<HTMLDivElement>(null);
   const [focus, setFocus] = useState<"model" | "results" | "both" | "dashboard">("dashboard");
   const designing = focus === "dashboard";
@@ -196,14 +194,13 @@ export function StudyBuilder({
 
   const returnScroll = useRef<number | null>(null);
   useLayoutEffect(() => {
-    const pane = desktop ? output.current : output.current?.parentElement;
+    const pane = output.current;
     if (!pane) return;
     if (focus === "both" || focus === "dashboard") {
       if (returnScroll.current !== null) pane.scrollTop = returnScroll.current;
       returnScroll.current = null;
-    } else if (desktop) pane.scrollTop = 0;
-    else output.current?.scrollIntoView();
-  }, [focus, desktop, defining]);
+    } else pane.scrollTop = 0;
+  }, [focus, defining]);
   function expandButton(view: "model" | "results") {
     const expanded = focus === view;
     const label = (expanded ? "Restore " : "Expand ") + view;
@@ -214,7 +211,7 @@ export function StudyBuilder({
         aria-label={label}
         onClick={() => {
           if (!expanded)
-            returnScroll.current = (desktop ? output.current : output.current?.parentElement)?.scrollTop ?? 0;
+            returnScroll.current = output.current?.scrollTop ?? 0;
           setFocus(expanded ? "both" : view);
         }}
       >
@@ -827,7 +824,7 @@ export function StudyBuilder({
         designing={defining}
         primaryField={currentData?.primaryField ?? currentData?.fields[0]?.name}
         available={labels}
-        inspector={defining && desktop && measurements ? inspector : null}
+        inspector={defining && measurements ? inspector : null}
         scores={scores}
         pose={() => camera.pose}
         content={(plot, patch, open) => {
@@ -1282,8 +1279,8 @@ export function StudyBuilder({
         data-board={designing && !defining}
         data-nav={sidebar} data-inspect={details}
         className="study-columns"
-        data-setup={!desktop || setup}
-        data-measurements={!desktop || measurements}
+        data-setup={setup}
+        data-measurements={measurements}
       >
         {defining && (
           <>
@@ -1292,8 +1289,8 @@ export function StudyBuilder({
                 title="Parameters"
                 aria-label="Parameters"
                 data-help="Choose the inputs, ranges and sampling method for this study."
-                aria-pressed={desktop ? setup : undefined}
-                onClick={() => (desktop ? showSetup(!setup) : setupPanel.current?.scrollIntoView())}
+                aria-pressed={setup}
+                onClick={() => showSetup(!setup)}
               >
                 <SlidersHorizontal />
                 <span>Parameters</span>
@@ -1302,16 +1299,14 @@ export function StudyBuilder({
                 title="Monitors"
                 aria-label="Monitors"
                 data-help="Choose what to measure, set limits and check mesh convergence."
-                aria-pressed={desktop ? measurements : undefined}
-                onClick={() =>
-                  desktop ? showMeasurements(!measurements) : measurementPanel.current?.scrollIntoView()
-                }
+                aria-pressed={measurements}
+                onClick={() => showMeasurements(!measurements)}
               >
                 <Gauge />
                 <span>Monitors</span>
               </button>
             </nav>
-            <aside ref={setupPanel} hidden={desktop && !setup}>
+            <aside ref={setupPanel} hidden={!setup}>
               {resizePanel("left")}
               <InspectorCard title="Parameters" tone="field">
               {defining && !busy && library && <div className="study-projects">{library}</div>}
@@ -1849,7 +1844,7 @@ export function StudyBuilder({
           />
         )}
         {defining && (
-          <aside ref={measurementPanel} hidden={desktop && !measurements}>
+          <aside hidden={!measurements}>
             {resizePanel("right")}
             <div className="panel-inspector" ref={setInspector} />
             <InspectorCard title="Monitors" tone="measurement">

@@ -14,7 +14,7 @@ export function StreamlineControls({settings, change, probes, planar, count, tub
 }) {
   const {source="domain",density=6,minimum=0,axis=0,position=.5,face=0} = settings;
   const faces = planar ? ["Left","Right","Bottom","Top"] : ["−X","+X","−Y","+Y","−Z","+Z"];
-  return <InspectorCard title="Streamlines" className="group stream-settings"
+  return <InspectorCard key={String(tubes)} expanded={!!planar || !!tubes} title="Streamlines" className="group stream-settings"
     status={count===undefined ? undefined : count+" paths"}>
     <Choice label="Seed from" value={source}
       choices={{domain:"Whole domain",plane:planar?"Line":"Plane",boundary:planar?"Boundary edge":"Boundary face",probes:planar?"Probe":"Probes"}}

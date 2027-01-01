@@ -27,6 +27,7 @@ import {
 } from "./tests/api.mjs";
 import "./tests/playback.mjs";
 import "./tests/physics-plots.mjs";
+import "./tests/physics-plan.mjs";
 import "./tests/study-views.mjs";
 
 // A zoomed model stays centered in the space beside the floating inspector.

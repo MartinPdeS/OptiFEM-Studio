@@ -3,17 +3,17 @@
   font-variant-numeric: tabular-nums;
   scrollbar-color: var(--line) transparent;
 }
-:is(.work2 .model2, .work3 .v-left) :is(.dock-title, .title3, .group > h3, .result-fields > h3, .mesh-block > h3, .mesh-heading) {
+:is(.work2 .model2, .work3 .v-left) :is(.dock-title, .title3, .group > h3, .mesh-block > h3, .mesh-heading) {
   font: 600 13px/1.45 system-ui;
   letter-spacing: normal;
   text-transform: none;
   color: var(--ink);
 }
 :is(.work2 .model2, .work3 .v-left) .mesh-heading::after {display:none}
-:is(.work2 .model2, .work3 .v-left) :is(.field-list, .material-list, .tree3) {
+:is(.work2 .model2, .work3 .v-left) :is(.material-list, .tree3) {
   scrollbar-width: thin;
 }
-:is(.work2 .model2, .work3 .v-left) :is(.tree-row.active, .tree3 button[aria-pressed=true], .material-list button[aria-pressed=true], .field-list button[aria-pressed=true]) {
+:is(.work2 .model2, .work3 .v-left) :is(.tree-row.active, .tree3 button[aria-pressed=true], .material-list button[aria-pressed=true]) {
   box-shadow: inset 3px 0 var(--accent);
   background: var(--tint);
   border-radius: 5px;
@@ -94,12 +94,6 @@
 :is(.work2 .model2, .work3 .v-left) :is(.domain-range, .mesh-stats) strong {
   font: 600 15px/1.5 system-ui;
   font-variant-numeric: tabular-nums;
-}
-:is(.work2 .model2, .work3 .v-left) .result-fields h3 span {
-  border-radius: 5px;
-  padding: 3px 7px;
-  background: var(--raised);
-  font-size: 11px;
 }
 
 #workspace-commands {padding: 8px 12px; max-height: 52vh; scrollbar-width: thin}

@@ -119,14 +119,6 @@ dialog .modal:has(.wb-study) {
 .wb-study [role="alert"] {
   color: var(--blue);
 }
-@media (max-width: 620px) {
-  .wb-grid {
-    grid-template-columns: 1fr;
-  }
-  .wb-switch button {
-    flex: auto;
-  }
-}
 .wb-chart {
   display: block;
   width: 100%;

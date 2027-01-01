@@ -82,3 +82,14 @@ export function analysisSteps(analysis?: Analysis) {
     return [icon, title, method, equation] as const;
   });
 }
+
+// Resolve conditional inputs and omitted defaults once for all consumers.
+export function analysisInputs(analysis: Analysis) {
+  return activeControls(analysis).map(id => {
+    const [label, unit, initial, min, max, integer] = controls[id];
+    const value = analysis.options[id] ?? initial;
+    const choices = controlChoices[id];
+    const flag = id === "rigid" || id === "radiating";
+    return { id, label, unit, value, min, max, integer, choices, flag };
+  });
+}

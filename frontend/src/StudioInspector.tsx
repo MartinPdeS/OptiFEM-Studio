@@ -7,7 +7,6 @@ import studyLimits from "../../optifem_studio/limits.json";
 import { createContext, useMemo, useContext, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 
-export const RevealPlot = createContext<(() => void) | undefined>(undefined);
 const Dock = createContext<{ presets: HTMLElement | null; local: HTMLElement | null; busy:boolean; compact:boolean } | null>(null);
 
 // The same controls move between the inspector and canvas. Keep a single
@@ -58,7 +57,7 @@ export function usePanelState(dimension:string, mode:string) {
 
 export function StudioInspector({panel,mode,open,toggle,children,count,limit,ratios,ram,limitReason,busy,left=false,meshHint,selection}:{
   panel:string;mode:string;open:boolean;toggle:()=>void;children:ReactNode;
-  selection?:string;meshHint?:string;count?:number;limit?:number;ratios?:readonly number[];ram?:number;limitReason?:string;busy:boolean;left?:boolean;
+  selection?:ReactNode;meshHint?:string;count?:number;limit?:number;ratios?:readonly number[];ram?:number;limitReason?:string;busy:boolean;left?:boolean;
 }) {
   const widthKey="studio.inspector."+panel+".width";
   const mesh=mode==="Mesh";
@@ -103,11 +102,7 @@ export function StudioInspector({panel,mode,open,toggle,children,count,limit,rat
           onClick={()=>focusSetting(panel,"Available RAM share")}>RAM {ram}% <ChevronRight size={13}/></button>}
         {limitReason && limitReason !== "available RAM" && <small>Limited by {limitReason}</small>}
       </div>}
-      {!mesh && <RevealPlot.Provider value={open && mode==="Results" ? ()=>{
-        if (matchMedia("(max-width:660px)").matches) toggle();
-      } : undefined}>
-        {children}
-      </RevealPlot.Provider>}
+      {!mesh && children}
       <div className="inspector-resize" ref={edge}
         tabIndex={0} role="separator" aria-label="Inspector width" aria-orientation="vertical"
         aria-valuemin={270} aria-valuemax={700} aria-valuenow={Number(localStorage.getItem(widthKey)) || 325}

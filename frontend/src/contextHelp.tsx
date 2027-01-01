@@ -11,7 +11,6 @@ export function ContextHelp({ idle, notice, noticeHelp, noticeAction }: { idle?:
     // 2D project tabs share a header outside their individual workspaces.
     const workspace = box.current!.closest<HTMLElement>("dialog, .work2, .work3")!;
     const scope = workspace.matches(".work2") ? workspace.parentElement! : workspace;
-    let timer: number | undefined;
     function helpFor(target: EventTarget | null) {
       if (
         !(target instanceof Element) ||
@@ -33,28 +32,20 @@ export function ContextHelp({ idle, notice, noticeHelp, noticeAction }: { idle?:
       return source.parentElement?.closest<HTMLElement>("[data-help]")?.dataset.help ?? "";
     }
     function update(event: Event) {
-      const touch = event instanceof PointerEvent && event.pointerType === "touch";
-      if (touch && event.type !== "pointerdown") return;
-      if (event.type === "pointerdown" && !touch) return;
       const leaving = event.type === "pointerout" || event.type === "focusout";
       const next = leaving ? (event as FocusEvent | PointerEvent).relatedTarget : event.target;
       const text =
         helpFor(next) ||
-        (event.type.startsWith("pointer") && !touch && document.activeElement?.matches(":focus-visible")
+        (event.type.startsWith("pointer") && document.activeElement?.matches(":focus-visible")
           ? helpFor(document.activeElement)
           : "");
       show(text);
-      if (touch || event.type === "pointerover") window.clearTimeout(timer);
-      if (touch) {
-        timer = window.setTimeout(() => show(""), 5000);
-      }
     }
     const sample=(event:Event)=>show((event as CustomEvent).detail.text);
     workspace.addEventListener("field-sample",sample);
-    const events = ["pointerover", "pointerout", "pointerdown", "focusin", "focusout"];
+    const events = ["pointerover", "pointerout", "focusin", "focusout"];
     for (const name of events) scope.addEventListener(name, update, true);
     return () => {
-      window.clearTimeout(timer);
       workspace.removeEventListener("field-sample",sample);
       for (const name of events) scope.removeEventListener(name, update, true);
     };

@@ -5,23 +5,21 @@
   min-height: 0;
 }
 .workspace.work2 .studio-body .workflow {display:contents}
-@media (min-width: 901px) {
-  .float-host:has(.mesh-dock:not(:empty)) > .v-center > .v-tools[data-dock=true]:not([hidden]) {
-    --tool-dock-bottom: 90px;
-  }
-  /* The mesh quality legend shares the visible canvas with the camera dock. */
-  .float-host > .v-center:has(> .v-tools[data-dock=true]:not([hidden])) .v-canvas .flow-scale {
-    bottom: 76px;
-    left: var(--center);
-  }
-  /* Leave room for both the mesh display controls and density presets. */
-  .float-host:has(.mesh-dock:not(:empty)) > .v-center:has(> .v-tools[data-dock=true]:not([hidden])) .v-canvas .flow-scale {
-    bottom: 144px;
-    left: var(--center);
-  }
-  .work3 .tree3 button[aria-pressed=true] { box-shadow: inset 3px 0 var(--accent); }
-  .work3 .tree3 button { min-height: 35px; font-size: 13px; }
+.float-host:has(.mesh-dock:not(:empty)) > .v-center > .v-tools[data-dock=true]:not([hidden]) {
+  --tool-dock-bottom: 90px;
 }
+/* The mesh quality legend shares the visible canvas with the camera dock. */
+.float-host > .v-center:has(> .v-tools[data-dock=true]:not([hidden])) .v-canvas .flow-scale {
+  bottom: 76px;
+  left: var(--center);
+}
+/* Leave room for both the mesh display controls and density presets. */
+.float-host:has(.mesh-dock:not(:empty)) > .v-center:has(> .v-tools[data-dock=true]:not([hidden])) .v-canvas .flow-scale {
+  bottom: 144px;
+  left: var(--center);
+}
+.work3 .tree3 button[aria-pressed=true] { box-shadow: inset 3px 0 var(--accent); }
+.work3 .tree3 button { min-height: 35px; font-size: 13px; }
 
 .v-center > .studio-results-bar:not([hidden]) {
   anchor-name: --volume-results;
@@ -38,7 +36,4 @@
   top: 16px;
   right: calc(var(--reserve) + 18px);
   pointer-events: none;
-}
-@media (max-width: 900px) {
-  .orientation-axes { display: none; }
 }

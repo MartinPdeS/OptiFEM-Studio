@@ -224,24 +224,12 @@ export function Devices({
         </div>
       ) : (
         <>
-          <select
-            aria-label="Switch experiment"
-            className="experiment-picker"
-            value={current.id}
-            onChange={(e) => choose(e.target.value)}
-          >
-            {lab.entries.map((entry) => (
-              <option key={entry.id} value={entry.id}>
-                {entry.name} · {entry.category}
-              </option>
-            ))}
-          </select>
           <div className="study-lab">
             <div className="experiment-nav" role="navigation" aria-label="Experiments">
               {lab.entries.map((entry, i) => (
                 <Fragment key={entry.id}>
                   {entry.category !== lab.entries[i - 1]?.category && <p>{entry.category}</p>}
-                  <button aria-pressed={entry.id === current.id} onClick={() => choose(entry.id)}>
+                  <button data-experiment={entry.id} aria-pressed={entry.id === current.id} onClick={() => choose(entry.id)}>
                     {entry.name}
                   </button>
                 </Fragment>

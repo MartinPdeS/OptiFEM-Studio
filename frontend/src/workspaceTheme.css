@@ -24,19 +24,17 @@
   --mute:#596170;
   --tint:#ffebda;
 }
-@media(min-width:901px){
-  #root .studio-body {--studio-sidebar-width:148px}
-  #root .bar.studio-bar {height:50px;min-height:50px;padding-inline:12px}
-  #root .studio-navigation {padding:10px 8px;gap:2px}
-  #root :is(.studio-navigation,.studio-navigation-actions)>button {
-    gap:8px;min-height:35px;height:35px;padding-inline:9px;font-size:12.5px;
-  }
-  #root .studio-navigation>.waypoint {color:var(--mute);letter-spacing:.1em}
-  #root .studio-navigation button[data-view][aria-pressed=true] {
-    border-color:transparent;background:var(--tint);box-shadow:none;
-  }
-  #root .studio-bar .model-actions .primary {height:32px;min-width:84px;box-shadow:none}
+#root .studio-body {--studio-sidebar-width:148px}
+#root .bar.studio-bar {height:50px;min-height:50px;padding-inline:12px}
+#root .studio-navigation {padding:10px 8px;gap:2px}
+#root :is(.studio-navigation,.studio-navigation-actions)>button {
+  gap:8px;min-height:35px;height:35px;padding-inline:9px;font-size:12.5px;
 }
+#root .studio-navigation>.waypoint {color:var(--mute);letter-spacing:.1em}
+#root .studio-navigation button[data-view][aria-pressed=true] {
+  border-color:transparent;background:var(--tint);box-shadow:none;
+}
+#root .studio-bar .model-actions .primary {height:32px;min-width:84px;box-shadow:none}
 #root .studio-bar .bar-settings {border:0;margin:0;padding:0}
 #root .studio-preferences {
   position:fixed;inset:auto;margin:0;padding:5px;width:202px;
@@ -85,11 +83,6 @@
 #root .inspector-card .card-status .result-check {
   background:none;color:var(--blue);font-weight:500;padding:0;
 }
-#root .studio-inspector .field-list {gap:1px}
-#root .studio-inspector .field-list>:is(button,div) {
-  min-height:30px;padding:5px 8px;box-shadow:none;border-radius:5px;font-size:12.5px;
-}
-#root .studio-inspector .field-list button[aria-pressed=true] {box-shadow:none}
 #root .studio-inspector .capture {padding:7px var(--gutter);border-bottom:var(--divider)}
 #root .studio-inspector .capture .outline {
   background:none;color:var(--mute);font-weight:500;justify-content:flex-start;
@@ -158,51 +151,6 @@
 #root .studio-inspector .capture .spread {min-height:28px}
 #root .studio-inspector .field-readout .domain-range button {align-self:start}
 
-/* At phone widths the inspector overlays the plot. Its handle stays reachable. */
-@media(max-width:900px){
-  #root .studio-body {--studio-sidebar-width:50px}
-  #root .studio-navigation {padding:8px 4px;gap:3px}
-  #root .studio-navigation .waypoint {font-size:0;padding:0;margin:3px 4px}
-  #root :is(.studio-navigation,.studio-navigation-actions)>button {
-    padding:0;justify-content:center;gap:0;
-  }
-  #root :is(.studio-navigation,.studio-navigation-actions)>button>span {
-    position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);
-  }
-  #root .studio-navigation-actions button b {position:absolute;top:0;right:0}
-  #root .time-strip:has([aria-label="Time frame"]) {
-    display:flex;flex:1 1 auto;min-width:0;gap:2px;flex-wrap:wrap;max-width:100%;
-  }
-  #root .time-strip:has([aria-label="Time frame"]) input {flex:1 1 50px}
-  #root .time-strip:has([aria-label="Time frame"]) output {min-width:0}
-}
-@media(max-width:660px){
-  #root .studio-body>.float-host:has(.studio-inspector) {
-    --reserve:0px;min-width:0;--dock-height:min(45%,340px);
-  }
-  #root .float-host:has(.studio-inspector:not([hidden])) > :is(.stage,.v-center):not(:fullscreen) {
-    bottom:var(--dock-height);
-  }
-  #root .studio-inspector {
-    inset:auto 0 0;width:100%;height:var(--dock-height);border:0;
-    border-top:var(--divider);box-shadow:0 -4px 20px #0002;
-  }
-  #root .studio-inspector .inspector-toggle {
-    inset:auto 12px 100% auto;width:44px;height:26px;
-    border:var(--divider);border-bottom:0;border-radius:8px 8px 0 0;
-  }
-  #root .studio-inspector .inspector-toggle svg {transform:rotate(90deg)}
-  #root .float-host:has(.live-scale) .studio-inspector .inspector-toggle {
-    inset:6px 12px auto auto; border:var(--divider);border-radius:8px;
-  }
-  #root .studio-inspector .inspector-scroll {
-    padding-bottom:8px;
-  }
-  #root .studio-inspector .inspector-resize {display:none}
-  #root .time-strip:has([aria-label="Time frame"]) input {order:1;flex-basis:100%}
-  #root .time-strip:has([aria-label="Time frame"]) output {margin-left:auto;font-size:11px}
-  #root .under:has(.time-strip) {height:auto}
-}
 
 #root .studio-preferences label {
   display:flex;align-items:center;justify-content:space-between;font-size:12px;
@@ -225,20 +173,17 @@
   transform:rotate(-45deg);margin-right:5px;
 }
 #root .field-calculator details[open] summary::after {transform:rotate(45deg)}
-#root .studio-inspector .result-fields .reading {padding-left:8px;border:0}
 
-@media(min-width:901px){
-  .studio-compact #root .studio-body {--studio-sidebar-width:50px}
-  .studio-compact #root .studio-navigation {padding:8px 4px;gap:3px}
-  .studio-compact #root .studio-navigation .waypoint {font-size:0;padding:0;margin:3px 4px}
-  .studio-compact #root :is(.studio-navigation,.studio-navigation-actions)>button {
-    padding:0;justify-content:center;gap:0;
-  }
-  .studio-compact #root :is(.studio-navigation,.studio-navigation-actions)>button>span {
-    position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);
-  }
-  .studio-compact #root .studio-navigation-actions button b {position:absolute;top:0;right:0}
- }
+.studio-compact #root .studio-body {--studio-sidebar-width:50px}
+.studio-compact #root .studio-navigation {padding:8px 4px;gap:3px}
+.studio-compact #root .studio-navigation .waypoint {font-size:0;padding:0;margin:3px 4px}
+.studio-compact #root :is(.studio-navigation,.studio-navigation-actions)>button {
+  padding:0;justify-content:center;gap:0;
+}
+.studio-compact #root :is(.studio-navigation,.studio-navigation-actions)>button>span {
+  position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);
+}
+.studio-compact #root .studio-navigation-actions button b {position:absolute;top:0;right:0}
 .studio-present #root :is(.studio-navigation,.studio-inspector,.inspector-toggle,.studio-footer,.bar.studio-bar) {display:none!important}
 .studio-present #root .studio-body>.float-host {--reserve:0px!important;--center:50%!important;min-width:0}
 .studio-present #root .studio-body {--studio-sidebar-width:0px}
@@ -267,7 +212,6 @@
 .transfer-regions>:is(button,.material-summary) small {flex-shrink:0}
 .play-coupling {width:100%;margin-block:5px}
 
-.result-fields .play-coupling ~ small {display:block;margin:4px 0}
 .studio-present #root :is(.mesh-dock,.mesh-local,.float-reopen) {display:none!important}
 
 .feedback-history {margin-block:6px;font-size:12px}
@@ -347,20 +291,6 @@
 #root .studio-inspector .physics-sections button[aria-pressed=true] {color:var(--accent);background:var(--tint)}
 #root .studio-inspector .solver-auto {width:100%;margin:5px 0 9px;border:0;background:var(--tint);color:var(--accent);padding:8px}
 #root .studio-inspector .drag-material-hint {margin-top:5px}
-@media (max-width:900px) {
-  #root .studio-inspector .geometry-card .tree {display:block}
-  #root .studio-inspector .geometry-card .dock-title {display:flex}
-  #root .studio-inspector .geometry-card .layer-row button:not(.child) {
-    display:inline-flex;align-items:center;justify-content:center;min-width:32px;min-height:32px;
-  }
-}
-@media (max-width:660px) {
-  #root .mesh-main .mesh-primary>fieldset {padding-block:6px}
-  #root .mesh-primary .mesh-section-title {margin-bottom:3px}
-  #root .mesh-primary .mesh-presets button {padding-block:3px;gap:3px}
-  #root .mesh-primary .mesh-presets svg {max-width:30px}
-  #root .mesh-primary .mesh-adaptive {margin-top:4px}
-}
 
 #root .boundary-symbol {
   position:absolute;z-index:3;transform:translate(-50%,-50%);pointer-events:auto;

@@ -1,9 +1,9 @@
 Energy and device studies
 =========================
 
-Choose a gallery model and open **Physics → Analysis → Study type**.
-Use the section editor for planar devices and **3D → Solid mechanics**
-for piezoelectricity, yielding and fatigue. Results use SI units unless the
+Open **Physics → Analysis model** for planar devices. For piezoelectricity,
+yielding or fatigue, choose **Solid mechanics** in a 3D volume and select
+the corresponding **Load model**. Results use SI units unless the
 label gives a scale. Enter geometry in micrometres. The analysis controls
 specify the coefficients used by each demonstration.
 

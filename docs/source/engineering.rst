@@ -28,9 +28,14 @@ mesh faces require a full solve.
 Read a coupled result
 ---------------------
 
-Solve **Current bottleneck**, then select **Coupling** in Results.
-Follow potential, Joule heating and temperature. Each stage selects a
-computed field in the viewport. For a photothermal run, inspect absorbed
+Solve **Current bottleneck**. In **Results → Plot**, choose a quantity
+under **Field**. When more than five fields are available, filter by name
+or unit. Press Enter to select a single match. Open **Coupling sequence**
+to see where the selected field enters the calculation. **Play solved fields**
+steps through potential, Joule heating and temperature in transfer order.
+This sequence does not represent elapsed time.
+
+For a photothermal run, inspect absorbed
 power density before temperature and any computed displacement or index
 shift. A return arrow marks feedback. The diagram shows the solved fields
 from the run, without storing every nonlinear iteration.

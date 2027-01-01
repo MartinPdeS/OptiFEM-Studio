@@ -287,57 +287,6 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
-@media (max-width: 900px) {
-  .study-builder .study-columns > .study-navigator {
-    order: -2;
-    padding: 4px 8px;
-  }
-  .study-navigator .lab-nav {
-    flex-direction: row;
-    overflow-x: auto;
-    white-space: nowrap;
-    align-items: center;
-  }
-  .study-navigator .lab-nav :is(.lab-caption, .lab-block) {
-    display: none;
-  }
-  .study-builder .study-navigation {
-    gap: 2px;
-  }
-  .study-builder .study-navigation .study-tabs {
-    min-width: 0;
-    gap: 6px;
-  }
-  .study-builder .study-navigation .study-tabs button {
-    font-size: 11px;
-    gap: 3px;
-    padding: 4px;
-    height: 34px;
-  }
-  .study-builder .lab-switches button {
-    padding: 5px;
-  }
-  .study-builder .study-inspector .sample-strip {
-    grid-column: 1/-1;
-  }
-}
-@media (max-width: 580px) {
-  .study-builder .study-navigation .study-tabs svg {
-    display: none;
-  }
-  .study-builder .study-navigation .analysis-tools {
-    gap: 1px;
-  }
-  .study-builder .study-navigation .analysis-tools button {
-    gap: 3px;
-  }
-  .study-builder[data-mode="workspace"] .study-output {
-    padding: 8px;
-  }
-  .lab-card {
-    padding: 10px;
-  }
-}
 .lab-popout {
   padding: 20px;
   overflow: auto;
@@ -384,13 +333,6 @@
 @container (max-width:700px) {
   .study-builder .lab-controls {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-@media (max-width: 580px) {
-  .study-builder .study-navigator .lab-nav button {
-    padding-inline: 6px;
-    gap: 4px;
-    font-size: 11px;
   }
 }
 .effect-bar {

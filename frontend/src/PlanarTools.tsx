@@ -142,16 +142,13 @@ export function PlanarTools({ state }: { state: Props }) {
         )
       )}
     </div></ResultSlot>
-    {active && view==="result" && current && !compare && <ResultSlot name="appearance">
+    {active && view==="result" && current && !compare && <ResultSlot name="reset">
       <button type="button" className="plot-reset" onClick={state.resetPhysicsPlot}
         data-help="Show the recommended field and color scale for this physics."><RotateCcw size={14}/>Physics defaults</button>
     </ResultSlot>}
     {active && view === "result" && current && !alternate && (
       <ResultSlot name="appearance"><div id="plot-settings">
-        {overlay && <MeshStyleEditor planar value={state.meshStyle} change={state.styleMesh}/>}
-        {vector && <Options label="Flow style" caption="Flow style" value={texture?"texture":"lines"} onPick={v=>{setTexture(v==="texture");if(v==="lines") arrows(false);showFlow(true)}}>
-          <option value="lines">Lines</option><option value="texture">Texture</option>
-        </Options>}
+        <details open className="plot-colors"><summary>Color &amp; scale</summary>
         <div className="group color-controls">
             <label
               className="palette-picker"
@@ -185,7 +182,12 @@ export function PlanarTools({ state }: { state: Props }) {
           <div data-help="Area-weighted interpolation within each material. Probes and exports retain cell samples.">
             <Check label="Smooth within materials" value={smoothMap} onChange={smooth} />
           </div>
-          <details open className="map-layers"><summary>Layers</summary>
+          <Check label="Scale bar" value={scaleBar} onChange={showBar} />
+        </div>
+        </details>
+          <details className="map-layers"><summary>Layers
+            <small>{[outlines && "Interfaces",contours && "Contours",overlay && "Mesh"].filter(Boolean).join(" · ") || "Off"}</small>
+          </summary>
             <LayerControl label="Material interfaces" visible={outlines} toggle={outline}
               opacityLabel="Interface opacity" opacity={mapLayers.interfaces} fade={interfaces=>styleLayers({...mapLayers,interfaces})}/>
             <LayerControl label={smoothMap?"Isolines":"Cell contours"} visible={contours} toggle={contour}
@@ -197,9 +199,11 @@ export function PlanarTools({ state }: { state: Props }) {
               onChange={event=>styleLayers({...mapLayers,contoursFirst:event.target.value==="interfaces"})}>
               <option value="interfaces">Interfaces</option><option value="contours">Contours</option>
             </select></label>}
+            {overlay && <MeshStyleEditor planar value={state.meshStyle} change={state.styleMesh}/>}
+            {vector && <Options label="Flow style" caption="Flow style" value={texture?"texture":"lines"} onPick={v=>{setTexture(v==="texture");if(v==="lines") arrows(false);showFlow(true)}}>
+              <option value="lines">Lines</option><option value="texture">Texture</option>
+            </Options>}
           </details>
-          <Check label="Scale bar" value={scaleBar} onChange={showBar} />
-        </div>
       </div></ResultSlot>
     )}
   </>;

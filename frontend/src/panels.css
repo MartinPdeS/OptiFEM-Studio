@@ -51,14 +51,9 @@
 .float-host .mesh-local .mesh-block h3{margin:0;font-size:12px}
 .float-host .mesh-local .option-row{margin:0;font-size:0}
 .float-host .mesh-local output{font-size:12px}
-@media(min-width:901px){
-  :is(.workspace.work2,.vol.work3) .float-host > .console {
-    position:absolute;left:12px;bottom:12px;z-index:8;border-radius:12px;border:1px solid var(--line);
-    width:min(660px,calc(100% - 24px));max-height:60%;box-shadow:0 8px 32px #0004;background:var(--panel);
-  }
-
-}
-@media(max-width:900px){
+:is(.workspace.work2,.vol.work3) .float-host > .console {
+  position:absolute;left:12px;bottom:12px;z-index:8;border-radius:12px;border:1px solid var(--line);
+  width:min(660px,calc(100% - 24px));max-height:60%;box-shadow:0 8px 32px #0004;background:var(--panel);
 }
 @media(prefers-reduced-motion:no-preference){
  .float-reopen,.mesh-dock {animation:float-in .16s ease-out}
@@ -87,46 +82,21 @@
 }
 .float-host .v-center > .display-tools{margin-bottom:auto}
 .float-host .v-center:has(.live-scale) .v-canvas .flow-scale{display:none}
-@media(min-width:901px){
-  .work2:not(.swapped) .float-host > .stage {padding-right:0;padding-left:var(--reserve)}
-  .float-host .plots3.twin,.float-host .stage > .plots.paired {right:var(--reserve)}
-  .work2:not(.swapped) .float-host .stage > .plots.paired{left:var(--reserve);right:0}
-  .float-host .v-center:has(.live-scale) .v-canvas .view-corner {top:106px}
-  .float-host .under,.float-host .v-controls,.float-host .results-drawer{flex:none}
-  .float-host .under {background:color-mix(in srgb,var(--panel) 95%,transparent)}
+.work2:not(.swapped) .float-host > .stage {padding-right:0;padding-left:var(--reserve)}
+.float-host .plots3.twin,.float-host .stage > .plots.paired {right:var(--reserve)}
+.work2:not(.swapped) .float-host .stage > .plots.paired{left:var(--reserve);right:0}
+.float-host .v-center:has(.live-scale) .v-canvas .view-corner {top:106px}
+.float-host .under,.float-host .v-controls,.float-host .results-drawer{flex:none}
+.float-host .under {background:color-mix(in srgb,var(--panel) 95%,transparent)}
 
-  .float-host .mesh-local:not(:empty) {
-    bottom:auto;top:clamp(150px,var(--anchor-y,65%),calc(100% - 135px));
-    left:clamp(160px,var(--anchor-x,var(--center)),calc(100% - 160px));
-    transform:translate(-50%,-100%);max-width:310px;max-height:140px;
-  }
-  .work2 .float-host:has(.mesh-dock) .under{background:none;border:none}
-  .work2 .float-host .mesh-dock{bottom:12px}
+.float-host .mesh-local:not(:empty) {
+  bottom:auto;top:clamp(150px,var(--anchor-y,65%),calc(100% - 135px));
+  left:clamp(160px,var(--anchor-x,var(--center)),calc(100% - 160px));
+  transform:translate(-50%,-100%);max-width:310px;max-height:140px;
 }
+.work2 .float-host:has(.mesh-dock) .under{background:none;border:none}
+.work2 .float-host .mesh-dock{bottom:12px}
 
-@media(max-width:900px){
-  .float-host .float-reopen {display:none}
-  .float-host .mesh-dock {bottom:55px}
-  .float-host .mesh-local {bottom:132px}
-
-  .float-host:has(.mesh-dock) .float-budget {display:none}
-  .float-host > .v-center:has(.live-scale) .view-corner {top:142px}
-
-}
-
-@media(max-width:900px){
-  .float-host > :is(.stage,.v-center) > :is(.plots:not([hidden]),.v-canvas) {right:var(--reserve);width:auto}
-  .work2:not(.swapped) .float-host > .stage {padding-right:0;padding-left:var(--reserve)}
-  .work2:not(.swapped) .float-host > .stage > .plots:not([hidden]) {left:var(--reserve);right:0}
-}
-@media(max-width:600px) {
-  :is(.work2,.work3) .viewport-tools[data-floating]:has(.volume-export) {
-    max-width:calc(100vw - var(--studio-sidebar-width) - 12px);
-    flex-wrap:wrap;
-    justify-content:center;
-    border-radius:12px;
-  }
-}
 .volume-export {
   position:fixed;
   inset:auto;

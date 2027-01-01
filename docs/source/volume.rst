@@ -77,8 +77,8 @@ runs and **Results** displays solved fields.
 The bottom bar keeps the same layout on every tab. It shows the current
 status, node and element counts, contextual help and the model physics.
 A dash means no mesh is available yet. In Results the counts describe
-the displayed run. Hover over a control or focus it to read its hint. On a touchscreen, tap a control to show
-the hint briefly. Tapping also activates the control. The **Parameters**
+the displayed run. Hover over a control or focus it to read its hint.
+The **Parameters**
 dialog shows its own hints below the form. Warnings and validation
 messages stay visible alongside the model.
 
@@ -457,14 +457,14 @@ Compose a 3D result
 ^^^^^^^^^^^^^^^^^^^
 
 Solve **Thermal vias** and expand **Results → Plot → Visualization studio**.
-The **Scene tree** shows the primary quantity. In **Body materials**,
+Open **Geometry and materials** to see the primary quantity. In **Body materials**,
 choose **Copper** for the heater and leave the vias on **Field**. Select
 **Hidden** to expose an interface. The renderer uses the solved mesh
 boundaries for these overrides. A shared triangle has one owner, with
 field colors taking priority over a finish. Changing a finish leaves the
 material properties and solver inputs unchanged.
 
-Use **Expression layer** to add a slice of ``f1-min(f1)`` when f1 is
+Use **Field layers → Expression layer** to add a slice of ``f1-min(f1)`` when f1 is
 temperature. The result is the rise in kelvin above the minimum nodal
 temperature in that frame. Check the displayed field order before reusing a
 formula. On a surface layer, choose **Layer region** to restrict it to one
@@ -1590,6 +1590,15 @@ Build a drive from a blank volume
    balance gives equilibrium speed unless you prescribe it directly.
    The stator FEM solves one passage and repeats it by rotational symmetry.
 
+To define a rotating load on your own volume, choose **Physics → Change
+physics → Solid mechanics**. Under **Load model**, choose **Rotating
+machinery · guide vanes** to solve the stator passage or **Rotating
+machinery · inlet swirl** to prescribe the swirl. Guide vanes require
+equal X and Y domain lengths. Choose a **Loaded face** separate from the
+**Clamp**. Check **Gas mass flow**, **Rotor density** and the material
+stiffness against the scale of your part. The load acts on your selected
+face. It does not generate blades or change the geometry.
+
 You can also draw a solid, select **Solid mechanics** and apply a motor,
 wind, magnetic gear or generator load. Choose separate support and load
 faces. The rotation axis is Z through the origin. The model distributes
@@ -1727,14 +1736,14 @@ alter the model, solver or numeric export.
 
 For example, solve **Turning microchannel** and select **Surface**.
 
-#. Reduce **Primary opacity** to 20%. Choose **Add field layer**.
+#. Open **Field layers** and reduce **Primary opacity** to 20%. Choose **Add field layer**.
    Select **Pressure** and **Slice**. Move **Layer position** through
    the channel. The layer has its own palette, range and opacity.
 #. Add **Vorticity magnitude** as an **Isosurface**. Adjust its threshold
    and try **Depth peeling** to separate translucent surfaces. The renderer
    resolves at most four fragments per pixel up to four megapixels per
    render target. Larger targets fall back to conventional blending.
-#. Enable **Vector glyphs** or **Flow texture (LIC)**. The texture follows
+#. In **Vectors and clipping**, enable **Vector glyphs** or **Flow texture (LIC)**. The texture follows
    directions projected onto the selected plane. Black and white streaks
    have no arrow of time. **WebGPU texture** enables GPU convolution with
    a CPU fallback. **Surface streaks** show the adjacent cell vector
@@ -1797,9 +1806,12 @@ displacement magnification affect the display only.
    Enable **Stator streamlines**, clear **Mesh overlay**,
    then choose **Motion → Play rotor startup**.
 #. Select **Stator** to isolate the fixed vanes. Follow the orange
-   traces as they turn. Select **Rotor** to inspect the blade tips,
-   where displacement is greatest. **Results → Measure** lists the
-   speed, torque and axial thrust.
+   traces as they turn. The rotor field and deformation controls stay in
+   place and become inactive while the rotor is hidden. Select **Rotor**
+   to inspect the blade tips, where displacement is greatest. Switch back
+   to **Stage** to restore the previous streamline setting.
+   **Results → Measure** lists the passage mesh size, total flow, inlet
+   swirl, speed, torque and axial thrust.
 #. In **Physics**, keep **Rotation** set to **Gas driven**. Change
    **Vane exit angle** from 54° to 0° and solve again. Leave the mass
    flow and axial speed drop unchanged.

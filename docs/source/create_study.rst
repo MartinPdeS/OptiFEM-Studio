@@ -436,8 +436,8 @@ weights and sign convention as the search, with lower scores ranked first.
 
 Choose **Layout** to switch between the two-by-two grid, a single panel,
 a horizontal or vertical pair, or a large panel beside two smaller ones.
-Returning to the grid restores hidden panels. Narrow windows stack the
-panels. Drag a handle to swap positions, or use the arrows in **Panel
+Returning to the grid restores hidden panels.
+Drag a handle to swap positions, or use the arrows in **Panel
 settings**. Use **Duplicate** to copy a panel into a free position.
 Each model panel keeps its own camera, field and color scale. Choose
 **Fullscreen** to inspect a panel and press Escape to return.
@@ -559,8 +559,7 @@ In **Samples**, the model and results share one workspace. Use the expand icon b
 the model name or the plotted measurement to give that section more room.
 The results icon appears once a sample has been solved. Select the restore
 icon or press Escape to return to the combined view with the same sample.
-On small screens the toolbar sits below the title. **Parameters** and
-**Monitors** scroll to their sections. The OptiFEM logo returns to the gallery or the originating editor.
+The OptiFEM logo returns to the gallery or the originating editor.
 Save changes before leaving.
 
 .. list-table::

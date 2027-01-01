@@ -7,6 +7,10 @@ on:
   workflow_dispatch:
   workflow_call:
 
+concurrency:
+  group: tests-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.ref == 'refs/heads/master' }}
+
 permissions:
   contents: read
 
@@ -23,4 +27,29 @@ jobs:
       - uses: ./.github/actions/setup-tests
         with:
           python-version: ${{ matrix.python-version }}
-      - run: make test PYTHON=python
+      - run: make test-parallel PYTHON=python
+
+  browser:
+    name: Browser · ${{ matrix.suite }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - suite: plots
+            scenarios: test_field_tools or test_physics_plot_defaults or test_section_positions
+          - suite: flow
+            scenarios: test_streamline_sources or test_layer_switch or test_material_drop
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup-tests
+        with:
+          python-version: "3.13"
+      - id: playwright
+        run: echo "version=$(python -m playwright --version | cut -d' ' -f2)" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: chromium-${{ runner.os }}-${{ hashFiles('pyproject.toml') }}-${{ steps.playwright.outputs.version }}
+      - run: python -m playwright install --with-deps chromium
+      - run: python tests/browser_smoke.py -k "${{ matrix.scenarios }}" --tb=short

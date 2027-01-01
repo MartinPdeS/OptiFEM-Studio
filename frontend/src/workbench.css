@@ -40,6 +40,27 @@
   min-width: 0;
   max-width: 175px;
 }
+.inspector-scroll .physics-setup {
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--line);
+}
+.inspector-scroll .physics-setup .physics-actions {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  padding: 8px 0 0;
+  border: 0;
+  margin: 0;
+}
+.inspector-scroll .physics-setup .engineering-choice {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: stretch;
+  gap: 7px;
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+}
+.inspector-scroll .physics-setup .engineering-choice select,
 .work3 .v-left select[aria-label="Convergence quantity"],
 .work3 .v-left select[aria-label="3D physics"] {
   max-width: none;
@@ -304,29 +325,6 @@
 .work3 .v-left .group .number small {
   white-space: nowrap;
 }
-@media (max-width: 800px) {
-  .work3 .v-left {
-    visibility: visible;
-    grid-row: 2;
-    padding: 14px 18px;
-  }
-  .work3 .v-center {
-    height: 54dvh;
-    min-height: 405px;
-  }
-  .work3 .v-tools {
-    gap: 0;
-    flex-wrap: nowrap;
-    overflow-x: auto;
-    padding: 3px;
-    scrollbar-width: none;
-  }
-  .work3 .v-tools button {
-    flex-shrink: 0;
-    padding: 4px 7px;
-    font-size: 11px;
-  }
-}
 .work2 main .model2 {
   background: var(--panel);
   overflow-y: auto;
@@ -353,21 +351,8 @@
 .work2 .model2 .inspector {
   min-width: 0;
 }
-@media (min-width: 901px) {
-  .workspace.work2:has(.paired) .model2 nav {
-    display: block;
-  }
-}
-@media (max-width: 900px) {
-  .work2 .model2 {
-    order: 2;
-  }
-  .work2 .model2 nav .dock-title {
-    display: none;
-  }
-  .work2 .model2 .tree:empty {
-    display: none;
-  }
+.workspace.work2:has(.paired) .model2 nav {
+  display: block;
 }
 .number input[type="text"] {
   min-width: 0;
@@ -395,15 +380,6 @@
   bottom: 18px;
   left: 15px;
   color: var(--mute);
-}
-@media (max-width: 800px) {
-  .plots3.twin > div + div {border-left:0;border-top:1px solid var(--line);}
-  .plots3.twin {
-    flex-direction: column;
-  }
-  .work3 .v-center:has(.twin) {
-    height: max(540px, calc(100dvh - 282px));
-  }
 }
 .work2 .model2 nav:has(.tree:empty) .tree {
   display: none;
@@ -576,11 +552,9 @@
   height: auto;
   max-height: calc(89dvh - 213px);
 }
-@media (min-width: 940px) {
-  .work3 .gallery .models {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    max-height: calc(90dvh - 154px);
-  }
+.work3 .gallery .models {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  max-height: calc(90dvh - 154px);
 }
 
 .work2 .find-command {
@@ -807,10 +781,6 @@ label.number > div > input:not([type="checkbox"]) {
 
 .cut-map,.flow-scene canvas {position:absolute;inset:0;width:100%;height:100%;color:var(--mute)}
 .flow-scene {overflow:hidden}
-@media (max-width: 720px) {
-  .work3 .flow-scale { bottom:55px; font-size:11px; }
-  .work2 .under .time-strip { flex-basis:440px;gap:3px; }
-}
 .work2 .time-strip button[aria-pressed=true] {color:var(--accent); background:var(--tint);}
 .work3 .v-controls[hidden] {display:none;}
 .flow-scale,.flow-empty,.flow-pin {position:absolute;z-index:1;pointer-events:none}
@@ -892,8 +862,6 @@ label.number > div > input:not([type="checkbox"]) {
 .split-line input::-webkit-slider-thumb {appearance:none;background:var(--blue);border:2px solid white;width:22px;height:32px;border-radius:9px;pointer-events:auto;cursor:ew-resize}
 .split-line input::-moz-range-thumb {background:var(--blue);border:2px solid white;width:20px;height:30px;border-radius:9px;pointer-events:auto;cursor:ew-resize}
 .vol .plane-grip {position:absolute;left:10px;z-index:3;background:var(--panel);border:1px solid var(--line);color:var(--blue);cursor:ns-resize;touch-action:none;transform:translateY(-50%);height:34px;width:24px;padding:0}
-@media(max-width:650px){
-}
 
 .work3 .v-canvas:has(.live-scale) .plots3 strong {bottom:50px}
 .work3 .v-canvas:has(.live-scale) .plots3.swiping strong {bottom:auto}
@@ -905,12 +873,6 @@ label.number > div > input:not([type="checkbox"]) {
 .work3 .diagnostics summary {cursor:pointer;font-size:12px;padding:4px 0}
 .work3 .reading3 .metric {gap:8px}
 .work3 .reading3 .metric b {white-space:nowrap}
-@media(max-width:900px){
- .vol.work3 .v-center:has(.drawer-body),
- .workspace.work2 .stage:has(.drawer-body) {height:auto;min-height:max(590px,70dvh)}
- .work2 .stage:has(.drawer-body) .plots {min-height:290px}
- .work3 .v-center:has(.drawer-body) .v-canvas {min-height:290px}
-}
 
 .iso-tag {position:absolute;transform:translate(-50%,-50%);pointer-events:none;background:#101826cf;color:white;font-size:10px;padding:2px 4px;border-radius:4px}
 .split-line input:focus-visible {outline:none!important;box-shadow:none}
@@ -946,22 +908,12 @@ label.number > div > input:not([type="checkbox"]) {
 .measure-bars button { display:flex; align-items:flex-end; padding:0; border:0; height:100%; min-width:0; flex:1; background:transparent; }
 .measure-bars span { width:95%; background:var(--blue); opacity:.62; }
 .measure-bars button:hover span, .measure-bars button[aria-pressed=true] span { opacity:1; background:#e89839; }
-@media(max-width:600px) { .measure-grid { grid-template-columns:minmax(0,1fr); gap:8px; } }
 
 /* Camera and display options share one compact strip in each viewport. */
 /* Keep the viewport toolbar clear of the inspector and the results dock. */
 .float-host :is(.stage,.v-center) {--viewport-right:calc(var(--reserve) + 10px)}
 .work2:not(.swapped) .float-host .stage {--viewport-left:calc(var(--reserve) + 10px);--viewport-right:10px}
 .float-host :is(.stage,.v-center):has([data-results]) {--viewport-top:64px}
-@media(max-width:900px) {
-  .float-host > .v-center:has(.studio-mesh-row) > .v-tools[data-dock=true]:not([hidden]) {
-    margin-top:46px;
-  }
-  .float-host > .v-center:has(.studio-mesh-section) > .v-tools[data-dock=true]:not([hidden]) {
-    margin-top:94px;
-  }
-  .float-host :is(.stage,.v-center) .viewport-tools {--viewport-top:62px;--viewport-left:6px;--viewport-right:6px}
-}
 
 /* Result tools respond to the canvas width as the inspector moves. */
 :is(.work2 .tools,.vol.work3 .v-tools)[data-results] button:not([type=button]) {
@@ -1033,22 +985,12 @@ label.number > div > input:not([type="checkbox"]) {
 .secondary-controls button { white-space:nowrap;min-height:26px;padding:3px 7px;font-size:11px }
 .drawer-body:has(.scientific-plot) { max-height:min(320px,40vh) }
 .scientific-plot button { white-space:nowrap;min-height:24px;padding:2px 6px;font-size:11px;flex-shrink:0 }
-@media(max-width:800px){.studio-view-divider { cursor:row-resize }}
 /* Give both cameras the space between the toolbars and the analysis drawer. */
 .vol.work3 .float-host > .v-center > .v-canvas:has(.secondary-scene) {
   position:relative;inset:auto;flex:1;z-index:0;min-height:0;
 }
 .vol.work3 .float-host .plots3.twin:has(.secondary-scene) { right:0 }
 .charts:has(.scientific-plot) { min-width:0;min-height:0;grid-template-rows:minmax(0,2fr) auto minmax(185px,1fr) }
-@media(max-width:600px){
-  .secondary-controls {width:96%;justify-content:flex-start;gap:0}
-  .secondary-controls button {padding:2px 4px;font-size:10px;min-width:0}
-}
-@media(max-width:600px){
-  body .vol.work3 .studio-body > .float-host:has(.secondary-scene):has(.studio-inspector) { min-width:calc(var(--reserve) + min(280px,100vw - var(--studio-sidebar-width,168px))) }
-  .secondary-controls button[aria-label="Close second view"] {order:-1}
-}
 .model-views {position:absolute;inset:0;display:flex}
 .model-views > div {position:relative;min-width:0;min-height:0;flex:1}
-@media(max-width:800px){.model-views.twin {flex-direction:column}}
 .vol.work3 .float-host > .v-center > .v-canvas:has(.model-views.twin) { order:-1 }

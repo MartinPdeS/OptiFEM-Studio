@@ -6,6 +6,7 @@ PORT ?= 8050
 .PHONY: ecosystem frontend-fast browser-studies benchmark-study help coverage clean readme-check editable frontend frontend-check test browser check quality docs screenshots previews catalog flagships build serve readme release-check tag release major minor patch
 
 help:
+	@echo "Feedback: dev dev-cache dev-{heat,motor,optics,rotor,waveguide,mixer,metamaterial} typecheck quick affected visual benchmark dashboard test-parallel browser-parallel"
 	@echo "Development: ecosystem editable quality test coverage check docs build clean frontend-fast browser-studies benchmark-study benchmark-renderer"
 	@echo "Maintenance: readme readme-check release-check"
 	@echo "Studio: frontend frontend-check browser serve screenshots previews catalog flagships"
@@ -103,3 +104,24 @@ catalog:
 benchmark-renderer:
 	cd frontend && node tests/lattice.mjs --benchmark
 	$(PYTHON) tools/benchmark_wavefield.py
+
+DEV_PORT ?= 5173
+DEV_CASES := heat motor optics rotor waveguide mixer metamaterial
+.PHONY: dev dev-cache $(addprefix dev-,$(DEV_CASES)) quick affected benchmark dashboard visual test-parallel browser-parallel typecheck
+dev $(addprefix dev-,$(DEV_CASES)):
+	$(PYTHON) tools/studio_dev.py --port $(DEV_PORT) $(if $(filter dev-%,$@),--case $(subst dev-,,$@))
+
+dev-cache:
+	$(PYTHON) tools/studio_dev.py --port $(DEV_PORT) --warm $(CASES)
+
+typecheck:
+	npm --prefix frontend run typecheck
+
+quick affected benchmark dashboard:
+	$(PYTHON) tools/feedback.py $@ $(if $(PLAN),--plan) $(FILES)
+
+test-parallel browser-parallel:
+	$(PYTHON) tools/feedback.py $(subst -parallel,,$@) $(ARGS)
+
+visual: frontend-fast
+	$(PYTHON) tools/visual.py $(CASES) $(if $(filter 1,$(UPDATE)),--update)

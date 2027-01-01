@@ -1,6 +1,5 @@
 import { readingLabel } from "./studyPresentation";
 import { MeasurementCheck } from "./MeasurementCheck";
-import { useDesktop } from "./StudioBar";
 import { useMemo, useRef, useState } from "react";
 import { downloadBlob } from "./archive";
 import { download, numeric } from "./model";
@@ -69,10 +68,9 @@ export function StudyAnalysis({
   const [paper, ink, grid, ...colors] = palettes[theme];
   const label = axes.find((a) => a.key === axis);
   const xLabel = label ? [label.label, label.unit].filter(Boolean).join(" · ") : "Sample";
-  const compact = !useDesktop();
-  const figureWidth = compact ? 450 : 920;
-  const left = compact ? 95 : 120;
-  const width = figureWidth - left - (compact ? 20 : 42);
+  const figureWidth = 920;
+  const left = 120;
+  const width = figureWidth - left - 42;
   const height = 94 + pitch * metrics.length;
   const points = useMemo(
     () =>
@@ -312,10 +310,10 @@ export function StudyAnalysis({
               }}
             >
               <rect width="100%" height="100%" fill={paper} />
-              <text x="16" y={compact ? 16 : 23} fontWeight="bold" fontSize={compact ? 14 : 16}>
-                {plan.title.slice(0, compact ? 47 : 60)}
+              <text x="16" y={23} fontWeight="bold" fontSize={16}>
+                {plan.title.slice(0, 60)}
               </text>
-              <text x={figureWidth - 16} y={compact ? 34 : 23} textAnchor="end">
+              <text x={figureWidth - 16} y={23} textAnchor="end">
                 {points.length} samples · {filter}
                 {delta !== undefined && " · Δ vs #" + (delta + 1)}
               </text>
@@ -325,14 +323,14 @@ export function StudyAnalysis({
                 const title = (delta !== undefined ? "Δ " : "") + readingLabel(plan, key);
                 return (
                   <g key={key} transform={"translate(0 " + (62 + n * pitch) + ")"}>
-                    <text x={compact ? 14 : left} y="-14" fontWeight="bold" fill={color}>
-                      {title.slice(0, compact ? (scale.offset ? 27 : 50) : 65)}
+                    <text x={left} y="-14" fontWeight="bold" fill={color}>
+                      {title.slice(0, 65)}
                       {scale.offset !== 0 && "  ·  offset " + scale.offset}
                     </text>
                     {scale.marks.map((m) => (
                       <g key={m.text} transform={"translate(0 " + 126 * (1 - m.at) + ")"}>
                         <line x1={left} x2={left + width} stroke={grid} />
-                        <text x={left - 12} y="4" fontSize={compact ? 11 : 13} textAnchor="end">
+                        <text x={left - 12} y="4" fontSize={13} textAnchor="end">
                           {m.text}
                         </text>
                       </g>

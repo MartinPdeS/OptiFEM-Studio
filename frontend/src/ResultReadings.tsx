@@ -1,7 +1,6 @@
 import { usePrecision } from "./displayPrecision";
 import { Pin, PinOff } from "lucide-react";
-import { RevealPlot } from "./StudioInspector";
-import { useContext, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { InspectorCard } from "./InspectorCard";
 import { formatQuantity } from "./quantities";
 import { numeric } from "./model";
@@ -14,14 +13,13 @@ export function FieldReadout({field, series, frame, history, probe}: {
   probe?:string;
 }) {
   const digits=usePrecision();
-  const revealPlot=useContext(RevealPlot);
   const values = series && series.length>1 && series.every(Number.isFinite) ? series : undefined;
   const low = values ? Math.min(...values) : 0;
   const high = values ? Math.max(...values) : 0;
   const y = (v:number) => high===low ? 12 : 21-18*(v-low)/(high-low);
   if(!values || frame===undefined || values[frame]===undefined || !history)return null;
   return <section className="field-readout">
-      <button className="probe-history" onClick={()=>{history();revealPlot?.()}} title="Open time history">
+      <button className="probe-history" onClick={history} title="Open time history">
         <span>{probe ?? "Center"} · {formatQuantity(values[frame],field.unit,digits)}</span>
         <svg viewBox="0 0 100 24" aria-hidden="true">
           <polyline fill="none" stroke="currentColor" strokeWidth="1.5"

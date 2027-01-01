@@ -166,15 +166,12 @@ body :is(.float-host,#viewport) .studio-mesh-metrics button[aria-pressed=true] {
   body :is(.float-host,#viewport) .studio-tool-dock :is(button,.snap-choice) {padding-inline:5px;gap:4px}
   .studio-tool-dock :is(button,.snap-choice) > span {display:none}
 }
-@media (max-width:900px) {
-  body :is(.float-host,#viewport) .studio-tool-dock:not([hidden]) {margin-bottom:var(--tool-dock-bottom,6px);padding:3px}
-}
 .scientific-viewport:not([hidden]) {position:relative;display:flex;flex-direction:column;flex:1;min-width:0;min-height:0}
 .scientific-viewport .viewport-slot {display:contents}
 .scientific-viewport .orientation-axes {width:84px;height:84px;font:600 11px system-ui}
 body :is(#viewport,.float-host) .studio-results-bar:not([hidden]) {
   container:result-tools / inline-size;
-  max-width:calc(100vw - var(--studio-sidebar-width));
+  max-width:calc(max(100vw, var(--workspace-min-width, 0px)) - var(--studio-sidebar-width));
   display:flex; flex:none; flex-wrap:nowrap; align-items:center; justify-content:flex-start;
   box-sizing:border-box; min-height:41px; padding:4px 8px; gap:6px; overflow-x:auto;
   scrollbar-width:thin; background:var(--panel); border:0; border-bottom:1px solid var(--line);
@@ -202,9 +199,6 @@ body:has(#plot-settings:popover-open) .studio-results-bar button.plot-trigger {
 }
 @container result-tools (max-width: 390px) {
   body .studio-results-bar .view-choices[role=group] > button {padding:0 4px}
-}
-@media (max-width: 390px) {
-  body :is(#viewport,.float-host) .studio-results-bar:not([hidden]) {padding-inline:4px;gap:3px}
 }
 @container result-tools (max-width: 225px) {
   body .studio-results-bar .view-choices[role=group] {gap:0}
@@ -329,13 +323,6 @@ body .studio-mesh-section {
   display:flex;align-items:center;gap:6px;overflow-x:auto;padding:5px 8px;
   background:var(--panel);border:1px solid var(--line);border-radius:12px;
 }
-@media(max-width:900px){
-  body .studio-mesh-row {
-  container: mesh-row / inline-size;left:6px;top:6px;gap:4px;right:calc(var(--reserve,0px) + 6px)}
-  body .studio-mesh-row > :is(.viewport-tools,.view-choices[role=group]) {padding:3px}
-  body .studio-mesh-row > select {height:35px}
-  body .studio-mesh-section {top:46px;left:6px}
-}
 body .viewport-tools > button,body .view-choices[role=group] > button {
   display:inline-flex;align-items:center;justify-content:center;flex:none;gap:5px;white-space:nowrap;
   min-width:28px;height:27px;min-height:0;padding:0 6px;font:600 11px system-ui;
@@ -350,11 +337,6 @@ body .viewport-tools > button[data-axis=y] {color:#39b785}
 body .viewport-tools > button[data-axis=z] {color:#639ef6}
 body :is(.viewport-tools,.view-choices[role=group]) > button:is(:hover:enabled,[aria-pressed=true],[aria-checked=true]) {
   color:var(--blue);background:var(--tint);
-}
-@media(max-width:900px){
-  body .viewport-tools {padding:3px;gap:0}
-  body .viewport-tools > button {min-width:24px;padding:0 4px}
-  body .viewport-tools > button[data-axis=iso] svg {display:none}
 }
 body .activity-tabs button {height:28px;padding:0 7px;color:var(--mute);font-size:12px;font-weight:450}
 .activity-tabs button[aria-expanded=true]{color:var(--blue);background:var(--tint)}
@@ -595,47 +577,6 @@ body :is(.work2,.work3,.study-builder,#root,#editor) details.inspector-card > su
   .studio-bar .bar-settings, .studio-bar .bar-history { margin-left: 6px; padding-left: 6px; }
   .studio-bar .model-actions :is(.primary, .stop) { margin-left: 8px; }
 }
-@media (max-width: 815px) {
-  .studio-bar .studio-home { width: 28px; }
-  .studio-bar .project-title { margin: 0 6px; padding: 0; border: 0; gap: 3px; }
-}
-@media (max-width: 710px) {
-  .bar.studio-bar {
-    grid-template-areas: "home project project solve" "files files history settings";
-    grid-template-columns: auto minmax(0, 1fr) auto auto;
-    row-gap: 3px;
-    padding: 5px 8px 3px;
-  }
-  .studio-bar .bar-settings, .studio-bar .bar-history {
-    justify-self: end;
-    border: 0;
-    padding: 0;
-    margin: 0;
-  }
-  .studio-bar .bar-history { margin-right: 6px; }
-  .studio-bar .tabs > div:not(.active) [title="Close project"] { display: none; }
-  .studio-bar .tabs > div:not(:only-child) { max-width: 65%; }
-  .studio-bar .tabs > div:not(.active) { max-width: 32%; }
-  .studio-bar .tabs > div:not(.active) button { display: block; text-overflow: ellipsis; }
-  .studio-bar .model-actions :is(.primary, .stop) {
-    justify-self: end;
-    min-width: 76px;
-    padding: 0 9px;
-    margin: 0;
-    font-size: 12px;
-  }
-  .studio-bar .file-actions { justify-content: flex-start; }
-  .studio-bar .bar-settings { padding-left: 4px; border-left: 1px solid var(--line); }
-  .studio-bar button:not(.studio-home, .primary, .stop) { padding: 0 7px; }
-}
-@media (max-width: 410px) {
-  .studio-bar .file-actions button:not(.primary) {padding-inline:4px}
-}
-@media (max-width: 370px) {
-  .studio-bar .file-actions {gap:1px}
-  .studio-bar button:not(.studio-home, .primary, .stop) { padding: 0 5px; }
-  .studio-bar .file-actions button:not(.primary) { padding: 0 2px; min-width: 21px; }
-}
 @media(min-width:1100px){
   .studio-bar .bar-settings {justify-self:end}
 }
@@ -643,25 +584,23 @@ body :is(.work2,.work3,.study-builder,#root,#editor) details.inspector-card > su
 .studio-bar .file-actions button span { display: none; }
 .studio-bar .file-actions button { flex: none; }
 
-@media (min-width: 901px) {
-  .bar.studio-bar {
-    grid-template-areas: "home files project settings history solve";
-    grid-template-columns: auto auto minmax(0, 1fr) auto auto auto;
-    padding: 0 14px;
-    min-height: 56px;
-  }
-  .bar.studio-bar .studio-home { width: 60px; justify-content: center; }
-  .bar.studio-bar .file-actions {
-    background: none;
-    padding: 0 0 0 9px;
-    margin-left: 13px;
-    border-radius: 0;
-    border-left: 1px solid var(--line);
-  }
-  .studio-bar .project-title { margin: 0 8px; padding-left: 12px; }
+.bar.studio-bar {
+  grid-template-areas: "home files project settings history solve";
+  grid-template-columns: auto auto minmax(0, 1fr) auto auto auto;
+  padding: 0 14px;
+  min-height: 56px;
 }
+.bar.studio-bar .studio-home { width: 60px; justify-content: center; }
+.bar.studio-bar .file-actions {
+  background: none;
+  padding: 0 0 0 9px;
+  margin-left: 13px;
+  border-radius: 0;
+  border-left: 1px solid var(--line);
+}
+.studio-bar .project-title { margin: 0 8px; padding-left: 12px; }
 
-@media (min-width: 901px) and (max-width: 1150px) {
+@media (max-width: 1150px) {
   .bar.studio-bar { padding: 0 8px; }
   .bar.studio-bar .studio-home { width: 40px; }
   .bar.studio-bar .file-actions { padding-left: 4px; margin-left: 4px; }
@@ -723,11 +662,6 @@ body :is(.work2,.work3,.study-builder,#root,#editor) details.inspector-card > su
   position:absolute;pointer-events:none;top:2px;bottom:1px;
   width:2px;background:white;box-shadow:0 0 2px 1px #0e162a;
 }
-@media(max-width:650px){
- .live-scale {padding:0 4px;gap:2px;font-size:10px}
- .live-scale small {font-size:10px}
- .live-scale button:not(:last-child),.live-scale .scale-entry {width:8ch}
-}
 .time-strip {
   display:flex; align-items:center; flex:0 0 42px; gap:5px; padding:0 12px;
   overflow-x:auto; border-top:1px solid var(--line); font-variant-numeric:tabular-nums;
@@ -747,7 +681,7 @@ body .time-strip:has([aria-label="Slice axis"]) output {flex:0 0 11ch;font-size:
   body .time-strip button {min-width:22px;padding:0 3px}
 }
 .live-scale, .time-strip:has([aria-label="Slice axis"]) {
-  box-sizing:border-box; max-width:calc(100vw - var(--studio-sidebar-width));
+  box-sizing:border-box; max-width:calc(max(100vw, var(--workspace-min-width, 0px)) - var(--studio-sidebar-width));
 }
 @container plane-player (max-width:330px) {
   body .time-strip:has([aria-label="Slice axis"]) input {flex-basis:50%;min-width:55px}
@@ -858,21 +792,6 @@ body .time-strip:has([aria-label="Slice axis"]) output {flex:0 0 11ch;font-size:
   }
   .studio-footer .context-help { font: 12px/16px system-ui; }
 }
-@media (max-width: 690px) {
-  .studio-footer {
-    grid-template-areas: "status model" "help help" "activity activity";
-    grid-template-columns: minmax(0,1fr) auto;
-    --help-height: 56px;
-    padding: 3px 8px;
-  }
-
-  .activity-tabs {margin:0; padding:0; border:0; justify-content:space-between}
-  .studio-footer .activity-tabs button {font-size:11px; padding:0 4px}
-}
-@media (max-width: 380px) {
-  .activity-tabs button svg {display:none}
-}
-
 
 .studio-view-menu:popover-open {
   display:flex;flex-direction:column;gap:2px;margin:0;

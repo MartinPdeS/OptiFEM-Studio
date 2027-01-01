@@ -25,10 +25,10 @@ export function SegmentedControl({label, className, value, options, onChange}: {
   </div>;
 }
 
-export function SelectionSummary({title, selection}: {title: string; selection?: string}) {
+export function SelectionSummary({title, selection}: {title: string; selection?: ReactNode}) {
   return <div className="inspector-heading">
     <strong>{title}</strong>
-    {selection && <span title={selection}>{selection}</span>}
+    {typeof selection === "string" ? <span title={selection}>{selection}</span> : selection}
   </div>;
 }
 

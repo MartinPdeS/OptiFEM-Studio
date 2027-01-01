@@ -1,54 +1,33 @@
+import { assignments, engineeringChoices, selectEngineeringModel, requiresStandardLoading } from "./engineeringModel";
 import { engineeringHelp, rotationHelp } from "./engineeringHelp";
 import { Choice, NumberBox, Check, Group } from "./controls";
-import { machineModel, activeControls, analysisDefaults, controlChoices, gasOptions, isRotating, analyses, controls, type AnalysisKind, type Region } from "./physicsRegistry";
+import { machineModel, analysisInputs, gasOptions, isRotating, analyses, type Region } from "./physicsRegistry";
 import type { Project } from "./model";
 import { fittedDomain, planes, type Volume } from "./solid";
 
 type Model = Project | Volume;
-function assignments(model: Model) {
-  return model.items.map(
-    ({ name }) =>
-      model.analysis?.regions?.find((r) => r.name === name) ?? {
-        name,
-        mu: 1,
-        winding: 0,
-        thermal: 25,
-        stator: false,
-      },
-  );
-}
-
-export function PlanarAnalysisChoice({ model, edit }: {
-  model: Project;
-  edit: (change: (m: Project) => void) => void;
+export function EngineeringModelChoice<M extends Model>({ model, edit }: {
+  model: M;
+  edit: (change: (m: M) => void) => void;
 }) {
-  const active = model.analysis;
-  const choices = Object.fromEntries(
-    Object.entries(analyses)
-      .filter(
-        ([, spec]) => spec.dimension === 2,
-      )
-      .map(([id, spec]) => [id, spec.title]),
-  );
+  const { label, help, standard, groups } = engineeringChoices(model);
   return (
-    <Choice
-      label="Analysis model"
-      value={active?.kind ?? "standard"}
-      choices={{ standard: "Standard physics", ...choices }}
-      onChange={(value) =>
-        edit((d) => {
-          if (value === "standard") {
-            delete d.analysis;
-            return;
-          }
-          const kind = value as AnalysisKind;
-          const regions = assignments(d);
-          d.analysis = analysisDefaults(kind);
-          if (analyses[kind].adapter === "magnetic") d.analysis.regions = regions;
-          d.physics = { optical: false, electric: "off", heat: false };
-        })
-      }
-    />
+    <label className="engineering-choice" data-field={label} data-help={help}>
+      <span>{label}</span>
+      <select aria-label={label} aria-description={help} value={model.analysis?.kind ?? "standard"}
+        onChange={event => {
+          const value = event.currentTarget.value;
+          edit(d => selectEngineeringModel(d, value));
+        }}>
+        <option value="standard">{standard}</option>
+        {[...groups].map(([family, choices]) => (
+          <optgroup key={family} label={family}>
+            {choices.map(({ id, title, description }) =>
+              <option key={id} value={id} title={description}>{title}</option>)}
+          </optgroup>
+        ))}
+      </select>
+    </label>
   );
 }
 
@@ -62,77 +41,31 @@ export function EngineeringControls<M extends Model>({
   const active = model.analysis;
   const domain = model.format === 3 ? fittedDomain(model) : undefined;
   const solid = model.format === 3 && model.physics === "solid" ? model.solid : undefined;
-  if (
-    !active &&
-    solid &&
-    (solid.stop ||
-      solid.acceleration !== undefined ||
-      solid.drive ||
-      solid.modalDensity !== undefined ||
-      solid.order === 2)
-  )
+  if (!active && solid && requiresStandardLoading(solid))
     return (
       <Group name="Analysis">
         <p>
-          For linear vibration, pulse and buckling studies, use first-order elements and remove contact, prestress
+          To choose another load model, use first-order elements and remove contact, prestress, modal density
           and separate drives.
         </p>
       </Group>
     );
+  if (!active) return null;
   const rotating = isRotating(active);
   const machine = machineModel(active);
-  const wallFlow = model.format === 3 && model.physics === "fluid" && !domain && (!model.items.length || !!active);
-  const canChooseLoad = wallFlow || (!!solid && (!domain || domain.shaft || domain.assembly));
-  const selector = canChooseLoad && (
-    <Choice
-      label={wallFlow ? "Flow model" : "Load model"}
-      help={wallFlow ? "Wall coupling requires an empty fluid box with at most 12,000 tetrahedra." :
-        "Choose the load applied to this mesh. Standard loading uses surface traction. Other choices couple compatible drive models to solid mechanics."}
-      value={active?.kind ?? "standard"}
-      choices={{
-        standard: wallFlow ? "Standard flow" : "Standard loading",
-        ...Object.fromEntries(Object.entries(analyses)
-          .filter(([id, spec]) => {
-            if (wallFlow) return spec.adapter === "wall_flow";
-            if (spec.adapter === "rotating")
-              return !domain || domain.shaft && (domain.blades || !spec.controls.includes("massFlow"));
-            if (domain) return id === domain.assembly;
-            return spec.adapter === "dynamics" || spec.adapter === "structural" ||
-              ("surfaceDrive" in spec && spec.surfaceDrive);
-          })
-          .map(([id, spec]) => [id, spec.title])),
-      }}
-      onChange={value => edit(d => {
-        if (value === "standard") delete d.analysis;
-        else {
-          d.analysis = analysisDefaults(value as AnalysisKind, active);
-          if (d.format !== 3) return;
-          if (value==="piezo" && d.solid) {
-            if(d.solid.face==="x_min")d.solid.face="x_max";
-            d.solid.clamp="x_min";
-          }
-          if (value==="buckling" && d.solid) d.solid.traction=-Math.abs(d.solid.traction || 1);
-          if (wallFlow && d.grid[0]*d.grid[1]*d.grid[2]>2000) d.grid=[10,10,10];
-        }
-      })}
-    />
-  );
-  if (!active) return selector ? <Group name={wallFlow ? "Flow" : "Loading"}>{selector}</Group> : null;
   const spec = analyses[active.kind];
   const magnetic = spec.adapter === "magnetic";
   const load = "surfaceLoad" in spec ? spec : undefined;
   return (
-    <Group name={wallFlow ? "Flow" : selector ? "Loading" : analyses[active.kind].title}>
-      {selector}
-      <p>{analyses[active.kind].description}</p>
+    <Group name={model.format === 2 ? "Model parameters" : spec.title}>
+      {model.format === 3 && <p>{spec.description}</p>}
       {machine && !domain && <p className="reading">Equivalent torque acts on the loaded face about Z. Centrifugal loading uses the mesh and rotor density.</p>}
       {solid && domain && load && <p className="reading" tabIndex={0} data-condition="surface-load"
         data-help="This equivalent mechanical load acts on the highlighted mesh faces. Its magnitude is calculated from the drive settings.">
         {load.surfaceLoad} · {gasOptions(active) ? "Blade surfaces" : domain.faces[solid.face]}
       </p>}
-      {activeControls(active).map((key) => {
+      {analysisInputs(active).map(({ id: key, label, unit, value, min, max, integer, choices, flag }) => {
         if (active.kind === "modes" && (key === "modeCount" || key === "mode")) return null;
-        const [label, unit, initial, min, max, integer] = controls[key];
         const help = key === "rpm" && gasOptions(active)
           ? "Fixed shaft speed for the solve. Doubling RPM quadruples centrifugal force. Above the free-running speed, gas torque can reverse. At zero RPM, gas loads can still bend the blades."
           : key === "axialDrop" && active.kind === "axialStage"
@@ -140,18 +73,17 @@ export function EngineeringControls<M extends Model>({
           : key === "mode" && active.kind === "buckling"
           ? "Select the buckling shape by order. The solver allows up to 2,000 displacement unknowns. Shapes show instability patterns only."
           : engineeringHelp[key as keyof typeof engineeringHelp];
-        const choices = controlChoices[key];
         if (choices) return <div key={key}>
           <Choice label={label} help={help} choices={Object.fromEntries(choices.entries())}
           optionHelp={key === "prescribeSpeed" ? Object.fromEntries(rotationHelp.entries()) : undefined}
-          value={String(active.options[key] ?? initial)}
+          value={String(value)}
           onChange={value => edit(d => { d.analysis!.options[key] = Number(value); })}/>
           {key === "prescribeSpeed" && <p className="reading">{active.options[key]
             ? "Fixed RPM sets centrifugal loads and changes gas torque. Startup and shaft drag are skipped."
             : "Gas torque and shaft drag determine the final RPM used for stress and displacement."}</p>}
         </div>;
-        if (key === "rigid" || key === "radiating") return (
-          <Check key={key} label={label} value={!!active.options[key]}
+        if (flag) return (
+          <Check key={key} label={label} value={!!value}
             help={help}
             onChange={enabled => edit(d => { d.analysis!.options[key] = Number(enabled); })} />
         );
@@ -166,7 +98,7 @@ export function EngineeringControls<M extends Model>({
             min={min}
             max={max}
             integer={integer}
-            value={active.options[key] ?? initial}
+            value={value}
             onChange={(v) =>
               edit((d) => {
                 d.analysis!.options[key] = v;

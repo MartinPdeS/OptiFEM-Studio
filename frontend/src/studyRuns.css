@@ -125,19 +125,6 @@
 .run-inspection dd {
   margin: 0;
 }
-@media (max-width: 820px) {
-  .study-runs-view {
-    display: block;
-  }
-  .study-runs-main,
-  .run-inspection {
-    overflow: visible;
-  }
-  .run-inspection {
-    border-left: 0;
-    border-top: 1px solid var(--line);
-  }
-}
 
 .study-runs-main > article {
   content-visibility: auto;

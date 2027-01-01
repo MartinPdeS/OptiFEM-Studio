@@ -441,6 +441,7 @@ export function VolumeCanvas({ state }: { state: Props }) {
 
 export function VolumeScale({state}:{state:Props}) {
   const {viewing,field,figure,fieldIndex,method,companion,range,manual,lower,upper,useLog}=state;
+  if(state.view==="Deformation" && state.result?.rotor?.stator && state.stageRows==="stator")return null;
   return state.view!=="Wavefield" && viewing && field && figure ? <ScaleRange key={fieldIndex}
         values={method==="raw" && field.cellValues ? field.cellValues : method==="quadratic" && field.quadratic ? field.quadratic : field.values}
         reference={companion?.values} low={figure.bottom} high={figure.top} palette={figure.palette} scaleFactor={figure.scaleFactor}

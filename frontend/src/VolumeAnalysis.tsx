@@ -49,19 +49,36 @@ export function VolumeAnalysis({ state }: { state: Props }) {
   useLayoutEffect(()=>setPreviewing(false),[shapeClock]);
   useLayoutEffect(()=>{
     if(!shapeClock)return;
-    if(cycling || playback.exporting){
+    if(statorOnly || cycling || playback.exporting){
       setPreviewing(false);
       shapeClock.seek(0);
     }else if(previewing)return shapeClock.play(1);
-  },[shapeClock,previewing,cycling,playback.exporting]);
+  },[shapeClock,previewing,cycling,playback.exporting,statorOnly]);
   const preview=shapeClock && <ShapePreview clock={shapeClock} playing={previewing} disabled={playback.exporting}
     play={value=>{state.cycle(false);setPreviewing(value)}}/>;
   const scale=amplification>1 && !trueScale ? numeric(amplification,3)+"×" : "True";
   const shape=timeline?"Recorded":run?.data.driveFrequency?"Harmonic":state.modalPlayback?"Mode shape":"Static";
   return <>
     {deformation && <ResultSlot name="playback">
-      {!statorOnly && <section className="shape-controls">
-        <div className="motion-heading"><strong>Deformation</strong><span>{shape}</span></div>
+      {rotor?.stator && <>
+        <section className="component-view">
+          <strong>Visible components</strong>
+          <SegmentedControl className="direct-options" label="Visible components"
+            value={state.stageRows} options={[{key:"both",text:"Stage"},{key:"stator",text:"Stator"},{key:"rotor",text:"Rotor"}]}
+            onChange={state.setStageRows}/>
+          <fieldset disabled={state.stageRows==="rotor"}>
+            <Check label="Stator streamlines" value={state.airflow && state.stageRows!=="rotor"} onChange={state.setAirflow}
+              help="Available in Stage and Stator views. Trace the solved velocity in one stationary passage and repeat it around the stage. Flow through the rotor and exhaust is unresolved."/>
+          </fieldset>
+        </section>
+        <ResultSlot name="overview">
+          <div className="reading">Stator · {rotor.stator.cells.toLocaleString()} tetrahedra per passage
+            <br/>Total flow · {numeric(rotor.stator.flux,4)} m³/s
+            <br/>Rotor inlet swirl · {numeric(rotor.swirl!,4)} m/s</div>
+        </ResultSlot>
+      </>}
+      <fieldset className="shape-controls" disabled={statorOnly}>
+        <div className="motion-heading"><strong>Deformation</strong><span>{statorOnly?"Rotor hidden":shape}</span></div>
         {amplification>1 && <div className="shape-scale">Scale
           <div role="group" aria-label="Deformation scale" data-help="True uses the original displacement scale. Amplification exaggerates the displayed motion to reveal small deflections. Reported values stay unchanged.">
             <button type="button" aria-label="True scale" aria-pressed={trueScale} onClick={()=>actual(true)}>True</button>
@@ -69,27 +86,16 @@ export function VolumeAnalysis({ state }: { state: Props }) {
           </div>
         </div>}
         {preview}
-      </section>}
+      </fieldset>
       {run?.project.hardware && hasAssemblyScene(run.project.analysis) && !reference &&
         <Check label="Show surrounding assembly" value={state.assemblyContext} onChange={state.setAssemblyContext}
           help="Presentation view adds the surrounding hardware. Only the colored solid carries finite-element results."/>}
       {run?.data.scanTilt!==undefined && <small>Beam deflection · {numeric(run.data.scanTilt*360/Math.PI,4)}°</small>}
-      {rotor?.stator && <div style={{display:"grid",gap:6,fontVariantNumeric:"tabular-nums"}}>
-        <SegmentedControl className="direct-options" label="Visible components"
-          value={state.stageRows} options={[{key:"both",text:"Stage"},{key:"stator",text:"Stator"},{key:"rotor",text:"Rotor"}]}
-          onChange={state.setStageRows}/>
-        {state.stageRows!=="rotor" && <>
-          <Check label="Stator streamlines" value={state.airflow} onChange={state.setAirflow}
-            help="Trace the solved velocity in one stationary passage and repeat it around the stage. Flow through the rotor and exhaust is unresolved."/>
-          <small>{rotor.stator.cells.toLocaleString()} tetrahedra per passage · {numeric(rotor.stator.flux,4)} m³/s total
-            <br/>Rotor inlet swirl · {numeric(rotor.swirl!,4)} m/s</small>
-        </>}
-      </div>}
     </ResultSlot>}
     {deformation && !timeline && (rotor || state.modalPlayback || preview) &&
       <ResultSlot name="motion">
         {(rotor || state.modalPlayback) && <MotionPanel state={state} scale={scale} shape={shape}/>}
-        {preview}
+        {!statorOnly && preview}
       </ResultSlot>}
     {viewing && run?.data.timeline && (timeline ?
       <Timeline playbackControls={deformation ? (playing,toggle)=><ResultSlot name="motion">

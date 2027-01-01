@@ -1,3 +1,4 @@
+import { engineeringIssue } from "./engineeringModel";
 import referenceDimensions from "../../optifem_studio/hardware.json";
 import { opticalSample } from "./spectra";
 import {dimensions} from "./inspection";
@@ -169,6 +170,18 @@ export function namedPlanes(body: Body): Record<string, string> {
 export function boundary(p: Volume, key: Contact) {
   return p.contacts?.[key] ?? (key === "sink" ? p.sink : p.electrodes + (key === "ground" ? "_max" : "_min"));
 }
+export function contactSummary(p: Volume, key: Contact, meshId?: string) {
+  const target = boundary(p, key);
+  if (typeof target === "string")
+    return fittedDomain(p)?.faces[target] ?? "Domain · " + faces[target as keyof typeof faces];
+  if ("body" in target) {
+    if (!contactLayer(p, target)) return "Reselect · " + target.body;
+    return target.body + " · " + ("surface" in target ? "Entire surface" : faces[target.plane as keyof typeof faces]);
+  }
+  if (target.meshId !== meshId) return "Reselect";
+  return target.faces.length + (target.faces.length === 1 ? " triangle" : " triangles");
+}
+
 export function contacts(p: Volume): Contact[] {
   const keys: Contact[] = [];
   if (["joule", "current", "static"].includes(p.physics)) keys.push("terminal", "ground");
@@ -186,6 +199,8 @@ export function contactLayer(p: Volume, target: Extract<BoundaryTarget, {body: s
 export function validate(p: Volume, r?: VolumeResult | null) {
   if (p.equations) p = { ...p, physics: "heat", contacts: {} };
   const issues: Issue[] = [];
+  const issue = engineeringIssue(p, r?.cells.length);
+  if (issue) issues.push(issue);
   if (p.ac && (!(p.ac.frequency > 0) || !(p.ac.lossTangent >= 0) || p.physics !== "joule" || p.transient || p.feedback !== undefined))
     issues.push({mode:"Physics",message:"Use steady Joule heating, positive frequency and a nonnegative loss tangent."});
   if (p.ac) {

@@ -1,7 +1,9 @@
+import { hasEngineeringChoice } from "./engineeringModel";
 import { formatQuantity } from "./quantities";
 import { coolingModel } from "./hardware";
-import { EngineeringControls } from "./EngineeringControls";
-import { CouplingGraph, expansion } from "./CouplingGraph";
+import { EngineeringControls, EngineeringModelChoice } from "./EngineeringControls";
+import { CouplingGraph } from "./CouplingGraph";
+import { expansion } from "./physicsLinks";
 import { Materials3 } from "./materials/volume";
 import { ModelEquations, PhysicsSections } from "./guide";
 import { contacts } from "./project3";
@@ -21,6 +23,7 @@ export function VolumePhysics({ state }: { state: Props }) {
   const domain = fittedDomain(p);
   const device = !p.equations && (p.physics==="solid" || p.physics==="fluid");
 
+  const engineering = mode === "Physics" && device && !p.topology && !p.complianceLoad;
   const ports = p.portFaces ?? ["z_min","z_max"];
   return <>
     {mode==="Materials" && device && <DeviceMaterials p={p} edit={edit}/>}
@@ -31,6 +34,7 @@ export function VolumePhysics({ state }: { state: Props }) {
     {mode === "Physics" && (
       <ModelEquations
         model={p}
+        modelChoice={hasEngineeringChoice(p) && <EngineeringModelChoice model={p} edit={edit} />}
         editor={
           boundaries
             ? undefined
@@ -55,8 +59,7 @@ export function VolumePhysics({ state }: { state: Props }) {
         <Choice label="Heated face" choices={planes} value={p.complianceLoad.face} onChange={v=>edit(d=>{d.complianceLoad!.face=v})}/>
         <NumberBox label="Inward heat flux" unit="W/m²" min={1e-8} value={p.complianceLoad.flux} onChange={v=>edit(d=>{d.complianceLoad!.flux=v})}/>
       </Group>}
-    {mode==="Physics" && device && !p.topology && !p.complianceLoad &&
-      <EngineeringControls model={p} edit={edit} />}
+    {engineering && <EngineeringControls model={p} edit={edit} />}
     {mode==="Physics" && device && !p.analysis && <DevicePhysics p={p} edit={edit}/>}
     {mode==="Physics" && !boundaries && !p.equations && p.deposition && ["heat","joule"].includes(p.physics) &&
       <Group name="Heat source"><NumberBox label="Imported heating" unit="W" min={0} max={1e9} value={p.deposition.watts}
@@ -257,7 +260,7 @@ export function VolumePhysics({ state }: { state: Props }) {
                 />
                 <p
                   tabIndex={0}
-                  data-help="In a transverse electromagnetic (TEM) wave, both fields point across the guide. The walls at ±Y are perfect electric conductors. The walls at ±X are perfect magnetic conductors."
+                  data-help="Both TEM fields point across the guide. The ±Y walls are perfect electric conductors and the ±X walls are perfect magnetic conductors."
                 >
                   The wave travels along +Z. The electric field points along Y (1 V/m).
                 </p>

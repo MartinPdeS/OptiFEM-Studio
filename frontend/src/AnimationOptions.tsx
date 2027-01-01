@@ -1,6 +1,6 @@
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { ArrayBufferTarget, Muxer } from "mp4-muxer";
-import { useResultsDock } from "./ResultsPanel";
+import {useResultsDock} from "./resultsDock";
 import { Film, Video } from "lucide-react";
 import { GIFEncoder, applyPalette, quantize } from "gifenc";
 import { downloadBlob } from "./archive";

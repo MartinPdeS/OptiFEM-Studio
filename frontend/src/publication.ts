@@ -1,4 +1,4 @@
-import { equationRows } from "./guide";
+import { equationRows } from "./physicsEquations";
 import { checks } from "./checks";
 import { section } from "./tetra";
 import { color } from "./model";

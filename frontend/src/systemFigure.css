@@ -39,7 +39,3 @@
   height:7px;
 }
 .system-figure figcaption b+b::before {background:#ffb15e}
-@media(max-width:680px){
-  .experiment-content .system-figure {grid-template-columns:1fr;gap:0}
-  .system-figure figcaption {padding:10px 14px 14px}
-}

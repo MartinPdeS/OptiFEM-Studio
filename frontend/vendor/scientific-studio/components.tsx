@@ -1439,6 +1439,7 @@ export type FieldControlsProps = {
   phase?:{value:number;set:(value:number)=>void};
   stream?:{mode:string;region:string;regions:string[];set:(mode:string,region:string)=>void};
   actions?:ReactNode;
+  colorOptions?:ReactNode;
   mobility?:{value?:number;set:(value?:number)=>void};
   nodalDifference?:boolean;
   settingsHost?:Element;
@@ -1448,7 +1449,7 @@ export type FieldControlsProps = {
 
 // Canvas implementations retain the native sample representation. The same
 // control tree drives both React editors and the standalone browser adapter.
-export function FieldControls({view,select,appearance,change,capabilities,actions,mobility,nodalDifference,settingsHost,inline,crop,objects,limits,sampling,phase,stream}: FieldControlsProps) {
+export function FieldControls({view,select,appearance,change,capabilities,actions,colorOptions,mobility,nodalDifference,settingsHost,inline,crop,objects,limits,sampling,phase,stream}: FieldControlsProps) {
   const choices=(Object.keys(fieldViews) as FieldView[]).filter(key=>
     key==="Streamlines" ? capabilities.vectors : key==="Deformation" ? capabilities.displacement : true);
   const scalar=view!=="Streamlines" && view!=="Deformation";
@@ -1463,10 +1464,20 @@ export function FieldControls({view,select,appearance,change,capabilities,action
   const surfaceFlow=view==="Surface" && capabilities.flowName;
   const [styles,saveStyles]=useState<Record<string,Partial<FieldAppearance>>>({});
   const saved=styles[view];
+  const overlays=[
+    sliceLayers && appearance.isolines && capabilities.contours && "Isolines",
+    sliceLayers && capabilities.arrows && appearance.arrows && "Arrows",
+    capabilities.flowName && (surfaceFlow ? appearance.paths : sliceLayers && appearance.sliceFlow) && "Flow",
+    mesh && appearance.overlay && "Mesh",
+    solids && appearance.ghost && "Solids",
+  ].filter(Boolean);
+  const colors=palettes[(capabilities.signed?"Balance":appearance.palette) as keyof typeof palettes];
   const controls=<>
     {!inline && <PlotSettingsHeading/>}
     <div className="studio-field-settings" id="colorTools">
-    <details open><summary>Appearance</summary><div className="viewport-appearance">
+    <details key={"colors-"+view} open={!inline || view!=="Deformation"} className="plot-colors"><summary>{inline?"Color & scale":"Appearance"}
+      {inline && colors && <i aria-hidden className="palette-sample" style={{background:"linear-gradient(90deg,"+colors.join(",")+")"}}/>}
+    </summary><div className="viewport-appearance">
       <label>Palette
         <select id="palette" aria-label="Palette" disabled={capabilities.signed}
           value={capabilities.signed?"Balance":appearance.palette} onChange={event=>change({palette:event.target.value})}>
@@ -1497,10 +1508,13 @@ export function FieldControls({view,select,appearance,change,capabilities,action
             }
             else e.target.value=String(i?limits.high:limits.low);
           }}/></label>)}
+      {colorOptions}
       {capabilities.surfaceRange&&view==="Surface"&&toggle("local","Surface range")}
       {scalar&&capabilities.maximum&&toggle("showMax","Domain maximum")}
     </div></details>
-    {(mesh||solids||sliceLayers||surfaceFlow||!!objects?.length)&&<details open className="plot-layers"><summary>Layers</summary><div className="viewport-appearance">
+    {(mesh||solids||sliceLayers||surfaceFlow||!!objects?.length)&&<details open={!inline} className="plot-layers"><summary>Layers
+      {inline && <small>{overlays.length>2 ? overlays.length+" active" : overlays.join(" · ") || "Off"}</small>}
+    </summary><div className="viewport-appearance">
       {view==="Slice"&&capabilities.contours&&<LayerControl label="Isolines" visible={!!appearance.isolines} toggle={isolines=>change({isolines})}>
         {toggle("contourLabels","Label isolines")}
       </LayerControl>}
@@ -1531,7 +1545,7 @@ export function FieldControls({view,select,appearance,change,capabilities,action
           <input type="checkbox" aria-label={item.name} checked={item.visible} onChange={e=>group.toggle(k,e.target.checked)}/></label>)}
       </details>)}
     </div></details>}
-    <details open className="field-visual"><summary>Visualization</summary><div className="viewport-appearance">
+    <details key={view} open={!inline || !["Slice","Surface","Deformation"].includes(view)} className="field-visual"><summary>{inline?view+" settings":"Visualization"}</summary><div className="viewport-appearance">
       {sampling&&<label>Sampling<select value={sampling.method} onChange={e=>sampling.set(e.target.value)}>
         {sampling.quadratic&&<option value="quadratic">Quadratic · by material</option>}
         <option value="material">By material</option><option value="raw">Raw elements</option><option value="nodal">Smooth across all</option>
@@ -1584,7 +1598,7 @@ export function FieldControls({view,select,appearance,change,capabilities,action
       {nodalDifference&&<p>Subtract compares nodal averages.</p>}
     </div></details>
     {crop && <GridCrop crop={crop}/>}
-    {inline && <div className="plot-bookmarks" role="group" aria-label={view+" style"}>
+    {inline && <details className="plot-style"><summary>Plot style</summary><div className="plot-bookmarks" role="group" aria-label={view+" style"}>
       <button type="button" title="Keep the palette, opacity and overlays for this plot type while the inspector is open"
         onClick={()=>{
           const {palette,transfer,nestedLevels,isolines,ghost,shellBehind,shellOpacity,overlay,meshOpacity,meshColor,
@@ -1593,7 +1607,7 @@ export function FieldControls({view,select,appearance,change,capabilities,action
             meshOpacity,meshColor,contourLabels,showMax,arrows,paths,sliceFlow}});
         }}>{saved?"Update style":"Save style"}</button>
       <button type="button" disabled={!saved} onClick={()=>saved&&change(saved)}>Restore style</button>
-    </div>}
+    </div></details>}
     </div>
   </>;
   return <>

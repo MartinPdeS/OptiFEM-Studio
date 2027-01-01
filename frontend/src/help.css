@@ -31,27 +31,6 @@
     padding: 3px 6px;
   }
 }
-@media (max-width: 900px) {
-  #root:has(> .work2:not([hidden])) {
-    height: 100dvh;
-    overflow: hidden;
-  }
-  .work2 .studio-body > main {
-    overflow: auto;
-  }
-  .work2 .studio-body > main > :is(.stage, .model2) {
-    flex: none;
-  }
-}
-@media (max-width: 800px) {
-  .work3 .v-layout {
-    grid-template-rows: auto auto;
-    align-content: start;
-  }
-  .work3 .v-layout > .v-left {
-    overflow: visible;
-  }
-}
 
 :is(.workspace.work2,.vol.work3) .studio-footer > .console {
   max-width:calc(100% - var(--studio-sidebar-width));
@@ -65,16 +44,6 @@
   z-index:12;
   border-left:1px solid var(--line);
   box-shadow:0 -4px 24px #0002;
-}
-/* Keep the edge toggle reachable when the console overlays a narrow canvas. */
-@media(max-width:900px) {
-  :is(.workspace.work2,.vol.work3) .studio-footer > .console {
-    max-width:min(320px,calc(100% - var(--studio-sidebar-width) - 36px));
-  }
-  :is(.workspace.work2,.vol.work3):has(.inspector-toggle[aria-expanded=false]) .studio-footer > .console {right:32px}
-}
-@media(min-width:741px) and (max-width:900px) {
-  :is(.workspace.work2,.vol.work3):has(.studio-inspector:not([hidden])) .studio-footer > .console {max-width:278px}
 }
 .studio-footer .footer-notice {
   color: var(--ink);
@@ -118,17 +87,16 @@
 .diagnostic-issue summary {cursor: pointer}
 .console .diagnostic-issue button {color: var(--blue); background: var(--tint); margin-top: 4px}
 
-.path-choice {display:flex; gap:4px}
-.path-choice button, .physics-path button, .live-design button {
+.physics-path li, .live-design button {
   background:transparent; color:var(--mute); border-radius:5px; font-size:12px; padding:5px 8px;
 }
-.path-choice button[aria-pressed=true], .physics-path button[aria-pressed=true], .live-design button[aria-pressed=true] {
+.physics-path li[aria-current=step], .live-design button[aria-pressed=true] {
   background:var(--tint); color:var(--blue);
 }
-.physics-path {display:grid; gap:2px; margin:6px 0}
-.physics-path button {border:1px solid transparent; text-align:left; height:auto; display:flex; gap:10px; align-items:center; justify-content:flex-start}
-.physics-path button:hover, .live-design button:hover {background:var(--tint)}
-.physics-path button span:first-child {color:var(--blue); width:14px; text-align:center}
+.physics-path {display:grid;gap:2px;margin:6px 0;padding:0;list-style:none}
+.physics-path li {display:flex;gap:10px;align-items:center}
+.live-design button:hover {background:var(--tint)}
+.physics-path li span:first-child {color:var(--blue);width:14px;text-align:center}
 .physics-path small, .live-design small {display:block; color:var(--mute); font-size:11px; line-height:1.55}
 .reading {display:block; font-size:12px; padding:6px 9px; border-left:2px solid var(--blue); margin:7px 0; line-height:1.55; overflow-wrap:anywhere}
 .live-design {padding:6px 0; font-size:12px; font-variant-numeric:tabular-nums}

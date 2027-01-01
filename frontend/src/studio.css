@@ -200,84 +200,18 @@ select {
   height: 12px;
   vertical-align: middle;
 }
-@media (min-width: 901px) {
-  .workspace:has(.paired) {
-    --left: 0px;
-  }
-  .workspace:has(.paired) .model2 nav {
-    visibility: hidden;
-  }
-  .workspace:has(.paired) .panel-toggle:first-child {
-    visibility: hidden;
-  }
+.workspace:has(.paired) {
+  --left: 0px;
+}
+.workspace:has(.paired) .model2 nav {
+  visibility: hidden;
+}
+.workspace:has(.paired) .panel-toggle:first-child {
+  visibility: hidden;
 }
 @media (max-width: 1160px) {
   .tools {
     gap: 1px;
-  }
-}
-@media (max-width: 900px) {
-  .bar {
-    padding: 6px;
-  }
-  .bar button {
-    padding: 0 5px;
-  }
-  .workflow .steps {
-    left: auto;
-  }
-  .stage:has(.paired) {
-    height: 760px;
-  }
-  .paired {
-    flex-direction: column;
-  }
-  .viewport + .viewport {
-    border-left: 0;
-    border-top: 1px solid var(--line);
-  }
-  .tree h4,
-  .stored,
-  [title="Focus canvas (Shift + F)"] {
-    display: none;
-  }
-  .tools:has(select) {
-    flex-wrap: wrap;
-    overflow: visible;
-  }
-  .tools select {
-    width: 135px;
-  }
-  .tools .palette {
-    width: 90px;
-  }
-  .tools label {
-    margin-left: 3px;
-  }
-}
-@media (max-width: 560px) {
-  .bar img {
-    margin-right: 0;
-  }
-  .bar button {
-    padding: 0 4px;
-  }
-  .under {
-    padding: 3px;
-    gap: 1px;
-  }
-  .under button {
-    padding: 0 5px;
-  }
-  .tools:has(select) select:first-child {
-    min-width: 52%;
-  }
-  .tools:has(select) {
-    padding: 5px 8px;
-    gap: 4px;
-  }
-  .tools:has(select) .grow {
-    flex: 1;
   }
 }
 .profile {
@@ -357,37 +291,9 @@ select {
 .probe-location button {
   padding: 0 6px;
 }
-@media (max-height: 700px) and (min-width: 901px) {
+@media (max-height: 700px) {
   .graph .trace {
     height: 56px;
-  }
-}
-@media (max-width: 900px) {
-  .stage:has(.profile) {
-    height: 610px;
-  }
-  .stage:has(.paired) {
-    height: 975px;
-  }
-  .bar {
-    padding: 6px 7px;
-  }
-  .bar .tabs {
-    margin: 0;
-  }
-  .profile header {
-    padding: 3px;
-    gap: 0;
-  }
-  .profile header button {
-    padding: 0 5px;
-  }
-  .profile header small {
-    display: none;
-  }
-  .graph {
-    padding-left: 63px;
-    padding-right: 15px;
   }
 }
 
@@ -416,11 +322,6 @@ select {
 }
 .graph .limits small {
   font-size: 10px;
-}
-@media (max-width: 900px) {
-  .profile header .reference-note {
-    padding: 0 3px;
-  }
 }
 .inspector,
 .bindings fieldset {
@@ -715,92 +616,27 @@ select {
   min-height: 0;
   flex: 1;
 }
-@media (min-width: 901px) {
-  .swapped main {
-    grid-template-columns: min(var(--right), 31vw) 1px minmax(0, 1fr) 1px min(var(--left), 29vw);
-  }
-  .swapped main > nav {
-    order: 5;
-  }
-  .swapped main > div:nth-child(2) {
-    order: 4;
-  }
-  .swapped main > .stage {
-    order: 3;
-  }
-  .swapped main > div:nth-child(4) {
-    order: 2;
-  }
-  .swapped main > aside {
-    order: 1;
-  }
+.swapped main {
+  grid-template-columns: min(var(--right), 31vw) 1px minmax(0, 1fr) 1px min(var(--left), 29vw);
+}
+.swapped main > nav {
+  order: 5;
+}
+.swapped main > div:nth-child(2) {
+  order: 4;
+}
+.swapped main > .stage {
+  order: 3;
+}
+.swapped main > div:nth-child(4) {
+  order: 2;
+}
+.swapped main > aside {
+  order: 1;
 }
 @media (max-width: 1140px) {
   .workflow .steps {
     left: auto;
-  }
-}
-@media (max-width: 900px) {
-  .tree details {
-    display: contents;
-  }
-  .tree summary {
-    display: none;
-  }
-  .layer-row {
-    flex-shrink: 0;
-  }
-  .layer-row .layer-visibility {
-    min-width: 32px;
-  }
-  .layer-row button:not(.child, .layer-visibility) {
-    display: none;
-  }
-
-  .workspace .tools {
-    overflow: auto;
-    flex-shrink: 0;
-  }
-  .workspace .tools:has(select) {
-    overflow: visible;
-  }
-  .workflow .steps button {
-    padding: 0 5px;
-  }
-  .report {
-    max-height: 40vh;
-  }
-  .media-browser {
-    display: block;
-  }
-  .media-browser section:first-child {
-    height: 140px;
-  }
-  .media-browser section:last-child {
-    max-height: 46vh;
-  }
-  .field-lab {
-    overflow: auto;
-  }
-  .stage:has(.profile) {
-    height: 665px;
-  }
-  .stage:has(.paired) {
-    height: 1020px;
-  }
-}
-@media (max-width: 420px) {
-  .workflow #solve svg {
-    display: none;
-  }
-  .workflow #solve {
-    padding: 0 5px;
-  }
-  .workspace .steps {
-    gap: 0;
-  }
-  .workflow .steps button {
-    padding: 0 4px;
   }
 }
 @media print {
@@ -868,51 +704,6 @@ select {
   }
   .workspace .workflow .steps {
     left: auto;
-  }
-}
-@media (max-width: 900px) {
-  .tree details {
-    display: flex;
-    align-items: center;
-    flex: none;
-  }
-  .tree details::details-content {
-    display: flex;
-  }
-  .tree details + details {
-    margin: 0;
-    border: 0;
-  }
-  .tree details[open] > *:not(summary) {
-    display: inline-flex;
-  }
-  .tree details[open] > .tree-row {
-    width: auto;
-  }
-  .tree details[open] > .empty {
-    display: none;
-  }
-  .workspace .tree {
-    display: flex;
-    flex-flow: row nowrap;
-    overflow: auto;
-    align-items: center;
-    max-height: 51px;
-  }
-  .tools:has(select) {
-    max-height: 118px;
-  }
-  .workspace .tools:has(select) select:first-child {
-    min-width: 43%;
-  }
-  .tools:has(select) .check {
-    font-size: 12px;
-  }
-  .workspace .tools:has(select) button {
-    padding: 0 4px;
-  }
-  .workspace .under {
-    overflow: auto;
   }
 }
 
@@ -1032,16 +823,6 @@ select {
   width: 100%;
   margin: 8px 0;
 }
-@media (max-width: 700px) {
-  .study-lab {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 14px;
-  }
-  .study-lab > div:first-child:has(> p:first-child) {
-    max-height: 160px;
-    overflow: auto;
-  }
-}
 
 .study-lab p {
   max-width: none;
@@ -1065,10 +846,6 @@ select {
 .ring-study svg { display:block; width:100%; overflow:hidden; font-size:12px; }
 .ring-study fieldset { display:block; }
 .ring-study .metric { display:flex; justify-content:space-between; padding:4px 0; }
-@media (max-width: 580px) {
-  .ring-study .ring-inputs { grid-template-columns: 1fr; }
-  .ring-study .ring-inputs svg { max-height:105px; }
-}
 
 .ring-study figcaption { display:flex; align-items:center; gap:8px; color:var(--muted); }
 .ring-study figcaption label:not(.number) { display:inline-flex; align-items:center; }
@@ -1104,13 +881,6 @@ select {
 .lab-history>div {display:grid;grid-template-columns:34px 1fr 88px;align-items:center;line-height:24px}
 .lab-history i {background:var(--blue);height:5px;border-radius:4px}
 .lab-history span:last-child {text-align:right}
-@media(max-width:900px){
-  .study-lab:has(.digital-lab),.lab-body {grid-template-columns:minmax(0,1fr)}
-  .study-lab:has(.digital-lab)>div:first-child {max-height:140px}
-  .lab-controls {grid-template-columns:1fr}
-  .lab-metrics {gap:5px;font-size:11px}
-  .lab-metrics b {font-size:14px}
-}
 
 .bands { min-width: 0; display: grid; gap: 8px; }
 .bands svg { width: 100%; background: var(--area); border-radius: 6px; }
@@ -1121,20 +891,10 @@ select {
 .band-mode { grid-template-columns: minmax(0,1fr) minmax(200px,1fr); }
 .band-mode select { max-width:110px; }
 .band-mode[aria-busy=true] svg { opacity:0.4; }
-@media (max-width:680px) {
-  .band-controls, .band-mode { grid-template-columns: minmax(0,1fr); gap:5px; }
-  .study-lab:has(.bands) { grid-template-columns:minmax(0,1fr); }
-  .study-lab:has(.bands)>div:first-child { max-height:120px; overflow:auto; }
-}
 
 .design-methods { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:4px; }
 .design-methods button { justify-content:center; }
 .design-methods button[aria-pressed=true] { color:var(--blue); background:var(--tint); }
-
-@media(max-width:680px){
-  .study-lab:has(.design-methods) { grid-template-columns:minmax(0,1fr); gap:8px; }
-  .study-lab:has(.design-methods) .sample-list button { white-space:normal; height:auto; padding:6px; }
-}
 
 .lab-ports {
   display: grid;
@@ -1151,17 +911,12 @@ select {
 .lab-ports small { color: var(--mute); }
 
 .lab-metrics:has(> :nth-child(4):last-child) { grid-template-columns: repeat(4,minmax(0,1fr)); }
-@media (max-width: 760px) {
-  .lab-metrics:has(> :nth-child(4):last-child) { grid-template-columns: repeat(2,minmax(0,1fr)); }
-}
 
 .lab-spectrum { --filter-drop: #f3aa55; margin-top: 16px; }
 .lab-spectrum svg, .lab-spectrum input { display: block; width: 100%; }
 .lab-spectrum svg { cursor: crosshair; }
 .lab-spectrum output { font-size: 12px; }
-@media (min-width: 900px) {
-  .lab-controls:has(> :nth-child(4):last-child) { grid-template-columns: repeat(4,minmax(0,1fr)); }
-}
+.lab-controls:has(> :nth-child(4):last-child) { grid-template-columns: repeat(4,minmax(0,1fr)); }
 .light .lab-spectrum { --filter-drop: #a44c09; }
 
 .accuracy-target {display:grid;grid-template-columns:repeat(4,1fr);gap:2px;background:var(--area);border-radius:6px;padding:3px;margin:6px 0}
@@ -1177,7 +932,6 @@ select {
 .lab-body:has(.lab-pair) {grid-template-columns:minmax(0,1fr)}
 .lab-field {max-width:540px}
 .lab-field .lab-toolbar {justify-content:center}
-@media(max-width:680px){.lab-pair {grid-template-columns:minmax(0,1fr)}}
 
 .splitter-powers {display:grid;gap:10px;font-variant-numeric:tabular-nums;margin-bottom:18px}
 .splitter-powers b {color:var(--blue)}

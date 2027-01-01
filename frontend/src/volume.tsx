@@ -32,6 +32,7 @@ import { frameAtTime, sampleSeries } from "./results/playback";
 import { ParameterDialog } from "./bindings";
 import { EditHistory, restoredSelection } from "./geometry";
 import { assignmentCommands, assignVolume } from "./materials/library";
+import { PhysicsReview } from "./PhysicsReview";
 import { StudioInspector, usePanelState } from "./StudioInspector";
 import { sampledOptimum } from "./designStudy";
 import { useFieldPhase } from "./results/useFieldPhase";
@@ -56,7 +57,7 @@ import type { Crop } from "./tetra";
 import { Inspector, useVerificationDock, type InspectorPage } from "./inspector";
 import { saveArchive, openArchive, type VolumeState } from "./archive";
 import { Dock, useActivityQueue } from "./studies";
-import { StudioBar, useDesktop } from "./StudioBar";
+import { StudioBar } from "./StudioBar";
 import { StudioFooter, SolveAction, Modes, Mode, modes } from "./modes";
 import { Tool } from "./cad";
 import {
@@ -400,8 +401,8 @@ export function useVolumeWorkspace({ initial }: { initial?: { model: Volume; sta
     return wallPeak ?? pulse?.ranges[0]?.[1] ?? motion?.reduce((max,v)=>Math.max(max,Math.hypot(...v)),0);
   },[motion,pulse,wall]);
   const shapeClock=useMemo(()=>mode==="Results" && view==="Deformation" && peak && !reference &&
-    !timeline && !modalPlayback && !(rotor?.stator && stageRows==="stator") ? new MotionClock() : undefined,
-    [mode,view,peak,reference,timeline,modalPlayback,rotor,stageRows,runId]);
+    !timeline && !modalPlayback ? new MotionClock() : undefined,
+    [mode,view,peak,reference,timeline,modalPlayback,runId]);
   const amplification=useMemo(()=>{
     if (!peak) return 1;
     const scale=run && defaultPlot(run.project)?.deformation_scale;
@@ -1289,6 +1290,7 @@ export function useVolumeWorkspace({ initial }: { initial?: { model: Volume; sta
       titleConfig, configs, saveConfigs, setPicking, hide, check, go
     },
     VolumeResults: {
+      stageRows,
       onMotion: motion && !reference && (result?.rotor || modalPlayback || timeline || peak) ? ()=>{
         if(view!=="Deformation")show("Deformation");
       } : undefined,
@@ -1414,7 +1416,6 @@ export function VolumeStudio(props: { initial?: { model: Volume; state?: VolumeS
       },
     };
   }
-  const docked=useDesktop();
   const diagnostics=displayedFindings.filter(item=>item.severity!=="Tip");
   for(const message of result?.linearSolve?.warnings??[]){
     if(!diagnostics.some(item=>item.message===message))diagnostics.push({message,mode:"Study",severity:"Warning"});
@@ -1637,7 +1638,8 @@ export function VolumeStudio(props: { initial?: { model: Volume; state?: VolumeS
            d.items[i].name=name;d.items[i].folder=folder;
           })}/>}
         <StudioInspector panel="volume-panel"
-          selection={mode==="Geometry" || mode==="Materials" ? (mode==="Materials" ? draft.fittedRegions?.[selected]?.name : undefined) ?? draft.items[selected]?.name ?? "Domain" : undefined} mode={mode} open={left} toggle={()=>toggleLeft(!left)}
+          selection={mode === "Physics" ? <PhysicsReview model={draft} meshId={mesh?.meshId} findings={panels.VolumeMeshingStudy.findings} go={go}/> :
+            mode==="Geometry" || mode==="Materials" ? (mode==="Materials" ? draft.fittedRegions?.[selected]?.name : undefined) ?? draft.items[selected]?.name ?? "Domain" : undefined} mode={mode} open={left} toggle={()=>toggleLeft(!left)}
           ratios={mesh?.ratios} limitReason={mesh?.limitReason} ram={draft.ramPercent ?? 40}
           count={mesh?.quality.total} limit={mesh?.tetrahedronLimit} busy={solving || panels.VolumeMeshingStudy.checkingSize || (!mesh && !error)}>
         <aside className="v-left inspector-scroll" id="volume-panel" key={mode}>
@@ -1655,7 +1657,7 @@ export function VolumeStudio(props: { initial?: { model: Volume; state?: VolumeS
           scale={<VolumeScale state={panels.VolumeCanvas}/>}
           analysis={view!=="Wavefield" && <VolumeAnalysis state={panels.VolumeAnalysis}/>}
         />
-        {docked && dock}
+        {dock}
       </section></ResultsDock>
       </WavePlayback>
       </div>
@@ -1747,7 +1749,6 @@ export function VolumeStudio(props: { initial?: { model: Volume; state?: VolumeS
                   : undefined
         }
       >
-        {!docked && dock}
       </StudioFooter>
     </div>
   );

@@ -48,10 +48,6 @@ dialog .modal:has(.cad-parameters) {
 .cad-apply button.primary {margin-left:auto;display:flex;flex:none}
 .cad-apply p {margin:0}
 .cad-parameters [role=alert] {color:#eb9846;overflow-wrap:anywhere}
-@media(max-width:720px) {
-  .cad-columns {grid-template-columns:minmax(0,1fr);gap:16px}
-  .cad-preview svg {max-height:160px}
-}
 
 .cad-parameters [role=group] button {min-width:29px; justify-content:center; padding:0 6px}
 .cad-parameters [role=group] button[aria-pressed=true] {background:var(--tint);color:var(--accent,var(--blue))}

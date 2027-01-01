@@ -111,7 +111,7 @@ export function ShapePreview({clock, playing, play, disabled}:{
   }),[clock]);
   return <div className="shape-preview">
     <div className="motion-heading"><strong>Shape preview</strong><span ref={percent}/></div>
-    <input type="range" min="0" max="100" aria-label="Displayed deformation percentage"
+    <input type="range" min="0" max="100" defaultValue={Math.round(100*deformationFraction(clock.time))} aria-label="Displayed deformation percentage"
       disabled={disabled} onChange={event=>{
         play(false);
         clock.seek(Math.acos(event.currentTarget.valueAsNumber/50-1)*clipSeconds/(2*Math.PI));

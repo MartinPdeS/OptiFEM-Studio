@@ -13,6 +13,46 @@ diagram. The green path is playback.
    The browser owns interactive runs. Python owns the background queue and
    worker processes. The OptiFEM engine owns numerical kernels.
 
+How the editor describes a model
+---------------------------------
+
+The 2D and 3D editors keep their existing project formats. Both derive a
+read-only physics plan from the current project when **Review** opens.
+The plan contains labels, equations, active inputs, links, selected boundary
+conditions and measurement names. It excludes mesh buffers and solution
+arrays. Closing the review discards it.
+
+.. code-block:: text
+
+   2D or 3D project + physics.json
+        |
+        +-- engineeringModel.ts     compatible choices, edits and checks
+        +-- physicsRegistry.ts      defaults, conditional inputs and steps
+        +-- physicsLinks.ts         required and optional transfers
+        +-- physicsEquations.ts     editor and report equations
+        +-- studyMetrics.ts         available study measurements
+        |
+        +-- physicsPlan.ts  -->  Physics review
+
+   Project snapshot  -->  Python validation and adapters  -->  OptiFEM
+
+For example, choosing **Prescribed speed** replaces the shaft balance
+with a fixed speed in the rotor equations. The inspector and study axes
+use the same input definitions, so the shaft drag disappears and shaft
+speed becomes an input. The review identifies the speed as prescribed.
+Python still validates the inputs and computes the result independently.
+
+A stored second model would require migrations and synchronization on
+every undo, import and edit. Deriving the plan on demand keeps existing
+archives readable and avoids updating the review during playback.
+Transfer edits go through the editor's undo history. Required transfers
+have no edit action. A new coupling requires support in the solver adapter
+as well as the editor.
+
+Run ``node tests/physics-plan.mjs`` from ``frontend/`` to check catalog
+compatibility, input visibility, model transitions and transfer changes.
+The browser test ``test_physics_review`` checks navigation back to the editor.
+
 From input to result
 --------------------
 

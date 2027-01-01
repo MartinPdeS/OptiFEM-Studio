@@ -1,14 +1,12 @@
-@media (min-width: 801px) {
-  .work2 .stage .tools,
-  .work3 .v-tools,
-  .context-tools {
-    overflow-x: auto;
-    scrollbar-width: thin;
-  }
-  .work2 .stage .tools > *,
-  .work3 .v-tools > * {
-    flex-shrink: 0;
-  }
+.work2 .stage .tools,
+.work3 .v-tools,
+.context-tools {
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+.work2 .stage .tools > *,
+.work3 .v-tools > * {
+  flex-shrink: 0;
 }
 .work2 .profile:has(button[aria-expanded="false"]) {
   height: auto;
@@ -78,14 +76,6 @@
   min-width: 100px;
 }
 
-@media (max-width: 900px) {
-  .workspace.work2 .stage:has(.profile button[aria-expanded="false"]):not(:has(.paired)) {
-    height: clamp(460px, 62vh, 600px);
-  }
-  .workspace.work2 .stage:has(.profile button[aria-expanded="true"]):not(:has(.paired)) {
-    height: clamp(520px, 70vh, 680px);
-  }
-}
 .work3 .v-left .group select.promote {
   max-width: 100%;
   width: 100%;
@@ -533,18 +523,9 @@
   box-shadow: inset 0 -2px var(--accent);
 }
 
-.result-fields {
-  padding: 2px 0 15px;
-  border-bottom: 1px solid var(--line);
-}
-.work2 .result-fields {
-  padding: 15px 16px;
-}
-:is(.work2, .work3) .result-fields h3,
 .work3 .point-input h3,
 .work3 .reading3 h3,
-.work3 .measure3 .group h3,
-.work2 aside:has(.result-fields) .group h3 {
+.work3 .measure3 .group h3 {
   font: 600 15px/1.4 system-ui;
   color: var(--ink);
   text-transform: none;
@@ -554,53 +535,9 @@
   justify-content: space-between;
   margin: 0 0 10px;
 }
-.result-fields h3 span,
 .point-input h3 span {
   font: 500 12px system-ui;
   color: var(--mute);
-}
-.field-list {
-  max-height: 190px;
-  overflow: auto;
-  display: grid;
-  gap: 3px;
-  scrollbar-width: thin;
-}
-:is(.work2, .work3) .field-list > :is(button, div) {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  width: 100%;
-  min-height: 34px;
-  height: auto;
-  padding: 7px 10px;
-  border: 0;
-  border-radius: 6px;
-  text-align: left;
-  white-space: normal;
-  overflow-wrap: anywhere;
-  color: var(--ink);
-  font: 500 13px/1.4 system-ui;
-  background: transparent;
-}
-.field-list small {
-  font-size: 12px;
-  color: var(--mute);
-}
-:is(.work2, .work3) .field-list > :is(button[aria-pressed="true"], div) {
-  background: var(--tint);
-  color: var(--accent);
-}
-.field-list button[aria-pressed="true"] small,
-.field-list > div small {
-  color: inherit;
-}
-:is(.work2, .work3) .field-list button:hover {
-  background: var(--raised);
-}
-.field-list button:focus-visible {
-  outline-offset: -2px;
 }
 .domain-range {
   margin-top: 14px;
@@ -668,17 +605,9 @@
   max-width: 57%;
 }
 .work3 .reading3 .metric b,
-.measure3 .metric b,
-.work2 aside:has(.result-fields) .metric b {
+.measure3 .metric b {
   text-align: right;
   overflow-wrap: anywhere;
-}
-.work2 aside:has(.result-fields) .metric {
-  min-height: 29px;
-  gap: 6px;
-}
-.work2 aside:has(.result-fields) .group {
-  padding: 14px 16px;
 }
 .work2 .capture .outline {
   width: 100%;
@@ -763,7 +692,6 @@
   min-width: 0;
   font-variant-numeric: tabular-nums;
 }
-.field-list + .em-controls {margin-top: 10px}
 .em-segments, .em-play, .em-label, .em-ellipse {
   display: flex;
   align-items: center;

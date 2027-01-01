@@ -1,9 +1,13 @@
 Engineering studies
 ===================
 
-Open a gallery model and choose **Physics → Analysis → Study type**.
-The section editor offers magnetic and acoustic models. In the 3D editor,
-choose solid mechanics or fluid flow first. The motor and impact studies
+Start in **Physics**. In a 2D section, **Analysis model** offers magnetic,
+acoustic and device models. Choose **Standard physics** to combine fields
+yourself. In a 3D volume, use **Change physics** to choose **Solid mechanics**
+or **3D fluid flow**, then choose a compatible **Load model** or **Flow
+model**. **Active physics** explains which calculations the model uses.
+
+The motor and impact studies
 require the OptiFEM engine modules **machine** and **impact** respectively.
 
 Winding loss under a flux requirement

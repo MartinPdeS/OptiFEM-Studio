@@ -237,19 +237,3 @@ dialog .modal:has(.catalog-tabs),
   fill: var(--mute);
   font-size: 10px;
 }
-@media (max-width: 640px) {
-  .material-catalog {
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-    height: auto;
-  }
-  .catalog-list {
-    max-height: 150px;
-  }
-  .catalog-detail {
-    border-left: 0;
-    border-top: 1px solid var(--line);
-    padding: 10px 0;
-  }
-}

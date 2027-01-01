@@ -9,6 +9,8 @@ runs:
   steps:
     - uses: actions/setup-python@v5
       with:
+        cache: pip
+        cache-dependency-path: pyproject.toml
         python-version: ${{ inputs.python-version }}
     - uses: actions/setup-node@v4
       with:

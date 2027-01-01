@@ -1,4 +1,5 @@
-import { ResultSlot, useResultsDock } from "./ResultsPanel";
+import {ResultSlot} from "./ResultsPanel";
+import {useResultsDock} from "./resultsDock";
 import { useId, useRef, type ReactNode } from "react";
 import { ChevronDown, Download, FileImage } from "lucide-react";
 

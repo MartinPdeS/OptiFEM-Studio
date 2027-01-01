@@ -29,6 +29,7 @@ import {
   exterior,
   boundary,
   contactNames,
+  contactSummary,
   contactLayer,
   contacts,
   namedPlanes,
@@ -76,17 +77,7 @@ export function Boundaries({
   return (
     <Group name="Boundary conditions">
       {keys.map((k) => {
-        const target = boundary(p, k);
-        const summary =
-          typeof target === "string"
-            ? domain?.faces[target] ?? "Domain · " + faces[target as keyof typeof faces]
-            : "body" in target
-              ? !contactLayer(p, target) ? "Reselect · " + target.body : target.body +
-                " · " +
-                ("surface" in target ? "Entire surface" : faces[target.plane as keyof typeof faces])
-              : target.meshId === r?.meshId
-                ? target.faces.length + (target.faces.length === 1 ? " triangle" : " triangles")
-                : "Reselect";
+        const summary = contactSummary(p, k, r?.meshId);
         const label = (
           <>
             <i style={{ background: { terminal: "#faa954", ground: "#44cbbc", sink: "#599eff" }[k] }} />

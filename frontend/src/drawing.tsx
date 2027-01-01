@@ -713,7 +713,7 @@ export function Drawing(props: Props) {
       const bottomInset = thumbnail ? 0 : drawerInset(canvas);
       cy = (height-bottomInset) / 2 - (thumbnail ? (colorbar ? 27 : 6) : 15) + panY;
       // Keep fit bounds stable across tabs and clear of the desktop tool dock.
-      const verticalInset = thumbnail ? (colorbar ? 128 : 86) : props.embedded ? 94 : matchMedia("(min-width: 901px)").matches ? 238 : 182;
+      const verticalInset = thumbnail ? (colorbar ? 128 : 86) : props.embedded ? 94 : 238;
       scale = Math.min((width - reserve - 86) / p.w, Math.max(64,height - bottomInset - verticalInset) / p.h) * zoom;
       scale = Math.max(0.0001, scale);
       const left = px(-p.w / 2),
@@ -899,9 +899,11 @@ export function Drawing(props: Props) {
       ctx.textAlign = "center";
       ctx.fillText("x (µm)", cx, top + h + 34);
       ctx.textAlign = "left";
+      const dimensions = p.w + " × " + p.h + " µm";
+      const fits = ctx.measureText("y (µm)").width + ctx.measureText(dimensions).width + 10 <= w;
       ctx.fillText("y (µm)", left, top - 12);
       ctx.textAlign = "right";
-      ctx.fillText(p.w + " × " + p.h + " µm", left + w, top - 12);
+      ctx.fillText(dimensions, left + w, top - (fits ? 12 : 29));
       if (view === "design") {
         if (hover >= 0 && p.items[hover] && !drag && !boxStart) {
           ctx.strokeStyle = ink("ink");
@@ -1407,7 +1409,7 @@ export function Drawing(props: Props) {
         }
         const v = corners(shape()!),
           index = v.findIndex(([a, b]) => Math.hypot(a - x, b - y) * scale < 11);
-        if (index !== -1 && (e.metaKey || e.ctrlKey || e.pointerType === "touch")) {
+        if (index !== -1 && (e.metaKey || e.ctrlKey)) {
           drag = { x, y, corner: v[(index + 2) % 4], original: copy(shape()) };
           return;
         }
@@ -1766,7 +1768,7 @@ export function Drawing(props: Props) {
       }
     };
     const wheel = (e: WheelEvent) => {
-      if (drag || e.ctrlKey || (innerWidth <= 900 && !e.shiftKey)) return;
+      if (drag || e.ctrlKey) return;
       e.preventDefault();
       props.zoomTo(clamp(zoom * Math.exp(-e.deltaY * 0.0015), 0.5, 6));
     };

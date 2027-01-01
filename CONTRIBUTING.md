@@ -79,6 +79,60 @@ by `make frontend`, `make check` and `make browser`. Review the changes to
 
 ## Workspace checks
 
+### Live editing
+
+After `make editable` and the Chromium install above, run `make dev` and
+open http://127.0.0.1:5173/. Set `DEV_PORT` to change this port. Vite serves
+source modules, proxies Studio API calls to a local Python process and
+refreshes CSS and compatible React components in place. TypeScript runs in
+watch mode. Changes to shared exports can cause a page reload. Restart after
+backend or engine edits and run `python tools/compile_examples.py` after
+changing example YAML. The development server leaves packaged assets alone.
+
+Use `make dev-motor` to start in the solved motor workspace. The other
+shortcuts are `dev-heat`, `dev-rotor`, `dev-optics`, `dev-metamaterial`,
+`dev-waveguide` and `dev-mixer`. The first automatic solve saves a binary
+result locally under `build/dev-results`. Later visits can replay it when
+the full request, Python and numerical dependency versions, engine files
+and Studio solver sources match. To prepare all seven examples ahead of
+time run `make dev-cache`. Limit it with `CASES="heat motor"`.
+
+The terminal reports saves and replays. Use `make dev-motor FRESH=1` to
+disable caching. Clicking Solve always runs the solver. Use fresh solves
+for measurements and scientific validation. `make clean` clears the result
+cache, local visual baselines and timing history along with build outputs.
+
+### Selecting checks
+
+* `make quick` selects a small set of checks from tracked edits and untracked
+  files. `make affected` includes broader browser and solver checks. Shared
+  or unknown paths trigger full validation in affected mode. Selection
+  uses file paths, so review the plan for cross-cutting changes.
+* `make affected PLAN=1 BASE=origin/master` prints the commands without
+  running them. Supply `FILES="frontend/src/resultsPanel.css"` to inspect
+  one change in isolation. Set `BASE` to a commit or branch, defaulting to HEAD.
+* `make typecheck` reuses TypeScript build information. `make test-parallel`
+  and `make browser-parallel` use up to two workers by default. Available
+  memory, container limits and CPU count can lower the count. Reserve consecutive
+  ports from `STUDIO_TEST_PORT` for browser workers. Set `WORKERS=1` for
+  memory-intensive studies. Keep `make check` and `make browser` as the
+  full validation commands.
+* `make benchmark` times a rebundle, two incremental type checks and a
+  thermal browser run. `make dashboard` prints the latest and previous
+  durations in seconds for each command recorded in `build/feedback.jsonl`.
+
+### Visual comparisons
+
+Run `make visual` to solve heat, motor, mixer and waveguide examples in
+Chromium. It checks Plot controls for clipping and overlap in desktop dark
+and 1024 × 768 light layouts with default and expanded controls. Inspect
+`build/visual/current`, then use `make visual UPDATE=1` to record local
+baselines. Use the same browser and machine for comparisons. Unrecorded
+views receive layout checks only. Choose examples with `CASES="heat motor"`.
+Subsequent runs save a diff and fail when more than 0.5% of pixels differ
+by at least 25 levels in any RGB channel. Moving fields can require manual
+review. These checks use fresh results and rebuild the packaged bundle.
+
 For quick UI feedback after the first build, run ``make frontend-fast``
 to rebundle the current sources. ``make browser-studies`` runs just the
 study scenarios against that build. Set ``STUDIO_TEST_PORT`` to use a

@@ -1,5 +1,6 @@
 import {ChartColumn, Crosshair, Activity, Calculator, ChartSpline, Sigma, Waves, Route, CircleDot, ScanLine} from "lucide-react";
-import {ResultSlot, useResultsDock} from "./ResultsPanel";
+import {ResultSlot} from "./ResultsPanel";
+import {useResultsDock} from "./resultsDock";
 import { AnalysisTabs } from "../vendor/scientific-studio/components";
 import { usePrecision } from "./displayPrecision";
 import { formatQuantity } from "./quantities";

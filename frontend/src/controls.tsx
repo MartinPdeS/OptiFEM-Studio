@@ -3,7 +3,6 @@ import { InspectorCard } from "./InspectorCard";
 import studyLimits from "../../optifem_studio/limits.json";
 import { stages } from "./engineering";
 import type { Model } from "./geometry";
-import { revealRow } from "../vendor/scientific-studio";
 import { MeshPresets, MeshQuality } from "./meshPanel";
 import { ContextHelp } from "./contextHelp";
 import { QuantityInput as NumberBox } from "./StudioControls";
@@ -118,6 +117,7 @@ export function Modal({ close, heading, children }: { close: () => void; heading
   }, []);
   return (
     <dialog
+      aria-label={heading}
       ref={ref}
       onCancel={close}
       onClick={(e) => {
@@ -717,6 +717,7 @@ export function ProbeActions({active,toggle,help}: {
 export function ResultFields({
   optics,
   model, points, cells, balances,
+  scope, hiddenField=false,
   fields,
   label,
   run,
@@ -728,6 +729,8 @@ export function ResultFields({
 }: {
   model: Model;
   balances: import("./model").Result | import("./solid").VolumeResult;
+  scope?: string;
+  hiddenField?: boolean;
   points: number[][];
   cells: number[][];
   optics: import("./results/EMControls").EMControls;
@@ -740,7 +743,7 @@ export function ResultFields({
   min: number;
   max: number;
 }) {
-  const [diagram, toggle] = useState(false);
+
   const options = optics.options ?? [];
   const [query, search] = useState("");
   useEffect(() => search(""), [run]);
@@ -750,7 +753,7 @@ export function ResultFields({
     [label, fields[index].name, fields[index].unit].some(value => value?.toLowerCase().includes(term))
   ) : options;
   const links = stages(model,fields);
-  const workflow = diagram && links.length>0;
+  const workflow = links.length>0;
   const defects=balances.temperatureDefects ?? ("couplingDefects" in balances ? balances.couplingDefects : undefined);
   const power=workflow && balances.metrics.find(([name])=>/^(Joule power|Absorbed power)( |$)/.test(name));
   const [playingPath,playPath]=useState(false);
@@ -758,7 +761,7 @@ export function ResultFields({
   const nextField=links[stepIndex+1]?.index;
   const chooseField=useRef(select);
   chooseField.current=select;
-  useEffect(()=>playPath(false),[workflow,run]);
+  useEffect(()=>playPath(false),[workflow,run,hiddenField]);
   useEffect(()=>{
     if(!playingPath || !workflow)return;
     const timer=setTimeout(()=>{
@@ -771,36 +774,46 @@ export function ResultFields({
   const hottest = temperature && min!==max ? field.values.indexOf(max) : -1;
   const position = hottest<0 ? undefined : model.format===3 ? points[hottest] :
     cells[hottest]?.reduce((sum,id)=>[sum[0]+points[id][0]/3,sum[1]+points[id][1]/3],[0,0]);
-  const list = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const box = list.current;
-    const active = box?.querySelector<HTMLElement>("[aria-pressed=true]");
-    if (!box || !active) return;
-    revealRow(box, active);
-  }, [index, run, workflow, term]);
+  const selected = options.find(option=>option.active)?.index ?? index;
+  const current = options.find(option=>option.index===selected);
   return (
     <>
     <ResultSlot name="field">
-      <label className="plot-field">
-        <span>Field <small>Run {run}</small></span>
-        <select aria-label={label} value={options.find(option=>option.active)?.index??index}
-          onChange={event=>{toggle(false);search("");select(Number(event.target.value))}}>
-          {!options.some(option=>option.active||option.index===index)&&<option value={index}>{field.name}</option>}
-          {options.map(option=><option key={option.index} value={option.index}>
+      <div className="plot-field">
+        <div className="field-heading">
+          <strong>{scope ? scope+" field" : "Field"}</strong>
+          {searchable && <div className="field-search">
+            <input type="search" disabled={hiddenField} aria-label="Filter fields" placeholder="Filter by name or unit" value={query}
+              onChange={event=>search(event.target.value)} onKeyDown={event=>{
+                if(event.key==="Escape")search("");
+                if(event.key==="Enter" && visible.length===1){
+                  event.preventDefault();
+                  playPath(false);select(visible[0].index);search("");
+                }
+              }}/>
+            <small role="status">{visible.length}/{options.length}</small>
+          </div>}
+        </div>
+        <select aria-label={label} value={selected} disabled={hiddenField}
+          data-help={hiddenField ? "Show the "+scope?.toLowerCase()+" to inspect its field." : field.name==="Flux jump indicator" ? "Normal flux mismatch relative to the strongest element on this mesh. This is a refinement guide, not an error percentage." : undefined}
+          onChange={event=>{playPath(false);search("");select(Number(event.target.value))}}>
+          {!visible.some(option=>option.index===selected) &&
+            <option value={selected} disabled={!!term}>{!visible.length && term ? "No matches · " : ""}{current?.label ?? field.name}</option>}
+          {visible.map(option=><option key={option.index} value={option.index}>
             {option.label}{fields[option.index].unit && option.label===fields[option.index].name?" · "+fields[option.index].unit:""}
           </option>)}
         </select>
-      </label>
+      </div>
+      {position && <small className="plot-hotspot" data-help="Coordinates locate the hottest displayed cell center in 2D or vertex in 3D.">
+        Hotspot · {position.map(v=>numeric(v,4)).join(", ")} µm
+      </small>}
       {optics.panel}
     </ResultSlot>
-    {(links.length>0 || searchable) && <InspectorCard expanded={false} className="result-fields" tone="field" title={links.length ? "Fields and coupling" : "Browse fields"} status={options.length}>
-      {links.length > 0 && <span className="path-choice">
-          <button aria-pressed={!workflow} onClick={()=>toggle(false)}>Fields</button>
-          <button aria-pressed={workflow} onClick={()=>toggle(true)} data-help="Inspect the fields passed between physics models in this run.">Coupling</button>
-      </span>}
-      {workflow ? <>
-        <button className="play-coupling" onClick={()=>{
-          if(!playingPath)select(links[0].index);
+    {workflow && <div className="result-coupling">
+      <details onToggle={event=>{if(!event.currentTarget.open)playPath(false)}}>
+        <summary>Coupling sequence</summary>
+        <button className="play-coupling" disabled={hiddenField} onClick={()=>{
+          if(!playingPath){search("");select(links[0].index);}
           playPath(!playingPath);
         }} title="Step through saved fields in transfer order. This is not a time simulation.">
           {playingPath?"Stop playback":"Play solved fields"} · {stepIndex+1}/{links.length}
@@ -813,55 +826,19 @@ export function ResultFields({
         </details>}
         {balances.heatImbalance!==undefined && <small>Heat imbalance · {balances.heatImbalance.toPrecision(3)}%</small>}
         {balances.currentImbalance!==undefined && <small>Current imbalance · {balances.currentImbalance.toPrecision(3)}%</small>}
-        <div className="physics-path" role="group" aria-label="Coupled fields">
-        {links.map(({index:i,from,loop},step)=><button key={i} aria-pressed={index===i} onClick={()=>{playPath(false);select(i)}}
-          data-help={from+" · Show "+fields[i].name+" in the viewport."}>
-          <span aria-hidden="true">{loop?"↺":step===0?"●":from==="Electro-optic input" || from==="External source"?"＋":"↓"}</span>
-          <span><small>{from}</small>{fields[i].name}</span>
-        </button>)}
-      </div></> : <>
-      {searchable && <div className="field-search">
-        <input type="search" aria-label="Filter fields" placeholder="Find a field or unit" value={query}
-          onChange={event => search(event.target.value)} />
-        <small role="status">{visible.length} / {options.length}</small>
-      </div>}
-      {!visible.length && term && <p>No matching fields. Showing {field.name}.</p>}
-      {(!optics.panel || options.length>1) && <div ref={list} className="field-list" role="group" aria-label={label}>
-        {visible.map(({index:i,label:title,active}) => {
-          const quantity=fields[i];
-          const content = (
-            <>
-              <span>{title}</span>
-              <small>{title===quantity.name ? quantity.unit : ""}</small>
-            </>
-          );
-          return fields.length === 1 ? (
-            <div key={i}>{content}</div>
-          ) : (
-            <button
-              key={i}
-              aria-pressed={active}
-              data-help={quantity.name === "Flux jump indicator" ? "Normal flux mismatch relative to the strongest element on this mesh. This is a refinement guide, not an error percentage." : undefined}
-              onClick={() => {
-                if (index !== i) select(i);
-              }}
-            >
-              {content}
-            </button>
-          );
-        })}
-      </div>}
-      </>}
-      {workflow && !links.some(link=>link.index===index) && <strong>{field.name}</strong>}
-      </InspectorCard>}
+        <ol className="physics-path" aria-label="Coupled fields">
+          {links.map(({index:i,from,loop},step)=><li key={i} aria-current={index===i?"step":undefined}>
+            <span aria-hidden="true">{loop?"↺":step===0?"●":from==="Electro-optic input" || from==="External source"?"＋":"↓"}</span>
+            <span><small>{from}</small>{fields[i].name}</span>
+          </li>)}
+        </ol>
+      </details>
+    </div>}
       {field.name !== fields[index]?.name && field.name !== optics.field?.name && (
         <strong className="difference-name">
           {field.name} · {field.unit}
         </strong>
       )}
-      {position && <small className="reading" data-help="Coordinates locate the hottest displayed cell center in 2D or vertex in 3D.">
-        Hotspot · {position.map(v=>numeric(v,4)).join(", ")} µm
-      </small>}
       {temperature && min<0 && <p className="reading" role="alert">Below absolute zero. Check temperature units, sources and boundary conditions.</p>}
     </>
   );

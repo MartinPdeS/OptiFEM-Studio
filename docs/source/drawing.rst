@@ -30,7 +30,7 @@ its material color unchanged.
    selection while keeping the opposite edge fixed. A circle keeps its
    aspect ratio. Zoom in if the selection is too small to show handles.
    Hold Command on macOS or Ctrl on Windows or Linux and drag a corner
-   to resize. On touchscreens, drag the corner directly.
+   to resize.
    Center, reflect or rotate the selection with the buttons below its
    name. Arrow keys move the selected shape by 1 nm, or 10 nm with Shift.
    Press F to fit the view. The desktop sidebar stays fixed across tabs.

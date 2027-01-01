@@ -92,6 +92,8 @@ export function VolumeResults({ state }: { state: Props }) {
             ) : field && (
               <ResultFields balances={run.data} optics={optics} model={run.project} points={run.data.points} cells={run.data.cells}
                 label="3D field"
+                scope={view==="Deformation" && run.data.rotor?.stator ? "Rotor" : undefined}
+                hiddenField={view==="Deformation" && !!run.data.rotor?.stator && state.stageRows==="stator"}
                 fields={run.data.fields}
                 run={run.id}
                 index={fieldIndex}

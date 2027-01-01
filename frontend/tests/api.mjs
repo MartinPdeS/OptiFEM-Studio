@@ -17,6 +17,9 @@ const built = await build({
       export * from "./src/results/playback";
       export * from "./src/motion";
       export * from "./src/physicsPlots";
+      export { physicsPlan } from "./src/physicsPlan";
+      export { physicsLinks } from "./src/physicsLinks";
+      export { engineeringIssue, selectEngineeringModel, engineeringChoices } from "./src/engineeringModel";
       export * from "./src/plotDistribution";
       export {defaultPlot} from "./src/exampleData";
       export * from "./src/bodyViews";
@@ -70,6 +73,7 @@ const built = await build({
   write: false,
 });
 export const {
+  physicsPlan, physicsLinks, engineeringIssue, selectEngineeringModel, engineeringChoices,
   plotHistogram, percentileRange, propagationLimit, metallicScattering, recommendedPlot, physicsPlot, analysisPlots, physicsKey, defaultPlot,
   assessment, refineStudy, correlation, insideBrush, gridEffects, interpolateGrid, robustCandidate,
   StudyReuse, projectView, requestedViews, resolveStudyView, viewBytes, readingLabel, splitStudyPlan,

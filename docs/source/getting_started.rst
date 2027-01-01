@@ -18,14 +18,16 @@ place. The app is designed for a single researcher.
 Choose a workspace
 ------------------
 
+Studio uses a desktop layout with a minimum width of 1,024 pixels. In a
+narrower window, scroll horizontally to reach the rest of the workspace.
+
 Choose **New 2D drawing** for a cross section or **New 3D model** for a
 volume. Cyan marks planar models and amber marks volumes. The same
 dimension badge appears beside the project name in the editor.
 
 Choose **2D**, **3D** or **Studies** in the home gallery. Search by name
 or field. The **Physics** sidebar shows how many results match each topic.
-On smaller screens, choose a topic from the dropdown. Select the OptiFEM
-logo to return home from an editor.
+Select the OptiFEM logo to return home from an editor.
 
 To open a saved simulation, use **Open project** or drop an .ofem file
 onto the page.
@@ -34,6 +36,20 @@ onto the page.
    :alt: Studio home with planar and volume launch cards and eight flagship examples
 
    Search for **flagship** to see these eight engineering studies.
+
+Review the physics before solving
+---------------------------------
+
+Open **Physics → Review** in a 2D or 3D editor. The review reflects the
+current project, including changes made since the last solve. Check the
+equations and active transfers against the loads and boundary locations.
+**Study measurements** lists available quantities for the model. The values
+from a completed run appear in **Results → Measure**.
+
+For a rotating machine, select **Gas mass flow** in the review to jump to
+its input. Switch to **Prescribed speed** and reopen the review. The speed
+now comes from the input, and the shaft drag no longer appears. Select a
+warning to visit the relevant workspace.
 
 Your first solve
 ----------------

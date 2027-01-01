@@ -150,6 +150,13 @@ export function VolumeTools({ state }: { state: Props }) {
         mobility={view==="Streamlines"&&field.name==="Electric field"?{
           value:options.mobility,set:mobility=>configure({...options,mobility})
         }:undefined}
+        colorOptions={<>
+          {view==="Slice" && isolines && <ContourIntervals value={options.intervals}
+            change={intervals=>configure({...options,intervals})}/>}
+          {(view==="Surface" || view==="Clip") && method!=="raw" &&
+            <ContourIntervals surface value={options.surfaceIntervals}
+              change={surfaceIntervals=>configure({...options,surfaceIntervals})}/>}
+        </>}
         nodalDifference={!!(supportsSampling&&delta&&!pair&&rawField?.cellValues)}
         actions={<>
           {state.canWave && choices && createPortal(
@@ -162,15 +169,12 @@ export function VolumeTools({ state }: { state: Props }) {
       }
     </div></ResultSlot>
     {mode==="Results" && field && <Visualization key={state.result?.meshId} state={state}/>}
-    {mode==="Results" && field && <ResultSlot name="appearance">
+    {mode==="Results" && field && <ResultSlot name="reset">
       {!reference && <button type="button" className="plot-reset" onClick={state.resetPhysicsPlot}
         data-help="Restore the recommended field, view, plane and color scale. Keeps your added layers and camera keys."><RotateCcw size={14}/>Physics defaults</button>}
+    </ResultSlot>}
+    {mode==="Results" && field && <ResultSlot name="appearance">
       <div id="plot-settings" hidden={view==="Wavefield"} ref={setSettings}/>
-      {view==="Slice" && isolines && <ContourIntervals value={options.intervals}
-        change={intervals=>configure({...options,intervals})}/>}
-      {(view==="Surface" || view==="Clip") && method!=="raw" &&
-        <ContourIntervals surface value={options.surfaceIntervals}
-          change={surfaceIntervals=>configure({...options,surfaceIntervals})}/>}
       {volume && <details className="volume-curve">
         <summary>Volume detail</summary>
         <label>Gradient shading

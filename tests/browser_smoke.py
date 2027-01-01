@@ -16,7 +16,7 @@ from urllib.request import urlopen
 from playwright.sync_api import Error as PlaywrightError, sync_playwright
 import pytest
 
-port = int(os.environ.get("STUDIO_TEST_PORT", "8052"))
+port = int(os.environ.get("STUDIO_TEST_PORT", "8052")) + int(os.getenv("PYTEST_XDIST_WORKER", "gw0")[2:])
 url = f"http://127.0.0.1:{port}/?volume"
 
 
@@ -26,13 +26,16 @@ def browser(tmp_path_factory):
     server = subprocess.Popen([sys.executable, "-m", "optifem_studio", "--port", str(port)],
                               env={**os.environ, "OPTIFEM_JOB_DIR": str(tmp_path_factory.mktemp("jobs"))})
     try:
-        for attempt in range(60):
+        deadline = time.monotonic() + 90
+        while time.monotonic() < deadline:
             assert server.poll() is None
             try:
                 urlopen(url, timeout=1).close()
                 break
             except OSError:
                 time.sleep(0.25)
+        else:
+            pytest.fail(f"Studio did not respond at {url} within 90 seconds")
         with sync_playwright() as playwright:
             browser = playwright.chromium.launch(args=["--enable-unsafe-swiftshader"])
             yield browser
@@ -380,7 +383,7 @@ def test_study_gallery(*, page, catalog_studies):
     builder.get_by_text("Sample 10 / 21").wait_for()
     builder.get_by_role("button", name="Next sample").click()
     assert builder.locator("tbody tr").count() == 21
-    for width in (320, 390, 740, 950, 1280):
+    for width in (1024, 1152, 1280):
         page.set_viewport_size({"width": width, "height": 800})
         assert builder.evaluate("el => el.scrollWidth <= el.clientWidth")
         results.click()
@@ -650,7 +653,7 @@ def test_study_activity(*, page):
     page.keyboard.press("Escape")
     assert not diagnostics.is_visible()
     assert builder.get_by_role("button", name="Samples", exact=True).get_attribute("aria-pressed") == "true"
-    for width in (320, 390, 960):
+    for width in (1024, 1280):
         page.set_viewport_size({"width":width, "height":800})
         assert footer.evaluate("el => el.scrollWidth <= el.clientWidth && el.getBoundingClientRect().bottom <= innerHeight+1")
 
@@ -713,7 +716,7 @@ def test_study_dashboard_layout(*, page):
     assert builder.locator(".study-table tbody tr").count() == 3
     slots.last.locator("tbody button").first.click()
     builder.get_by_text("Sample 1 / 3").wait_for()
-    page.set_viewport_size({"width": 390, "height": 780})
+    page.set_viewport_size({"width": 1024, "height": 780})
     assert builder.evaluate("el => el.scrollWidth <= el.clientWidth")
 
 
@@ -902,7 +905,7 @@ def test_study_insights(*, page, catalog_studies):
     assert delta < 0
     builder.get_by_role("button", name="Swap samples").click()
     assert float(changes.nth(1).inner_text()) == pytest.approx(-delta)
-    page.set_viewport_size({"width": 320, "height": 780})
+    page.set_viewport_size({"width": 1024, "height": 780})
     assert builder.locator(".comparison-grid").evaluate("el => el.scrollWidth <= el.clientWidth")
     builder.get_by_label("Sort samples").select_option("low")
     assert builder.locator("tbody tr").first.inner_text() == original[2]
@@ -1100,7 +1103,7 @@ def test_study_preset(*, page):
     builder.get_by_text("Completed 4 samples").wait_for()
     builder.get_by_role("button", name="Samples", exact=True).click()
     assert builder.locator(".matrix button").count() == 4
-    page.set_viewport_size({"width": 320, "height": 780})
+    page.set_viewport_size({"width": 1024, "height": 780})
     assert builder.locator(".matrix small").evaluate_all(
         "labels => labels.length === 4 && labels.every(el => el.clientHeight <= Math.ceil(parseFloat(getComputedStyle(el).lineHeight)))"
     )
@@ -1142,12 +1145,11 @@ def test_system_figures(*, page):
     ids = cards.evaluate_all("cards => cards.map(c => new URL(c.href).searchParams.get('experiment'))")
     assert len(ids) == 48
     cards.first.click()
-    picker = page.get_by_label("Switch experiment")
     figure = page.locator(".system-figure")
     for index, key in enumerate(ids):
         if index:
             page.locator(".experiment-nav button").nth(index).click()
-        assert picker.input_value() == key
+        assert page.locator(".experiment-nav button[aria-pressed=true]").get_attribute("data-experiment") == key
         figure.get_by_role("img").wait_for()
         assert figure.locator("figcaption b").count() == 2, key
         assert figure.locator("svg").evaluate("svg => svg.getBBox().width > 30 && svg.getBBox().height > 10"), key
@@ -1158,7 +1160,7 @@ def test_system_figures(*, page):
                 select.select_option(value)
                 variants.add(figure.inner_text())
             assert len(variants) == (4 if key == "inverse" else 3)
-        page.set_viewport_size({"width": 390, "height": 780})
+        page.set_viewport_size({"width": 1024, "height": 780})
         assert figure.evaluate("el => el.scrollWidth <= el.clientWidth && el.getBoundingClientRect().right <= innerWidth"), key
         page.set_viewport_size({"width": 1280, "height": 800})
 
@@ -1191,9 +1193,8 @@ def test_experiment_gallery(*, page):
     assert search.input_value() == "splitter"
     assert page.get_by_role("button", name="Studies", exact=True).get_attribute("aria-pressed") == "true"
     page.go_forward()
-    page.set_viewport_size({"width": 390, "height": 720})
-    picker = page.get_by_label("Switch experiment")
-    picker.select_option("analytical-mzi")
+    page.set_viewport_size({"width": 1024, "height": 720})
+    page.locator('.experiment-nav button[data-experiment="analytical-mzi"]').click()
     page.locator(".response-chart").wait_for()
     assert page.url.endswith("experiment=analytical-mzi")
     assert page.locator(".experiment-page").evaluate("el => el.scrollWidth <= el.clientWidth")
@@ -1320,18 +1321,18 @@ def test_guided_workspace(*, page):
     advanced.locator("summary").click()
     assert advanced.get_by_label("Worker count").is_visible()
     page.locator(".bar .primary").click()
-    page.locator("details.result-fields > summary").click(timeout=60000)
     search = page.get_by_label("Filter fields")
     search.wait_for(timeout=60000)
     search.fill("fraction")
-    fields = page.locator(".field-list button")
-    assert fields.count() == 1
-    fields.click()
+    field = page.get_by_role("combobox", name="3D field", exact=True)
+    assert field.locator("option:enabled").count() == 1
+    search.press("Enter")
+    assert search.input_value() == ""
     search.fill("no match")
-    page.get_by_text("No matching fields. Showing Liquid fraction.").wait_for()
+    assert field.locator("option:checked").inner_text().startswith("No matches · Liquid fraction")
     search.clear()
-    assert fields.count() > 5
-    assert page.locator(".field-list [aria-pressed=true]").inner_text().startswith("Liquid fraction")
+    assert field.locator("option").count() > 5
+    assert field.locator("option:checked").inner_text().startswith("Liquid fraction")
 
 
 def test_gallery_collections(page):
@@ -1471,7 +1472,7 @@ def test_home(*, page):
     assert layout.evaluate("el => el.clientWidth === el.parentElement.clientWidth")
     assert page.locator(".home-grid").evaluate("el => getComputedStyle(el).gridTemplateColumns.split(' ').length >= 5")
     dimensions = page.get_by_role("group", name="Model dimension")
-    for width in (320, 390, 820, 970, 971, 1101, 1280):
+    for width in (1024, 1100, 1101, 1280):
         page.set_viewport_size({"width": width, "height": 720})
         sizes = page.locator(".home-create").evaluate_all("els => els.map(el => [el.offsetWidth, el.offsetHeight])")
         assert len(sizes) == 3 and all(abs(w - sizes[0][0]) <= 1 and h == sizes[0][1] for w, h in sizes)
@@ -1925,7 +1926,7 @@ def test_layered_wavefield(page):
         page.get_by_role("button", name="Still image PNG").click()
     page.get_by_role("tab", name="Plot", exact=True).click()
     assert image.value.path().read_bytes().startswith(b"\x89PNG")
-    page.set_viewport_size({"width": 390, "height": 844})
+    page.set_viewport_size({"width": 1024, "height": 844})
     assert page.get_by_label("3D wavefield").is_visible()
 
 
@@ -1975,6 +1976,7 @@ def test_split_ring_wavefield(page):
     bar.get_by_role("button", name="Slice", exact=True).click()
     settings = page.get_by_role("tab", name="Plot", exact=True)
     settings.click()
+    page.locator("#plot-settings .plot-layers > summary").click(timeout=60000)
     opacity = page.get_by_label("Shell opacity")
     canvas = page.locator(".scene-view canvas").first
     opacity.fill("0.01")
@@ -2066,7 +2068,7 @@ def test_split_ring_wavefield(page):
         page.get_by_role("button", name="Still image PNG").click(timeout=60000)
     page.get_by_role("tab", name="Plot", exact=True).click()
     assert image.value.path().read_bytes().startswith(b"\x89PNG")
-    page.set_viewport_size({"width": 390, "height": 844})
+    page.set_viewport_size({"width": 1024, "height": 844})
     assert lab.evaluate("e => e.scrollWidth <= e.clientWidth")
     assert bar.evaluate("e => e.scrollWidth <= e.clientWidth")
     bar.get_by_role("button", name="Slice", exact=True).click()
@@ -2101,15 +2103,14 @@ def test_editor_workflows(*, page):
         bar = page.locator("header.studio-bar")
         assert bar.locator(".dimension").inner_text() == ("3D" if example == "Thermal vias" else "2D")
         assert bar.get_by_role("button", name="Workspace home").count() == 1
-        for width in (320, 390, 800, 901, 1024, 1366):
+        for width in (1024, 1150, 1151, 1366):
             page.set_viewport_size({"width": width, "height": 800})
             dock = page.locator('[data-dock="true"]:visible')
             dock.wait_for()
-            if width > 900:
-                assert dock.bounding_box()["y"] > 400
-                assert dock.evaluate("el => el.scrollWidth <= el.clientWidth + 1")
-                if width >= 1151:
-                    assert bar.locator(".file-actions span:visible").all_text_contents() == ["New", "Open", "Save"]
+            assert dock.bounding_box()["y"] > 400
+            assert dock.evaluate("el => el.scrollWidth <= el.clientWidth + 1")
+            if width >= 1151:
+                assert bar.locator(".file-actions span:visible").all_text_contents() == ["New", "Open", "Save"]
             assert bar.evaluate("""header => {
                 const title = header.querySelector(".project-title input").getBoundingClientRect();
                 const solve = header.querySelector(".primary").getBoundingClientRect();
@@ -2211,7 +2212,7 @@ def test_editor_workflows(*, page):
             assert page.locator(".tree3 > div").count() == 4
             page.locator(".tree3").get_by_text("Via 1", exact=True).click()
             assert move_tool.get_attribute("aria-pressed") == "true"
-            for width in (390, 1366):
+            for width in (1024, 1366):
                 page.set_viewport_size({"width": width, "height": 800})
                 header = page.locator(".title3")
                 assert header.evaluate("""el => {
@@ -2357,12 +2358,11 @@ def test_editor_workflows(*, page):
             assert page.get_by_text("Reflection and transmission count only", exact=False).is_visible()
             inspector = page.locator(".v-left")
             panel_width = inspector.bounding_box()["width"]
-            for width in (390, 900, 1366):
+            for width in (1024, 1152, 1366):
                 page.set_viewport_size({"width": width, "height": 800})
                 inspector.scroll_into_view_if_needed()
                 panel = inspector.bounding_box()
-                expected = page.locator(".work3 .float-host").bounding_box()["width"] if width <= 660 else panel_width
-                assert panel["width"] == expected
+                assert panel["width"] == panel_width
                 assert panel["x"] >= 0 and panel["x"] + panel["width"] <= width
                 wave.hover()
                 assert "perfect electric conductors" in help_box.inner_text()
@@ -2376,7 +2376,7 @@ def test_editor_workflows(*, page):
             assert "absorbs outgoing waves" in help_box.inner_text()
             page.locator("[data-view=mesh]").click()
             page.locator("[data-action=checks].has-findings").wait_for()
-            for width in (390, 1366):
+            for width in (1024, 1366):
                 page.set_viewport_size({"width": width, "height": 800})
                 page.get_by_role("button", name="Checks", exact=True).click()
                 warning = page.locator("dialog .issue").filter(has_text="Under six intervals")
@@ -2482,7 +2482,7 @@ def test_editor_workflows(*, page):
         assert slots.count() == 3
         assert not footer.locator(".node-count, .element-count").count()
         assert footer.locator(".physics-mark").inner_text()
-        for width in (390, 1366):
+        for width in (1024, 1366):
             page.set_viewport_size({"width": width, "height": 800})
             baseline = None
             for destination in ("design", "physics", "materials", "mesh", "study", "result"):
@@ -2642,7 +2642,9 @@ def test_editor_workflows(*, page):
             select_plot_field(page, "Temperature")
             settings = page.get_by_role("tab", name="Plot", exact=True)
             settings.click()
+            page.locator("#plot-settings .field-visual > summary").click(timeout=60000)
             page.get_by_role("checkbox", name="Linked section").check()
+            page.locator("#plot-settings .plot-layers > summary").click(timeout=60000)
             page.get_by_label("Isolines", exact=True).check()
             page.keyboard.press("Escape")
             section = page.locator("canvas.cut-map")
@@ -2669,7 +2671,7 @@ def test_editor_workflows(*, page):
             settings.click()
             assert page.get_by_label("Animate direction").is_checked()
             page.keyboard.press("Escape")
-        page.set_viewport_size({"width": 320, "height": 800})
+        page.set_viewport_size({"width": 1024, "height": 800})
         tabs = page.get_by_role("group", name="Workspace", exact=True)
         assert tabs.evaluate("el => el.scrollWidth <= el.clientWidth")
         assert tabs.evaluate("""el => [...el.querySelectorAll("[data-view]")].filter(button=>button.offsetWidth).every(button =>
@@ -2809,7 +2811,7 @@ def test_verification_drawer(page, query, width):
     plot.locator("circle[role=button]").first.click()
     sidebar.get_by_role("button", name="Return to study", exact=False).click(timeout=30000)
     plot.wait_for()
-    for size in (760, 390):
+    for size in (1280, 1024):
         page.set_viewport_size({"width":size, "height":820})
         page.wait_for_function("""() => [...document.querySelectorAll('.verification-workspace,.convergence-slot')].every(
             e => e.scrollWidth <= e.clientWidth+1)""")
@@ -2976,6 +2978,7 @@ def test_violin_solver_modes(page):
     modes.wait_for(timeout=60000)
     assert modes.locator("option").count() == 4
     assert modes.input_value() == "1"
+    page.locator("#plot-settings .plot-layers > summary").click(timeout=60000)
     overlay = page.get_by_role("checkbox", name="Mesh overlay", exact=True)
     assert overlay.is_checked()
     canvas = page.locator(".v-canvas canvas").first
@@ -3221,7 +3224,7 @@ def test_compression_preview(page, name, scale):
     assert not page.get_by_role("button", name="Camera path").count()
     export.click()
     assert not page.get_by_role("button", name="Animated GIF").count()
-    page.set_viewport_size({"width": 390, "height": 844})
+    page.set_viewport_size({"width": 1024, "height": 844})
     button = page.get_by_role("button", name="Still image PNG", exact=True)
     assert button.is_visible()
     assert button.evaluate("el => el.getBoundingClientRect().right <= innerWidth")
@@ -3482,6 +3485,7 @@ def test_heat_pulses(*, page):
     page.get_by_role("button", name="Previous frame").click()
     page.get_by_role("tab", name="Plot", exact=True).click()
     page.get_by_label("Smooth within materials").check()
+    page.locator("#plot-settings .map-layers > summary").click(timeout=60000)
     page.get_by_label("Isolines").check()
     page.keyboard.press("Escape")
     page.get_by_role("slider", name="Upper color limit").press("ArrowLeft")
@@ -3617,12 +3621,13 @@ def test_live_preview(*, page):
         }""", timeout=30000,
     )
     page.locator("#solve").click()
-    page.get_by_text("Fields and coupling", exact=True).click(timeout=30000)
-    page.locator(".path-choice").get_by_text("Coupling").click(timeout=30000)
-    path = page.get_by_role("group", name="Coupled fields")
-    path.get_by_role("button", name="Joule heating").click()
-    assert path.locator("[aria-pressed=true]").inner_text().endswith("Joule heating")
-    path.get_by_role("button", name="Temperature").click()
+    page.get_by_text("Coupling sequence", exact=True).click(timeout=30000)
+    path = page.get_by_role("list", name="Coupled fields")
+    assert not path.locator("button,select").count()
+    field = page.get_by_role("combobox", name="Field", exact=True)
+    for name in ("Joule heating", "Temperature"):
+        field.select_option(value=field.locator("option").filter(has_text=name).first.get_attribute("value"))
+        assert path.locator("[aria-current=step]").inner_text().endswith(name)
     page.get_by_text("Hotspot ·", exact=False).first.wait_for()
 
 
@@ -3739,7 +3744,7 @@ def test_commands_and_layout(*, page):
             assert not page.locator(".v-tools").is_visible()
         visible_panel = page.locator(panel)
         original = page.viewport_size
-        for width in (1340, 390):
+        for width in (1340, 1024):
             page.set_viewport_size({"width": width, "height": 810})
             minimize = page.get_by_role("button", name="Minimize panel", exact=True)
             reopen = page.get_by_role("button", name="Show panel", exact=True)
@@ -3830,7 +3835,7 @@ def test_workspace_overview(page, volume):
     page.goto(url.split("?")[0] + ("?volume&example=Thermal%20vias" if volume else "?example=Current%20bottleneck"))
     page.locator(".studio-navigation [data-view=physics]").click()
     assert page.get_by_label("Study type", exact=True).count() == 0
-    assert page.get_by_label("Analysis model", exact=True).count() == 0
+    assert page.get_by_label("Analysis model", exact=True).count() == int(not volume)
     page.locator(".studio-navigation [data-view=study]").click()
     overview = page.get_by_role("region", name="Study overview")
     accuracy = overview.get_by_role("group", name="Study accuracy")
@@ -3872,20 +3877,21 @@ def test_material_drop(page, volume):
         assert "0.01" in regions.locator("[aria-pressed=true]").inner_text()
 
 
-def test_analysis_in_study(page):
-    """Opening Physics keeps an existing analysis and exposes only its parameters."""
+def test_analysis_in_physics(page):
+    """Choose the planar analysis beside its inputs, with no second selector in Study."""
     page.goto(url.split("?")[0] + "?example=Wound%20rotor%20motor")
     page.locator(".studio-navigation [data-view=physics]").click()
     assert page.get_by_label("Study type", exact=True).count() == 0
-    assert page.get_by_label("Analysis model", exact=True).count() == 0
-    page.locator(".studio-navigation [data-view=study]").click()
     model = page.get_by_label("Analysis model", exact=True)
     assert model.input_value() == "motor"
     model.select_option("magnetic")
-    page.locator(".studio-navigation [data-view=physics]").click()
-    page.locator(".studio-inspector").get_by_text("DC magnetostatics", exact=True).wait_for()
+    page.get_by_label("Excitation", exact=True).wait_for()
     page.locator(".studio-navigation [data-view=study]").click()
+    assert not model.count()
+    page.locator(".studio-navigation [data-view=physics]").click()
     assert model.input_value() == "magnetic"
+    model.select_option("standard")
+    page.get_by_role("group", name="Available physics").wait_for()
 
 
 def test_dimension_drag(page):
@@ -4485,7 +4491,7 @@ def test_volume_activity(*, page):
     diagnostics.get_by_text("Inspect mesh quality").click()
     page.locator('[data-view=mesh][aria-pressed=true]').wait_for()
     assert not page.locator(".console").count()
-    for width in (390, 800, 1366):
+    for width in (1024, 1152, 1366):
         page.set_viewport_size({"width": width, "height": 800})
         assert tabs.evaluate("el=>el.scrollWidth<=el.clientWidth+1")
         tabs.get_by_role("button", name="Console").click()
@@ -4549,7 +4555,7 @@ def test_compact_geometry_actions(page):
     """The region list stays vertical and leaves room for visibility and lock controls."""
     page.goto(url.split("?")[0] + "?example=Current%20bottleneck")
     tree = page.locator(".geometry-card .tree")
-    for width in (760, 390):
+    for width in (1280, 1024):
         page.set_viewport_size({"width":width, "height":760})
         neck = tree.locator(".layer-row").filter(has_text="Neck")
         neck.get_by_role("button", name="Neck", exact=True).click()
@@ -4589,7 +4595,7 @@ def test_integral_controls(page, volume):
     else:
         group = body.get_by_role("group", name="Integration region")
         values = body.get_by_role("status")
-        for width in (1330, 390):
+        for width in (1330, 1024):
             page.set_viewport_size({"width":width, "height":820})
             outlines = set()
             for label, area in [("Background", 3.32), ("Left contact", 1.44), ("Right contact", 1.44), ("Neck", .2), ("Domain", 6.4)]:
@@ -4686,7 +4692,7 @@ def test_mesh_toolbar_access(page):
     page.locator(".studio-navigation [data-view=mesh]").click()
     page.locator(".mesh-footer progress").wait_for()
     row = page.locator(".studio-mesh-row")
-    for width in (1024, 760, 390):
+    for width in (1024, 1152, 1366):
         page.set_viewport_size({"width":width, "height":760})
         page.wait_for_function("""() => {
             const row = document.querySelector('.studio-mesh-row')
@@ -4698,10 +4704,12 @@ def test_mesh_toolbar_access(page):
         row.get_by_role("button", name="Export", exact=True).click()
         page.get_by_role("dialog", name="Export").get_by_text("Still image").wait_for()
         page.keyboard.press("Escape")
-        row.get_by_role("combobox", name="Mesh view").select_option(label="Section")
-        page.locator(".studio-mesh-section").wait_for()
-        row.get_by_role("combobox", name="Mesh view").select_option(label="Solids")
-        page.locator(".studio-mesh-section").wait_for(state="hidden")
+        for view, state in (("Section", "visible"), ("Solids", "hidden")):
+            if width == 1024:
+                row.get_by_role("combobox", name="Mesh view").select_option(label=view)
+            else:
+                row.get_by_role("button", name=view, exact=True).click()
+            page.locator(".studio-mesh-section").wait_for(state=state)
 
 
 def test_volume_ram_share(*, page):
@@ -4907,21 +4915,11 @@ def test_pinned_inspectors(*, page, query, volume):
         assert panel.bounding_box()["width"] == sidebar["width"] + (90 if delta < 0 else 45)
     page.reload()
     panel.wait_for()
-    for width in (800, 390, 1380):
+    for width in (1024, 1152, 1380):
         page.set_viewport_size({"width": width, "height": 870})
-        if width == 390:
-            dock = panel.bounding_box()
-            assert dock["x"] + dock["width"] <= width
-            # The WebGL canvas follows its host on the next ResizeObserver frame.
-            page.wait_for_function(
-                "(canvas) => canvas.getBoundingClientRect().bottom <= document.querySelector('.studio-inspector').getBoundingClientRect().top + 1",
-                arg=drawing.element_handle(),
-            )
-            assert edge.is_hidden()
-        else:
-            assert panel.bounding_box()["width"] == sidebar["width"] + 45
-            assert panel.bounding_box()["y"] == drawing.bounding_box()["y"]
-            assert edge.is_visible()
+        assert panel.bounding_box()["width"] == sidebar["width"] + 45
+        assert panel.bounding_box()["y"] == drawing.bounding_box()["y"]
+        assert edge.is_visible()
     edge.dblclick()
     assert panel.bounding_box() == sidebar
     assert not page.locator('[aria-label="Pin sidebar"], [aria-label="Unpin sidebar"]').count()
@@ -4970,11 +4968,17 @@ def test_pinned_inspectors(*, page, query, volume):
     assert camera.bounding_box() == camera_bounds
     camera.click(trial=True)
     assert canvas.bounding_box() == bounds
-    page.set_viewport_size({"width": 390, "height": 870})
+    page.set_viewport_size({"width": 1024, "height": 870})
     camera.click(trial=True)
-    # On a phone the results panel docks below the camera controls.
-    assert panel.bounding_box()["y"] >= camera.bounding_box()["y"] + camera.bounding_box()["height"]
-    assert panel.bounding_box()["x"] + panel.bounding_box()["width"] <= 390
+    desktop_panel = panel.bounding_box()
+    assert desktop_panel["y"] == canvas.bounding_box()["y"]
+    assert edge.is_visible()
+    page.set_viewport_size({"width": 640, "height": 870})
+    assert panel.bounding_box() == desktop_panel
+    assert page.evaluate("document.documentElement.scrollWidth >= 1024")
+    page.evaluate("window.scrollTo(document.documentElement.scrollWidth, 0)")
+    assert page.evaluate("window.scrollX > 0")
+    assert panel.bounding_box()["x"] + panel.bounding_box()["width"] <= 640
     page.get_by_role("button", name="Minimize panel", exact=True).click()
     assert panel.is_hidden()
     page.set_viewport_size({"width": 1380, "height": 870})
@@ -5052,6 +5056,7 @@ def test_section_positions(*, page):
     page.get_by_role("button", name="Slice", exact=True).click()
     page.get_by_role("tab", name="Plot", exact=True).click()
     assert page.get_by_label("Figure legend").count() == 0
+    page.locator("#plot-settings .field-visual > summary").click(timeout=60000)
     page.get_by_label("Three planes").check()
     page.keyboard.press("Escape")
     controls = page.locator(".plane-controls")
@@ -5563,7 +5568,7 @@ def test_python_exchange(page, tmp_path, slug):
         else:
             assert len(data.splitlines()) == 4
     dialog.get_by_text("Reset range", exact=True).click()
-    page.set_viewport_size({"width": 390, "height": 810})
+    page.set_viewport_size({"width": 1024, "height": 810})
     assert dialog.evaluate("el => el.scrollWidth <= el.clientWidth + 1")
     assert dialog.locator(".analysis-canvas").evaluate("el => el.scrollWidth <= el.clientWidth + 1")
     page.keyboard.press("Escape")
@@ -5611,7 +5616,7 @@ def test_physics_builder(*, page):
     pane.get_by_role("button", name="Connect u to v").click()
     pane.get_by_label("Linear coefficient · u → v").fill("-750")
     assert "-750" in pane.get_by_role("button", name="Connect u to v").inner_text()
-    for width in (390, 1440):
+    for width in (1024, 1440):
         page.set_viewport_size(dict(width=width, height=920))
         assert pane.evaluate("(el)=>el.scrollWidth <= el.clientWidth+2")
     pane.get_by_text("Apply equations", exact=True).click()
@@ -6005,8 +6010,16 @@ def test_field_tools(page, volume):
         "Plot", "Measure", "Compare", "Export"
     ]
     plot = page.get_by_role("tabpanel", name="Plot", exact=True)
+    layers = plot.locator("#plot-settings :is(.plot-layers,.map-layers)")
+    assert not layers.evaluate("el => el.open")
+    layers.locator(":scope > summary").click()
+    original_size = page.viewport_size
+    for width in (1024, 1152, original_size["width"]):
+        page.set_viewport_size({"width": width, "height": original_size["height"]})
+        issues = plot.evaluate((Path(__file__).parents[1] / "frontend/tests/plotLayout.js").read_text())
+        assert not issues, (width, issues)
     plot.evaluate("el => el.scrollTop = el.scrollHeight")
-    assert plot.evaluate("el => el.scrollTop > 0")
+    assert plot.evaluate("el => el.scrollTop + el.clientHeight >= el.scrollHeight - 1")
     assert page.get_by_role("tab", name="Plot", exact=True).evaluate(
         "el => el.contains(document.elementFromPoint(el.getBoundingClientRect().left + 8, el.getBoundingClientRect().top + 8))"
     )
@@ -6144,7 +6157,7 @@ def test_sidebar_cards(page, volume):
     graph = sidebar.locator("details.inspector-card:has(.active-fields) + details.transfer-map")
     assert "Coupling map" in graph.locator("summary").inner_text()
     assert not sidebar.locator(".active-fields input").count()
-    for width in (390, 1366):
+    for width in (1024, 1366):
         page.set_viewport_size({"width":width, "height":820})
         assert graph.evaluate("el=>el.scrollWidth <= el.clientWidth + 1")
     if volume:
@@ -6167,7 +6180,7 @@ def test_sidebar_cards(page, volume):
     assert not graph.count()
 
 
-@pytest.mark.parametrize("width", [390, 1366])
+@pytest.mark.parametrize("width", [1024, 1366])
 def test_optical_coupling_layout(page, width):
     """The clicked transfer stays put as new fields and settings appear below it."""
     page.set_viewport_size({"width": width, "height": 900})
@@ -6177,7 +6190,7 @@ def test_optical_coupling_layout(page, width):
     fields = sidebar.locator(".selected-fields")
     graph = sidebar.locator(".transfer-map")
     equations = sidebar.locator(".transfer-map + .model-equations")
-    fields.scroll_into_view_if_needed()  # Wait for the mobile inspector to slide into place.
+    fields.scroll_into_view_if_needed()
     graph.evaluate("el => el.scrollIntoView({block:'center',behavior:'instant'})")
     initial = fields.bounding_box()
     assert "Free-space scattering" in fields.inner_text()
@@ -6369,6 +6382,7 @@ def test_optional_camera(page):
     page.get_by_role("tab", name="Plot", exact=True).click()
     menu = page.locator("#plot-settings")
     assert not menu.get_by_label("Manual limits").count()
+    page.locator("#plot-settings .plot-layers > summary").click(timeout=60000)
     menu.get_by_label("Mesh overlay", exact=True).check()
     menu.get_by_label("Mesh opacity").fill("0.3")
     panels.nth(1).wait_for()
@@ -6403,8 +6417,9 @@ def test_optional_camera(page):
     page.get_by_role("button", name="Thermal split", exact=True).click()
     page.wait_for_function(rendered)
     assert divider.get_attribute("aria-valuenow") == "60"
-    page.set_viewport_size({"width":390, "height":844})
-    assert panels.first.bounding_box()["y"] < panels.nth(1).bounding_box()["y"]
+    page.set_viewport_size({"width":1024, "height":844})
+    assert panels.first.bounding_box()["x"] < panels.nth(1).bounding_box()["x"]
+    assert panels.first.bounding_box()["y"] == panels.nth(1).bounding_box()["y"]
     page.get_by_role("button", name="Close second view").click()
     assert panels.count() == 1
 
@@ -6815,9 +6830,9 @@ def test_field_readout(page):
     panel.get_by_role("button", name="Unpin Bus voltage", exact=True).click()
     assert not panel.locator(".fixed-readings").count()
     panel.get_by_role("tab", name="Plot", exact=True).click()
-    page.set_viewport_size({"width": 390, "height": 840})
+    page.set_viewport_size({"width": 1024, "height": 840})
     scale = page.locator(".stage .live-scale").bounding_box()
-    assert scale["y"] + scale["height"] <= panel.bounding_box()["y"] + 1
+    assert scale["x"] + scale["width"] <= panel.bounding_box()["x"] + 1
     panel.get_by_role("tab", name="Measure", exact=True).click()
     assert current.is_visible()
     assert not page.locator(".probe-location").is_visible()
@@ -6839,10 +6854,9 @@ def test_workspace_display_and_coupling(page):
     page.get_by_role("button", name="Studio settings").click()
     page.get_by_role("button", name="Compact navigation").click()
     assert nav.bounding_box()["width"] == 50
-    page.locator(".result-fields > summary").click()
-    page.get_by_role("button", name="Coupling", exact=True).click()
+    page.get_by_text("Coupling sequence", exact=True).click()
     page.locator(".play-coupling").click()
-    page.locator(".physics-path [aria-pressed=true]").filter(has_text="Joule heating").wait_for()
+    page.locator(".physics-path [aria-current=step]").filter(has_text="Joule heating").wait_for()
     page.locator(".play-coupling").click()
     page.keyboard.press("Alt+Enter")
     page.get_by_role("button", name="Exit presentation").wait_for()
@@ -6851,6 +6865,7 @@ def test_workspace_display_and_coupling(page):
     nav.wait_for()
     page.get_by_role("tab", name="Plot", exact=True).click()
     settings = page.locator(".map-layers")
+    page.locator("#plot-settings .map-layers > summary").click(timeout=60000)
     settings.get_by_role("checkbox", name="Isolines", exact=True).check()
     settings.get_by_label("Contour opacity").fill("0.4")
     settings.get_by_label("On top").select_option("contours")
@@ -6900,8 +6915,7 @@ def test_feedback_and_slice_order(page):
     page.goto(url + "&example=Self-heating%20microbridge")
     page.locator(".bar .primary").click()
     page.locator(".result-inspector").wait_for(timeout=40000)
-    page.get_by_text("Fields and coupling", exact=True).click()
-    page.get_by_role("button", name="Coupling", exact=True).click()
+    page.get_by_text("Coupling sequence", exact=True).click()
     feedback = page.locator(".feedback-history")
     feedback.locator("summary").click()
     assert feedback.locator("li").count() > 1
@@ -6909,6 +6923,7 @@ def test_feedback_and_slice_order(page):
     page.get_by_role("button", name="Slice", exact=True).click()
     page.get_by_role("tab", name="Plot", exact=True).click()
     menu = page.locator("#plot-settings")
+    page.locator("#plot-settings .plot-layers > summary").click(timeout=60000)
     menu.get_by_label("Mesh overlay", exact=True).check()
     menu.get_by_label("Transparent solids", exact=True).check()
     menu.get_by_label("On top").select_option("mesh")
@@ -7150,7 +7165,18 @@ def test_jet_rotor(page):
     page.locator(".bar .primary").click()
     page.locator('[data-result-field="Displacement"]').wait_for(timeout=90000)
     page.get_by_role("button", name="Deformation", exact=True).click()
-    page.get_by_text("Stator", exact=True).click()
+    plot = page.locator(".plot-inspector")
+    controls = plot.locator(".component-view button,.shape-controls button,.plot-colors > summary")
+    positions = "els => els.map(el => [el.getBoundingClientRect().x, el.getBoundingClientRect().y])"
+    assert plot.locator(".component-view button").count() == 3
+    before = controls.evaluate_all(positions)
+    for part in ("Stator", "Rotor", "Stage", "Stator"):
+        plot.get_by_text(part, exact=True).click()
+        assert controls.evaluate_all(positions) == before
+        assert plot.get_by_role("button", name="Play deformation").is_disabled() == (part == "Stator")
+        assert plot.get_by_label("3D field", exact=True).is_disabled() == (part == "Stator")
+        assert plot.get_by_label("Stator streamlines").is_disabled() == (part == "Rotor")
+        assert page.locator(".live-scale:visible").count() == int(part != "Stator")
     page.get_by_role("tab", name="Motion", exact=True).click()
     page.get_by_role("button", name="Play airflow").wait_for()
     assert not page.get_by_role("button", name="Play deformation").count()
@@ -7159,7 +7185,9 @@ def test_jet_rotor(page):
     page.get_by_text("Stage", exact=True).click()
     airflow = page.get_by_role("checkbox", name="Stator streamlines", exact=True)
     assert airflow.is_checked()
+    page.get_by_role("tab", name="Measure", exact=True).click()
     page.get_by_text("Rotor inlet swirl ·", exact=False).first.wait_for()
+    page.get_by_role("tab", name="Plot", exact=True).click()
     canvas = page.locator(".v-canvas canvas").first
     visible = canvas.evaluate("element => element.toDataURL()")
     airflow.uncheck()
@@ -7223,12 +7251,15 @@ def test_jet_rotor(page):
 
     page.get_by_text("Visualization studio", exact=True).click()
     panel = page.locator(".visual-panel")
+    panel.get_by_text("Flow paths", exact=True).click()
     panel.get_by_label("Flow display", exact=True).select_option("Particles")
     panel.get_by_label("Scene preset", exact=True).select_option("Cinematic")
     assert not panel.get_by_label("Test environment", exact=True).count()
     panel.get_by_label("Seed rings", exact=True).select_option("Outer")
     assert not panel.get_by_label("Gas paths", exact=True).count()
+    panel.get_by_text("Scene timeline", exact=True).click()
     panel.get_by_text("Set 0 s", exact=True).click()
+    panel.get_by_text("Field layers", exact=True).click()
     panel.get_by_label("Primary opacity", exact=True).fill("0.4")
     panel.get_by_text("Set 3 s", exact=True).click()
     panel.get_by_label("Animate scene", exact=True).check()
@@ -7249,6 +7280,7 @@ def test_visual_layer_composition(page):
     page.get_by_role("button", name="Streamlines", exact=True).click()
     panel = page.locator(".visual-panel")
     panel.locator("summary").first.click()
+    panel.get_by_text("Flow paths", exact=True).click()
     for style in ["Particles", "Ribbons", "Smoke", "Arrows"]:
         panel.get_by_label("Flow display", exact=True).select_option(style)
         page.locator(f'.flow-scene[data-transport="{style}"]').wait_for()
@@ -7261,6 +7293,7 @@ def test_visual_layer_composition(page):
     page.get_by_role("button", name="Surface", exact=True).click()
     if not panel.evaluate("element => element.open"):
         panel.locator("summary").first.click()
+    panel.get_by_text("Field layers", exact=True).click()
     panel.get_by_label("Primary opacity", exact=True).fill("0.2")
     panel.get_by_text("+ Add field layer", exact=True).click()
     panel.get_by_label("Overlay field", exact=True).select_option("Q criterion")
@@ -7269,6 +7302,7 @@ def test_visual_layer_composition(page):
     panel.get_by_label("Layer extent", exact=True).fill("0.85")
     panel.get_by_label("Layer animation", exact=True).select_option("Pulse")
     panel.get_by_label("Depth peeling", exact=True).check()
+    panel.get_by_text("Vectors and clipping", exact=True).click()
     panel.get_by_label("Vortex cores", exact=True).check()
     canvas = page.locator(".scene-view canvas").first
     before = canvas.evaluate("c => c.toDataURL()")
@@ -7277,6 +7311,7 @@ def test_visual_layer_composition(page):
     panel.get_by_label("Field clipping", exact=True).select_option("Sphere")
     panel.get_by_label("Clip extent", exact=True).fill("0.25")
     panel.get_by_label("Vector glyphs", exact=True).check()
+    panel.get_by_text("Scene timeline", exact=True).click()
     panel.get_by_text("Set 0 s", exact=True).click()
     panel.get_by_label("Clip extent", exact=True).fill("0.65")
     panel.get_by_text("Set 3 s", exact=True).click()
@@ -7409,6 +7444,7 @@ def test_layer_switch(page, volume):
     page.goto(url + "&example=Thermal%20vias" if volume else url.split("?")[0] + "?example=Current%20bottleneck")
     page.locator(".bar .primary" if volume else "#solve").click()
     label = "Mesh overlay" if volume else "Material interfaces"
+    page.locator("#plot-settings :is(.plot-layers,.map-layers) > summary").click(timeout=60000)
     row = page.locator(".plot-layer-toggle").filter(has_text=label)
     switch = row.get_by_role("checkbox", name=label, exact=True)
     switch.wait_for(timeout=60000)
@@ -7429,6 +7465,7 @@ def test_body_views_and_dashboard(page, errors):
     page.locator('[data-result-field="Temperature"]').wait_for(timeout=90000)
     panel = page.locator(".visual-panel")
     panel.locator("summary").first.click()
+    panel.get_by_text("Geometry and materials", exact=True).click()
     panel.get_by_text("Body materials", exact=False).click()
     canvas = page.locator(".scene-view canvas").first
     before = canvas.screenshot()
@@ -7449,6 +7486,7 @@ def test_body_views_and_dashboard(page, errors):
     finish.select_option("Hidden")
     panel.get_by_text("Apply template", exact=True).click()
     assert finish.input_value() == "Copper"
+    panel.get_by_text("Field layers", exact=True).click()
     panel.get_by_text("Expression layer", exact=True).click()
     panel.get_by_label("Layer formula").fill("f1-min(f1)")
     panel.get_by_text("Add expression", exact=True).click()
@@ -7467,7 +7505,7 @@ def test_body_views_and_dashboard(page, errors):
     board.get_by_text("Design graph").click()
     page.get_by_role("dialog", name="Scientific Plot").wait_for()
     page.keyboard.press("Escape")
-    page.set_viewport_size({"width": 390, "height": 844})
+    page.set_viewport_size({"width": 1024, "height": 844})
     assert board.evaluate("el=>el.scrollWidth<=el.clientWidth+1")
     board.get_by_text("Close dashboard").click()
     assert canvas.is_visible()
@@ -7483,6 +7521,7 @@ def test_stress_glyphs(page):
     panel.locator("summary").first.click()
     canvas = page.locator(".scene-view canvas").first
     before = canvas.screenshot()
+    panel.get_by_text("Geometry and materials", exact=True).click()
     panel.get_by_label("Principal stress axes").select_option("All")
     panel.get_by_text("sampled cells", exact=False).wait_for()
     assert before != canvas.screenshot()
@@ -7494,6 +7533,7 @@ def test_pinned_time_layer(page):
     page.locator(".bar .primary").click()
     panel = page.locator(".visual-panel")
     panel.locator("summary").first.click(timeout=90000)
+    panel.get_by_text("Field layers", exact=True).click()
     panel.get_by_text("+ Add field layer", exact=True).click()
     panel.get_by_label("Overlay field", exact=True).select_option("Temperature")
     panel.get_by_label("Pin layer frame").check()
@@ -7569,7 +7609,14 @@ def test_surface_drive_without_hardware(page):
     page.get_by_role("button", name="Change physics").click()
     page.get_by_role("group", name="Available physics").get_by_role("button", name="Solid mechanics").click()
     loads = page.get_by_label("Load model", exact=True)
+    fields = page.get_by_role("region", name="Selected fields")
+    change = page.get_by_role("button", name="Change physics", exact=True)
+    initial = (loads.bounding_box(), change.bounding_box())
+    assert initial[0]["y"] >= 0
+    assert initial[0]["y"] < initial[1]["y"] < fields.bounding_box()["y"]
     loads.select_option("pmDrive")
+    assert (loads.bounding_box(), change.bounding_box()) == initial
+    assert "Motor torque" in fields.inner_text()
     page.get_by_label("Phase current", exact=True).wait_for()
     assert not page.get_by_label("Traction", exact=True).count()
     page.get_by_label("Loaded face", exact=True).wait_for()
@@ -7582,6 +7629,38 @@ def test_surface_drive_without_hardware(page):
     assert not page.get_by_label("Phase current", exact=True).count()
     loads.select_option("rotation")
     assert not page.get_by_label("Loaded face", exact=True).count()
+
+
+def test_rotor_on_user_domain(page):
+    """Drive an ordinary solid from a guide vane solve without loading a fitted assembly."""
+    page.goto(url + "&example=Blank%20volume")
+    page.locator("[data-view=physics]").click()
+    page.get_by_role("button", name="Change physics").click()
+    page.get_by_role("group", name="Available physics").get_by_role("button", name="Solid mechanics").click()
+    loads = page.get_by_label("Load model", exact=True)
+    loads.select_option("axialStage")
+    warning = page.get_by_text("Guide vanes require equal", exact=False)
+    warning.wait_for()
+    page.get_by_role("button", name="Review physics").click()
+    review = page.get_by_role("dialog", name="Physics review")
+    review.get_by_role("button", name="Error · Guide vanes require equal").click()
+    for label, length in (("Size x", "8 mm"), ("Size y", "8 mm"), ("Depth", "2 mm")):
+        size = page.get_by_label(label, exact=True)
+        size.fill(length)
+        size.press("Enter")
+    page.locator("[data-view=materials]").click()
+    modulus = page.get_by_label("Young modulus", exact=True)
+    modulus.fill("205 GPa")
+    modulus.press("Enter")
+    page.locator("[data-view=physics]").click()
+    assert loads.input_value() == "axialStage"
+    assert not warning.count()
+    page.get_by_label("Gas mass flow", exact=True).fill("0.001")
+    page.get_by_label("Gas mass flow", exact=True).press("Enter")
+    page.get_by_role("button", name="Prescribed speed", exact=True).click()
+    assert "Fixed speed" in page.locator(".selected-fields").inner_text()
+    page.locator(".bar .primary").click()
+    page.locator('[data-result-field="Displacement"]').wait_for(timeout=90000)
 
 
 def test_coupled_wall_material_inputs(page):
@@ -7621,3 +7700,35 @@ def test_fitted_boundary_inspection(page):
     page.mouse.move(1, 1)
     page.evaluate("document.activeElement.blur()")
     assert canvas.evaluate("el => el.toDataURL()") == initial
+
+
+def test_physics_review(page):
+    """Review a load, jump to its actual control and follow the changed shaft model."""
+    page.set_viewport_size({"width": 1024, "height": 720})
+    page.goto(url + "&example=Jet%20turbine%20rotor")
+    page.locator("[data-view=physics]").click()
+    review = page.get_by_role("button", name="Review physics")
+    sheet = page.locator("dialog .physics-review")
+    review.click()
+    assert sheet.evaluate("s => s.scrollWidth <= s.clientWidth")
+    assert "Shaft dynamics" in sheet.inner_text()
+    assert "Blade surfaces" in sheet.inner_text()
+    sheet.get_by_role("button", name="Gas mass flow").click()
+    assert page.get_by_label("Gas mass flow", exact=True).evaluate("e => e === document.activeElement")
+    page.get_by_role("button", name="Prescribed speed", exact=True).click()
+    review.click()
+    assert "Shaft drag" not in sheet.inner_text()
+    assert "Fixed speed" in sheet.inner_text()
+    assert "Prescribed" in sheet.locator(".review-line").filter(has_text="Rotor speed (rpm)").inner_text()
+    page.keyboard.press("Escape")
+    assert not sheet.count()
+
+    page.goto(url.split("?")[0] + "?example=Current%20bottleneck")
+    page.locator("[data-view=physics]").click()
+    review.click()
+    assert "Joule heating" in sheet.inner_text()
+    assert "2 V" in sheet.get_by_role("region", name="Loads and boundaries").inner_text()
+    page.keyboard.press("Escape")
+    page.get_by_role("button", name="Current to Heat via Joule heating").click()
+    review.click()
+    assert "Joule heating" not in sheet.inner_text()

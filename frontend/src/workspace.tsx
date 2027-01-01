@@ -19,10 +19,10 @@ import { PlanarCanvas } from "./PlanarCanvas";
 import { PlanarAnalysis } from "./PlanarAnalysis";
 import { type DraftListener } from "./LiveDesign";
 import { frameAtTime, sectionFrame } from "./results/playback";
-import { useDesktop } from "./StudioBar";
 import { assignmentCommands, applyReference } from "./materials/library";
 import { EditHistory } from "./geometry";
 import { Commands } from "./ViewportTools";
+import { PhysicsReview } from "./PhysicsReview";
 import { StudioInspector, usePanelState } from "./StudioInspector";
 import {
   adaptiveQuantity, supportsTime, Shape, numeric, Project, Result, Selection, Curve, Point,
@@ -247,7 +247,6 @@ export function usePlanarWorkspace({ actions: toolbar, initial, active, light, c
     [extra, multi] = useState<number[]>([]),
     [edge, highlight] = useState(-1),
     [cell, inspect] = useState(-1);
-  const desktop = useDesktop();
   const [tab, panel] = useState("");
   const [vectors, arrows] = useState(!initial.flow?.particles && !flowLines);
   const [measuring, measure] = useState(false),
@@ -1007,13 +1006,12 @@ export function usePlanarWorkspace({ actions: toolbar, initial, active, light, c
       </ExportMenu>
     </ViewportToolbar>
   );
-  const docked = desktop;
   return {
     shell: {
       book, active, modelKind, swap, focus, result, mode, go, busy, singleSolve, locate, inspector, p, findings,
       field, restore, studies, current, timeNs, map, useLog, low, high, edit, solution, data, runId, choose,
       setField, runTitles, storedReference, keep, toolbar, edits, undo, blocked, node, sweep, sweepQueue,
-      sweepKey, cancel, runStudy, expand, setPanelOpen, docked, activity, dialog, open, actions, locked, ids, multi, extra,
+      sweepKey, cancel, runStudy, expand, setPanelOpen, activity, dialog, open, actions, locked, ids, multi, extra,
       pick, assigning, update, keys, assign, reference, other, error, message, failure, progress, hint, tab,
       panel, issues, sizeMesh
     },
@@ -1068,7 +1066,7 @@ export function Workspace(props: Props) {
     book, active, modelKind, swap, focus, result, mode, go, busy, singleSolve, locate, inspector, p, findings,
     field, restore, studies, current, timeNs, map, useLog, low, high, edit, solution, data, runId, choose,
     setField, runTitles, storedReference, keep, toolbar, edits, undo, blocked, node, sweep, sweepQueue,
-    sweepKey, cancel, runStudy, expand, setPanelOpen, docked, activity, dialog, open, actions, locked, ids, multi, extra,
+    sweepKey, cancel, runStudy, expand, setPanelOpen, activity, dialog, open, actions, locked, ids, multi, extra,
     pick, assigning, update, keys, assign, reference, other, error, message, failure, progress, hint, tab,
     panel, issues, sizeMesh
   } = panels.shell;
@@ -1156,7 +1154,8 @@ export function Workspace(props: Props) {
              d.items[i].name=name;d.items[i].folder=folder;
             })}/>}
         <StudioInspector panel="section-panel"
-          selection={mode==="Geometry" || mode==="Materials" ? ids.length>1 ? ids.length+" regions" : p.items[ids[0]]?.name ?? (mode==="Materials" ? "Background" : "Domain") : undefined} mode={mode} open={!focus} toggle={()=>expand(!focus)}
+          selection={mode === "Physics" ? <PhysicsReview model={p} findings={findings} go={go}/> :
+            mode==="Geometry" || mode==="Materials" ? ids.length>1 ? ids.length+" regions" : p.items[ids[0]]?.name ?? (mode==="Materials" ? "Background" : "Domain") : undefined} mode={mode} open={!focus} toggle={()=>expand(!focus)}
           ratios={result?.quality} ram={p.ramPercent ?? 40} count={result?.cells.length} limit={result?.triangleLimit} left={!swap && !verification.active} busy={busy || locked}>
           <PlanarInspector state={panels.PlanarInspector} />
           <div className="verification-slot" ref={verification.attachSidebar}/>
@@ -1167,7 +1166,7 @@ export function Workspace(props: Props) {
           <PlanarCanvas state={panels.PlanarCanvas} />
           <PlanarAnalysis state={panels.PlanarAnalysis} />
         </div>
-        {docked && activity}
+        {activity}
       </main></ResultsDock>
       </div>
       {dialog === "Commands" ? <Commands close={()=>open("")} actions={{
@@ -1267,7 +1266,6 @@ export function Workspace(props: Props) {
                 : hint
         }
       >
-        {!docked && activity}
       </StudioFooter>
     </div>
   );

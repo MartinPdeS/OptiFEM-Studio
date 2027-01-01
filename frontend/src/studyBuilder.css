@@ -14,6 +14,7 @@ dialog.study-builder {
   overflow: auto;
   font-size: 13px;
 }
+.study-builder[open] > * {min-width:var(--workspace-min-width,1024px)}
 .study-builder[open] {
   display: flex;
   flex-direction: column;
@@ -278,15 +279,6 @@ dialog.study-builder {
 .editor-study-tools button {
   width: 100%;
 }
-@media (max-width: 710px) {
-  .study-builder .study-bar .file-actions .study-back {
-    padding-inline: 4px;
-    font-size: 11px;
-  }
-  .study-builder .study-bar .file-actions .study-back svg {
-    display: none;
-  }
-}
 .example-entry .edit-study {
   position: absolute;
   bottom: 10px;
@@ -297,25 +289,6 @@ dialog.study-builder {
   border-radius: 6px;
   font-size: 11px;
   padding: 4px 8px;
-}
-@media (max-width: 900px) {
-  .study-columns {
-    display: flex;
-    flex-direction: column;
-    min-height: auto;
-    flex: none;
-  }
-  .study-columns > aside,
-  .study-output {
-    overflow: visible;
-  }
-  .study-output {
-    order: -1;
-  }
-  .study-cad,
-  .study-columns .variant-preview {
-    height: 240px;
-  }
 }
 
 .study-columns label.number {
@@ -425,57 +398,6 @@ dialog.study-builder {
   flex-wrap: wrap;
   row-gap: 4px;
 }
-@media (max-width: 900px) {
-  .study-builder .study-bar {
-    position: sticky;
-    top: 0;
-    z-index: 20;
-    min-height: 56px;
-  }
-  .study-rail {
-    order: -2;
-    flex-direction: row;
-    justify-content: center;
-    border-bottom: 1px solid var(--line);
-    padding: 2px;
-    position: sticky;
-    top: 56px;
-    z-index: 19;
-  }
-  .study-columns :is(aside, .study-output, .study-heading) {
-    scroll-margin-top: 106px;
-  }
-}
-@media (max-width: 710px) {
-  .study-builder .study-bar {
-    grid-template-areas: "home project solve";
-    grid-template-columns: auto minmax(0, 1fr) auto;
-  }
-  .study-builder .study-bar .bar-settings {
-    position: absolute;
-    top: 60px;
-    right: 8px;
-  }
-  .study-bar .file-actions {
-    position: absolute;
-    top: 60px;
-    left: 4px;
-    height: 38px;
-  }
-  .study-builder .study-bar .file-actions button span {
-    display: none;
-  }
-  .study-rail {
-    justify-content: flex-end;
-    gap: 0;
-  }
-  .study-builder .study-rail button {
-    width: min(11vw, 42px);
-  }
-  .study-builder .study-bar .project-title .dimension {
-    display: none;
-  }
-}
 .study-builder .number > div {
   box-sizing: border-box;
 }
@@ -518,16 +440,6 @@ dialog.study-builder {
 .study-columns .study-table td button {
   padding: 4px 8px;
   min-height: 24px;
-}
-@media (max-width: 480px) {
-  .home-grid .experiment-card .run-study {
-    left: 8px;
-    font-size: 11px;
-  }
-  .example-entry .edit-study {
-    right: 5px;
-    padding: 4px;
-  }
 }
 
 .study-columns .fixed-inputs label.number {
@@ -975,24 +887,22 @@ dialog.study-builder {
 .study-columns .study-table {
   overflow: auto;
 }
-@media (min-width: 901px) {
-  .study-builder .study-columns > aside {
-    position: relative;
-  }
-  .study-builder .pane-resize {
-    position: absolute;
-    inset: 0 0 0 auto;
-    cursor: col-resize;
-    width: 6px;
-    touch-action: none;
-  }
-  .study-builder .study-columns > aside:last-child .pane-resize {
-    left: 0;
-    right: auto;
-  }
-  .study-builder .pane-resize:hover {
-    background: var(--accent);
-  }
+.study-builder .study-columns > aside {
+  position: relative;
+}
+.study-builder .pane-resize {
+  position: absolute;
+  inset: 0 0 0 auto;
+  cursor: col-resize;
+  width: 6px;
+  touch-action: none;
+}
+.study-builder .study-columns > aside:last-child .pane-resize {
+  left: 0;
+  right: auto;
+}
+.study-builder .pane-resize:hover {
+  background: var(--accent);
 }
 
 .editor-study-tools {
@@ -1110,65 +1020,18 @@ dialog.study-builder {
 .study-builder .parameter-settings[hidden] {
   display: none;
 }
-@media (max-width: 900px) {
-  .study-navigation {
-    padding-inline: 8px;
-  }
-  .study-builder .study-columns {
-    flex: 1;
-    min-height: 0;
-    overflow: auto;
-  }
-  .study-builder .study-columns > * {
-    flex-shrink: 0;
-  }
-  .study-builder .study-rail {
-    top: 0;
-  }
-  .study-builder .study-columns :is(aside, .study-output) {
-    scroll-margin-top: 54px;
-  }
-  .analysis-tools {
-    gap: 3px;
-  }
-  .analysis-tools button {
-    padding: 4px;
-    font-size: 11px;
-  }
-  .study-tabs {
-    gap: 8px;
-  }
-}
-@media (max-width: 710px) {
-  .study-builder .bar.study-bar {
-    min-height: 94px;
-    padding-bottom: 40px;
-  }
-  .study-builder .study-rail {
-    justify-content: center;
-  }
-  .study-tabs {
-    justify-content: space-around;
-    flex: 1;
-  }
-  .study-builder .study-bar .model-actions svg {
-    display: none;
-  }
-}
 .study-builder > .studio-footer {
   position: sticky;
   bottom: 0;
   z-index: 18;
 }
-@media (min-width: 901px) {
-  .study-builder > .studio-footer > .console {
-    left: 12px;
-    bottom: calc(100% + 12px);
-    width: min(660px, calc(100% - 24px));
-    border: 1px solid var(--line);
-    border-radius: 12px;
-    box-shadow: 0 8px 32px #0004;
-  }
+.study-builder > .studio-footer > .console {
+  left: 12px;
+  bottom: calc(100% + 12px);
+  width: min(660px, calc(100% - 24px));
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  box-shadow: 0 8px 32px #0004;
 }
 
 .study-columns aside .study-sampling {
@@ -1254,48 +1117,6 @@ dialog.study-builder {
 }
 .study-builder .study-bar .dimension {
   white-space: nowrap;
-}
-@media (max-width: 900px) {
-  .study-builder[data-mode="workspace"] .study-columns {
-    display: flex;
-  }
-  .study-builder[data-mode="workspace"] .study-output {
-    flex: 0 0 auto;
-  }
-  .study-inspector {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr));
-    gap: 10px;
-  }
-  .study-inspector > h3 {
-    grid-column: 1/-1;
-    margin: 0;
-  }
-  .study-inspector section {
-    margin: 0 !important;
-  }
-  .study-builder .study-bar .dimension {
-    display: none;
-  }
-}
-@media (max-width: 620px) {
-  .study-navigation .study-tabs {
-    justify-content: space-between;
-    flex: 1;
-  }
-  .study-navigation .analysis-tools {
-    width: 100%;
-    justify-content: space-between;
-  }
-  .study-run-status progress {
-    display: none;
-  }
-  .study-builder .study-bar .project-title {
-    min-width: 0;
-  }
-  .study-builder .study-bar .project-title input {
-    min-width: 0;
-  }
 }
 
 .slot-grid {

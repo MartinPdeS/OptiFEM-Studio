@@ -105,19 +105,7 @@ body .quality-card button.verify-more{color:var(--mute)}
   .graph-caption {padding:0 8px;gap:2px}
   #root .graph-switch button {padding:5px 4px}
 }
-@media(min-width:661px) {
-  #root .float-host:has(.convergence-slot:not(:empty)) .inspector-toggle {bottom:calc(var(--graph-height) + 52px)}
-}
-@media(max-width:660px) {
-  #root .float-host:has(.studio-inspector:not([hidden])) > .convergence-slot {bottom:var(--dock-height)}
-  #root .float-host:has(.studio-inspector:not([hidden])):has(.convergence-slot:not(:empty)) > :is(.stage,.v-center):not(:fullscreen) {
-    bottom:calc(var(--dock-height) + var(--graph-height))
-  }
-  #root .studio-body>.float-host:has(.convergence[data-expanded=true]) {
-    --graph-height:min(204px,31%);--dock-height:min(205px,27%)
-  }
-  .verification-header {min-height:40px;padding-right:60px}
-}
+#root .float-host:has(.convergence-slot:not(:empty)) .inspector-toggle {bottom:calc(var(--graph-height) + 52px)}
 
 /* Verification views share the same run and graph. */
 .verification-workspace fieldset:is([data-verification-tab=History],[data-verification-tab=Settings]) > :not(.verify-heading,.verify-study,.verification-tools) {display:none}

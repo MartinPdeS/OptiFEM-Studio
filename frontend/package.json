@@ -3,6 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "typecheck": "tsc --noEmit --incremental --tsBuildInfoFile ../build/frontend.tsbuildinfo",
     "test": "tsc --noEmit && node check.mjs",
     "build": "tsc --noEmit && node build.mjs"
   },
@@ -19,7 +20,9 @@
     "@types/react": "19.2.14",
     "@types/react-dom": "19.2.3",
     "@types/three": "0.180.0",
+    "@vitejs/plugin-react": "^5.2.0",
     "esbuild": "0.27.3",
-    "typescript": "5.9.3"
+    "typescript": "5.9.3",
+    "vite": "^7.3.8"
   }
 }

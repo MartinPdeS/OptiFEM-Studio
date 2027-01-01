@@ -11,7 +11,6 @@ import { ExperimentPreview } from "./ExperimentPreview";
 import { benchmarks, Benchmark, exampleTopics, useLibrary } from "./gallery";
 import { flagships } from "./flagships";
 import { recoverVolume } from "./recovery";
-import { Options } from "./options";
 import { Devices, useExperiments } from "./devices";
 import { useEffect, useState, useLayoutEffect, useRef } from "react";
 import {
@@ -694,7 +693,7 @@ export function Home({
             </div>
             <GallerySearch value={query} search={search}
               title={dimension==="Studies"?"Search by model, input or monitor":"Search examples"}/>
-            {dimension === "Studies" ? (
+            {dimension === "Studies" && (
               <select
                 aria-label="Study filter"
                 value={topic}
@@ -723,13 +722,6 @@ export function Home({
                     ))}
                 </optgroup>
               </select>
-            ) : (
-              <Options className="compact-topics" label="Physics topic" value={topic} onPick={(nextValue) => setTopic(nextValue)}>
-                <option value="">All physics</option>
-                {filters.map((value) => (
-                  <option key={value}>{value}</option>
-                ))}
-              </Options>
             )}
           </div>
           <div className="catalog-layout">

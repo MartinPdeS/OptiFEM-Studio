@@ -1,3 +1,4 @@
+import { engineeringIssue } from "./engineeringModel";
 import studyLimits from "../../optifem_studio/limits.json";
 import type { Project, Result } from "./model";
 import type { Volume, VolumeResult } from "./solid";
@@ -13,6 +14,8 @@ export function checks(model: Project | Volume, mesh: Result | VolumeResult | nu
     if (mesh && "volumes" in mesh && mesh.resources?.warning)
       findings.push({ mode: "Mesh", message: mesh.resources.warning, severity: "Error" });
   } else {
+    const issue = engineeringIssue(model);
+    if (issue) findings.push({ ...issue, severity: "Error" });
     const { heat, optical, electric } = model.physics;
     if (!model.equations) {
       if (!model.analysis && !model.flow && !heat && !optical && electric === "off")

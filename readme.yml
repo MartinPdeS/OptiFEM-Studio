@@ -30,10 +30,9 @@ figure:
     gas (orange) before it reaches the 24 rotor blades. The blade colors
     show displacement. Cyan traces illustrate the exhaust.
 
-    With Studio running, open the `Jet turbine rotor <http://127.0.0.1:8050/?volume&example=Jet%20turbine%20rotor>`__
-    and choose **Solve**. The default model reaches **9,223 rpm**. Follow the
-    `turbine walkthrough <https://martinpdes.github.io/OptiFEM-Studio/docs/latest/volume.html#jet-turbine-rotor>`__
-    to see why straightening the vanes stops the rotor while thrust stays at **280 N**.
+    The default model reaches **9,223 rpm**. The
+    `Jet turbine rotor walkthrough <https://github.com/MartinPdeS/OptiFEM-Studio/blob/master/docs/source/volume.rst#jet-turbine-rotor>`__
+    shows why straightening the vanes stops the rotor while thrust stays at **280 N**.
 sections:
 - title: Start Studio locally
   content: |-
@@ -46,18 +45,19 @@ sections:
        python -m pip install OptiFEM-Studio
        OptiFEM-Studio
 
-    Open `Studio <http://127.0.0.1:8050/>`__. The model and study links
-    below open on your machine while the server is running. If you launch
-    with ``OptiFEM-Studio --port 8051``, change the port in those links too.
-    Press Ctrl+C in the terminal to stop the server.
+    Once the server starts, `open Studio locally <http://127.0.0.1:8050/>`__
+    and search the gallery by name. Choose **Solve** for a model or
+    **Start run** for a study. If you changed the port, use the address
+    printed in your terminal. Press Ctrl+C to stop the server.
 
 - title: Test a design intuition in 25 solves
   content: |-
     .. image:: https://raw.githubusercontent.com/MartinPdeS/OptiFEM-Studio/HEAD/docs/images/microbridge-study.png
+       :target: https://martinpdes.github.io/OptiFEM-Studio/docs/latest/create_study.html#plots-comparisons-and-reports
        :alt: Microbridge study comparing 25 designs with the temperature field at 0.7 µm and 3 V
 
-    Open the `microbridge heating map <http://127.0.0.1:8050/?study=bridge-map>`__
-    and choose **Start run**. Studio sweeps five neck widths from 0.3 to
+    The `Microbridge heating map <https://martinpdes.github.io/OptiFEM-Studio/docs/latest/create_study.html#plots-comparisons-and-reports>`__
+    sweeps five neck widths from 0.3 to
     0.7 µm and five voltages from 1 to 3 V. Select the two ends of the
     **3 V** row and compare the readings from the default model.
 
@@ -84,40 +84,54 @@ sections:
 
 - title: Pick a question to investigate
   content: |-
+    Browse the guides, animations and saved results without installing Studio.
+    To change the inputs or run a new calculation, open the example in your
+    local gallery.
+
     .. list-table::
        :header-rows: 1
-       :widths: 27 38 35
+       :widths: 23 32 32 13
 
-       * - Open in Studio
+       * - Example guide
          - Design question
          - What to compare
-       * - `EV traction motor <http://127.0.0.1:8050/?study=tractioncore-sweep>`__
+         - Preview
+       * - `EV traction motor <https://github.com/MartinPdeS/OptiFEM-Studio/blob/master/docs/source/volume.rst#reading-the-example-results>`__
          - What does extra torque cost at fixed speed?
          - Shaft torque and winding losses as phase current rises.
-       * - `Scale wind turbine <http://127.0.0.1:8050/?study=windwheel-sweep>`__
+         - `Animation <https://raw.githubusercontent.com/MartinPdeS/OptiFEM-Studio/HEAD/examples/tractioncore/time.webp>`__ · `Results <https://raw.githubusercontent.com/MartinPdeS/OptiFEM-Studio/HEAD/examples/studies/tractioncore-sweep.webp>`__
+       * - `Scale wind turbine <https://github.com/MartinPdeS/OptiFEM-Studio/blob/master/docs/source/volume.rst#reading-the-example-results>`__
          - How quickly do loads grow with wind speed?
          - Captured power and axial thrust at fixed tip speed ratio.
-       * - `MEMS laser scanner <http://127.0.0.1:8050/?study=torsionmirror-sweep>`__
+         - `Animation <https://raw.githubusercontent.com/MartinPdeS/OptiFEM-Studio/HEAD/examples/windwheel/time.webp>`__ · `Results <https://raw.githubusercontent.com/MartinPdeS/OptiFEM-Studio/HEAD/examples/studies/windwheel-sweep.webp>`__
+       * - `MEMS laser scanner <https://github.com/MartinPdeS/OptiFEM-Studio/blob/master/docs/source/volume.rst#reading-the-example-results>`__
          - How far does the reflected beam turn?
          - Beam angle and plate displacement as voltage rises.
-       * - `EME cavity <http://127.0.0.1:8050/?example=EME%20cavity>`__
+         - `Animation <https://raw.githubusercontent.com/MartinPdeS/OptiFEM-Studio/HEAD/examples/torsionmirror/time.webp>`__ · `Results <https://raw.githubusercontent.com/MartinPdeS/OptiFEM-Studio/HEAD/examples/studies/torsionmirror-sweep.webp>`__
+       * - `EME cavity <https://martinpdes.github.io/OptiFEM-Studio/docs/latest/presets.html#explore-a-cavity>`__
          - How does cavity length change transmission?
          - Transmitted and reflected power at 1550 nm.
-       * - `Wavelength demultiplexer <http://127.0.0.1:8050/?study=demultiplexer-ports>`__
+         - `Chart <https://raw.githubusercontent.com/MartinPdeS/OptiFEM-Studio/HEAD/examples/eme-cavity/thumbnail.webp>`__
+       * - `Wavelength demultiplexer <https://martinpdes.github.io/OptiFEM-Studio/docs/latest/device_physics.html#design-under-a-material-budget>`__
          - How well does the design separate wavelengths?
          - Output port powers as the optimization budget grows.
-       * - `Current bottleneck <http://127.0.0.1:8050/?study=current-bottleneck>`__
+         - `Results <https://raw.githubusercontent.com/MartinPdeS/OptiFEM-Studio/HEAD/examples/studies/demultiplexer-ports.webp>`__
+       * - `Current bottleneck <https://martinpdes.github.io/OptiFEM-Studio/docs/latest/design_decisions.html#rank-existing-samples>`__
          - What changes when you reverse the bias?
          - Joule power and temperature on either side of zero.
-       * - `MEMS microgripper <http://127.0.0.1:8050/?study=jaw-gain>`__
+         - `Results <https://raw.githubusercontent.com/MartinPdeS/OptiFEM-Studio/HEAD/examples/studies/current-bottleneck.webp>`__
+       * - `MEMS microgripper <https://martinpdes.github.io/OptiFEM-Studio/docs/latest/device_physics.html#how-far-do-the-jaws-move>`__
          - How thin should the hinges be for a 20 mN pull?
          - Jaw closure, drive travel and peak stress.
-       * - `Lightweight bracket <http://127.0.0.1:8050/?study=bracket-topology>`__
+         - `Results <https://raw.githubusercontent.com/MartinPdeS/OptiFEM-Studio/HEAD/examples/studies/jaw-gain.webp>`__
+       * - `Lightweight bracket <https://martinpdes.github.io/OptiFEM-Studio/docs/latest/device_physics.html#design-under-a-material-budget>`__
          - Where can you remove material?
          - The initial shape and successive topology designs.
-       * - `Two-stream mixer <http://127.0.0.1:8050/?study=mixer-design>`__
+         - `Results <https://raw.githubusercontent.com/MartinPdeS/OptiFEM-Studio/HEAD/examples/studies/bracket-topology.webp>`__
+       * - `Two-stream mixer <https://martinpdes.github.io/OptiFEM-Studio/docs/latest/device_physics.html#single-parameter-design-studies>`__
          - Which baffle mixes dye best below a 1.7 Pa pressure drop?
          - Outlet concentration spread and pressure loss.
+         - `Results <https://raw.githubusercontent.com/MartinPdeS/OptiFEM-Studio/HEAD/examples/studies/mixer-design.webp>`__
 
     **Try an optical check.** In the EME cavity, choose **Solve**. At 3 µm,
     the default single-mode model gives about **90.14% transmission**
@@ -125,11 +139,12 @@ sections:
     from 12 to 24 and solve again. Power balance checks conservation.
     Comparing the two curves shows how sensitive the answer is to resolution.
 
-    **Follow a transient.** Open `Cylinder wake <http://127.0.0.1:8050/?example=Cylinder%20wake>`__,
-    choose **Solve**, then **Play** in Results. Watch the alternating vortices
-    pass the detector over 210 ms of simulated flow.
+    **Follow a transient.** In `Cylinder wake <https://martinpdes.github.io/OptiFEM-Studio/docs/latest/examples.html#cylinder-wake>`__,
+    alternating vortices pass the detector over 210 ms of simulated flow.
+    To replay the simulation locally, choose **Solve**, then **Play** in Results.
 
     .. image:: https://raw.githubusercontent.com/MartinPdeS/OptiFEM-Studio/HEAD/docs/source/_static/cylinder-wake.gif
+       :target: https://martinpdes.github.io/OptiFEM-Studio/docs/latest/examples.html#cylinder-wake
        :alt: Alternating red and blue vortices trail a cylinder as particles cross a dashed detector line
 
 - title: Build a study around your own device

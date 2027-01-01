@@ -5,7 +5,9 @@ import { Propagation } from "./Propagation";
 import { FieldSolver } from "./FieldGraph";
 import { StudyOverview } from "./StudyOverview";
 import { ResultSlot, ResultsPanel } from "./ResultsPanel";
-import { EngineeringControls, PlanarAnalysisChoice } from "./EngineeringControls";
+import { hasEngineeringChoice } from "./engineeringModel";
+import { analyses } from "./physicsRegistry";
+import { EngineeringControls, EngineeringModelChoice } from "./EngineeringControls";
 import { StreamlineControls } from "./StreamlineControls";
 import { CouplingGraph } from "./CouplingGraph";
 import { LocalRefinement } from "./StudioInspector";
@@ -67,6 +69,11 @@ export function PlanarInspector({ state }: { state: Props }) {
           ))}
         </div>
       )}
+      {node === "physics" && hasEngineeringChoice(p) && (
+        <section className="physics-setup">
+          <EngineeringModelChoice model={p} edit={edit} />
+        </section>
+      )}
       {!p.analysis && (node === "physics" || node === "boundary") && (
         <ModelEquations
           model={p}
@@ -99,8 +106,12 @@ export function PlanarInspector({ state }: { state: Props }) {
       )}
       {p.composition && (node==="physics" || node==="study" || node==="mesh") && !p.analysis && !p.equations &&
         <Composition p={p} panel={node} result={result} edit={edit}/>}
-      {node==="physics" && p.analysis &&
-        <EngineeringControls model={p} edit={edit} />}
+      {node === "physics" && p.analysis && <>
+        <InspectorCard title="Active physics" tone="field">
+          <p>{analyses[p.analysis.kind].description}</p>
+        </InspectorCard>
+        <EngineeringControls model={p} edit={edit} />
+      </>}
       {mode === "Materials" && !p.flow && (
         <InspectorCard title="Material regions" className="region-card">
         <SectionRegions p={p} ids={ids} select={(id, append) => id === -1 ? choose("domain") : pick([id], append)} />
@@ -118,11 +129,6 @@ export function PlanarInspector({ state }: { state: Props }) {
             </button>
           </div>
           {p.items.length > 0 && <div className="tree">{regions}</div>}
-        </InspectorCard>
-      )}
-      {node==="study" && !p.flow && !p.transient && !p.equations && !p.workbench && (
-        <InspectorCard title="Analysis">
-          <PlanarAnalysisChoice model={p} edit={edit} />
         </InspectorCard>
       )}
       {mode === "Study" && !p.flow && time && (

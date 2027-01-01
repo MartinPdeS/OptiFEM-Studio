@@ -1,20 +1,10 @@
 import { WorkspaceDisplay } from "../vendor/scientific-studio/views";
 import { precisions, setPrecision, usePrecision } from "./displayPrecision";
 import { About } from "./About";
-import { useId, useSyncExternalStore, type ReactNode, type Ref } from "react";
+import { useId, type ReactNode, type Ref } from "react";
 import type { physicsMarks } from "./modes";
 import { StudioLogo, ThemeButton } from "../vendor/scientific-studio/components";
 import { Ellipsis, FolderOpen, Keyboard, Plus, Save, Search } from "lucide-react";
-
-const desktop = matchMedia("(min-width: 901px)");
-function subscribeDesktop(notify: () => void) {
-  desktop.addEventListener("change", notify);
-  return () => desktop.removeEventListener("change", notify);
-}
-
-export function useDesktop() {
-  return useSyncExternalStore(subscribeDesktop, () => desktop.matches);
-}
 
 type BarProps = {
   home?: boolean;

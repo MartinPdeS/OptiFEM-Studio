@@ -6,7 +6,6 @@ body :is(.model2,.v-left) details.inspector-card .card-status .result-check {
 body .inspector-card .field-summary {padding:0;margin:0;border:0}
 body .inspector-card .metric {font-variant-numeric:tabular-nums;gap:6px}
 body .inspector-card .metric b {text-align:right}
-body .inspector-card .path-choice {display:flex;margin-bottom:8px}
 body .inspector-card .governing {margin:0;padding:0;border:none}
 body .inspector-card:has(>summary:only-child) {display:none}
 body .inspector-card .fields-export {width:100%;margin:0}
@@ -22,7 +21,6 @@ body .study-columns aside > .inspector-card {--inset:10px}
 
 body .inspector-card .governing.active-fields {display:grid;gap:8px}
 body .inspector-card > .inspector-card {margin:8px 0 0}
-.light :is(.work2 .model2,.work3 .v-left) .inspector-card .field-list button[aria-pressed=true],
 .light body :is(.model2,.v-left) details.inspector-card .card-status .result-check {
   color:#873900;
   background:#ffead8;

@@ -18,5 +18,5 @@ jobs:
     needs: engine
     uses: ./.github/workflows/wheel.yml
   tests:
-    needs: wheel
+    needs: engine
     uses: ./.github/workflows/tests.yml

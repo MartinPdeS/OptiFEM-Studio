@@ -184,7 +184,8 @@ export function Visualization({ state }: { state: Props }) {
   );
   if (view === "Wavefield") return <ResultSlot name="studio">{dashboard}</ResultSlot>;
   const tube = view === "Streamlines";
-  const turbine = view === "Deformation" && !!result.rotor?.stator?.traces.length && state.stageRows!=="rotor";
+  const turbine = view === "Deformation" && !!result.rotor?.stator?.traces.length;
+  const rotorOnly = turbine && state.stageRows==="rotor";
   const vectors = !!flow?.vectors;
   const transport = turbine || tube || !!figure.trajectories.length;
   const update = (patch: Partial<Visual>) => setVisual({ ...v, ...patch });
@@ -284,7 +285,7 @@ export function Visualization({ state }: { state: Props }) {
                 layers: v.layers,
                 keys: v.keys,
               };
-              if (turbine) state.setAirflow(true);
+              if (turbine && !rotorOnly) state.setAirflow(true);
               setVisual(next);
             }}
           />
@@ -298,7 +299,7 @@ export function Visualization({ state }: { state: Props }) {
               onClick={() => {
                 if (saved) {
                   setVisual(saved.visual);
-                  if (turbine) state.setAirflow(saved.airflow);
+                  if (turbine && !rotorOnly) state.setAirflow(saved.airflow);
                 }
               }}
             >
@@ -308,15 +309,16 @@ export function Visualization({ state }: { state: Props }) {
               type="button"
               onClick={() => {
                 setVisual(initialVisual);
-                if (turbine) state.setAirflow(true);
+                if (turbine && !rotorOnly) state.setAirflow(true);
               }}
             >
               Reset
             </button>
           </div>
           {transport && (
-            <>
-              <strong>Transport</strong>
+            <details className="scene-section">
+              <summary>Flow paths</summary>
+              <fieldset className="visual-controls" disabled={rotorOnly} aria-label="Flow paths">
               <Choice
                 label="Flow display"
                 choices={choices(["Traces", "Particles", "Smoke", "Ribbons", "Arrows"])}
@@ -373,11 +375,14 @@ export function Visualization({ state }: { state: Props }) {
                       : "Direction preview"}
                 </small>
               )}
-            </>
+              </fieldset>
+            </details>
           )}
           {!tube && (
             <>
-              <strong>Scene tree</strong>
+              <details className="scene-section">
+              <summary>Geometry and materials</summary>
+              <div className="visual-controls">
               <small>
                 Primary · {view} · {field.name} ({field.unit})
               </small>
@@ -494,7 +499,11 @@ export function Visualization({ state }: { state: Props }) {
                   )}
                 </>
               )}
-              <strong>Field layers</strong>
+              </div>
+              </details>
+              <details className="scene-section">
+              <summary>Field layers{v.layers.length>0 && <span> · {v.layers.length}</span>}</summary>
+              <div className="visual-controls">
               {view !== "Volume" && (
                 <Slider label="Primary opacity" value={v.alpha} change={(alpha) => update({ alpha })} />
               )}
@@ -743,6 +752,11 @@ export function Visualization({ state }: { state: Props }) {
                   help="Resolve four overlapping translucent field layers per pixel. Above four megapixels, use ordinary transparency."
                 />
               )}
+              </div>
+              </details>
+              <details className="scene-section">
+              <summary>{vectors || complex.length || velocity ? "Vectors and clipping" : "Clipping"}</summary>
+              <div className="visual-controls">
               {complex.length > 0 && (
                 <Choice
                   label="Polarization ellipses"
@@ -812,9 +826,12 @@ export function Visualization({ state }: { state: Props }) {
               {v.clip !== "Off" && (
                 <Slider label="Clip extent" value={v.offset} min={0.01} change={(offset) => update({ offset })} />
               )}
+              </div>
+              </details>
             </>
           )}
-          {!tube && <strong>Lighting and materials</strong>}
+          {!tube && <details className="scene-section"><summary>Lighting and finish</summary>
+          <div className="visual-controls">
           {turbine && (
             <>
               <Slider label="Casing opacity" value={v.housing} change={(housing) => update({ housing })} />
@@ -843,9 +860,11 @@ export function Visualization({ state }: { state: Props }) {
               <small>Lighting leaves the field color scale unchanged.</small>
             </>
           )}
+          </div></details>}
           {canSequence && (
-            <>
-              <strong>Scene timeline</strong>
+            <details className="scene-section">
+              <summary>Scene timeline</summary>
+              <div className="visual-controls">
               <small>Set a camera, clipping extent and opacity. Capture positions across one motion cycle.</small>
               <div className="visual-actions">
                 {[0, 0.5, 1].map((t) => (
@@ -917,7 +936,8 @@ export function Visualization({ state }: { state: Props }) {
                   Clear keys
                 </button>
               )}
-            </>
+              </div>
+            </details>
           )}
         </div>
       </details>
