@@ -8,12 +8,12 @@
   ],
   "upload_type": "software",
   "access_right": "closed",
-  "version": "0.45.3",
+  "version": "0.46.0",
   "keywords": [
     "finite element method",
     "photonics",
     "electrothermal simulation",
     "scientific visualization"
   ],
-  "publication_date": "2026-12-31"
+  "publication_date": "2027-01-01"
 }

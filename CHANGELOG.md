@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.46.0] - 2027-01-01
+
 - Open 3D temperature results on surfaces and show wave propagation for unguided Maxwell examples, including the split-ring metamaterial.
 - Refresh the model gallery with solved phase cycles, time histories and rotating views of steady fields.
 
@@ -574,7 +576,8 @@
 - Extract the browser workspace and local server from OptiFEM v0.12.0.
 - Add an independent launcher, application wheel and end-to-end checks.
 
-[Unreleased]: https://github.com/MartinPdeS/OptiFEM-Studio/compare/v0.45.3...HEAD
+[Unreleased]: https://github.com/MartinPdeS/OptiFEM-Studio/compare/v0.46.0...HEAD
+[0.46.0]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.46.0
 [0.45.3]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.45.3
 [0.45.2]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.45.2
 [0.45.1]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.45.1
