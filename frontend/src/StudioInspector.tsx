@@ -1,5 +1,5 @@
 import { SelectionSummary } from "./StudioControls";
-import { modeLabel } from "./modeLabel";
+import { modeLabel, workspaces } from "./modeLabel";
 import { bindInspectorResize, InspectorToggle } from "../vendor/scientific-studio/components";
 import { focusSetting } from "./diagnostics";
 import { ChevronRight, Plus } from "lucide-react";
@@ -55,12 +55,14 @@ export function usePanelState(dimension:string, mode:string) {
   return [open,change] as const;
 }
 
-export function StudioInspector({panel,mode,open,toggle,children,count,limit,ratios,ram,limitReason,busy,left=false,meshHint,selection}:{
+export function StudioInspector({navigate,panel,mode,open,toggle,children,count,limit,ratios,ram,limitReason,busy,left=false,meshHint,selection}:{
+  navigate:(mode:"Geometry"|"Materials"|"Mesh"|"Study")=>void;
   panel:string;mode:string;open:boolean;toggle:()=>void;children:ReactNode;
   selection?:ReactNode;meshHint?:string;count?:number;limit?:number;ratios?:readonly number[];ram?:number;limitReason?:string;busy:boolean;left?:boolean;
 }) {
   const widthKey="studio.inspector."+panel+".width";
   const mesh=mode==="Mesh";
+  const workspace=workspaces.find(item=>item.editors.some(name=>name===mode));
   const [presets,setPresets]=useState<HTMLDivElement|null>(null);
   const [local,setLocal]=useState<HTMLDivElement|null>(null);
   const poor=useMemo(()=>mesh ? ratios?.reduce((total,q)=>total+Number(q<studyLimits.poorQuality),0) : undefined,[mesh,ratios]);
@@ -79,7 +81,11 @@ export function StudioInspector({panel,mode,open,toggle,children,count,limit,rat
   return <Dock.Provider value={{presets,local,busy,compact:mesh&&!open}}>
     <div className="studio-inspector" data-left={left} ref={box} data-mode={mode} hidden={!open}>
       {open&&control}
-      {mode!=="Results" && <SelectionSummary title={modeLabel(mode)} selection={selection}/>}
+      {mode!=="Results" && <SelectionSummary title={workspace?.title??modeLabel(mode)} selection={selection}/>}
+      {workspace?.editors.length===2&&<div className="workspace-sections" role="group" aria-label={workspace.title+" tools"}>
+        {workspace.editors.map(name=><button type="button" key={name} aria-pressed={name===mode}
+          onClick={()=>{if(mode!==name)navigate(name)}}>{modeLabel(name)}</button>)}
+      </div>}
       {mesh && <div className="mesh-main">
         <div className="mesh-primary" ref={open ? setPresets : undefined}/>
         <div className="mesh-context" ref={open ? setLocal : undefined}/>

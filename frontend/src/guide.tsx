@@ -1,5 +1,5 @@
 import { equationRows } from "./physicsEquations";
-import { analysisSteps } from "./physicsRegistry";
+import { transfers } from "../../optifem_studio/physics.json";
 import { SegmentedControl } from "./StudioControls";
 import { InspectorCard } from "./InspectorCard";
 import type { Project } from "./model";
@@ -70,7 +70,7 @@ export function ModelEquations({ model, editor, modelChoice, children }: {
   const electric = model.format === 2 ? model.physics.electric : "off";
   const replacement = electric === "current" ? "static" : electric === "static" ? "current" : null;
   const additions = options.filter((kind) => kind !== replacement);
-  const composed = model.format===3 && analysisSteps(model.analysis).length>0;
+  const composed=rows.some(row=>row[3]!==undefined);
   const equations = (
     <section className="governing" aria-label="Governing equations">
       {rows.map(([kind, name, formula], i) => (
@@ -181,10 +181,17 @@ export function ModelEquations({ model, editor, modelChoice, children }: {
         {model.equations ? equations : (
           <section className="active-fields selected-fields" aria-label="Selected fields">
             {!rows.length && <p>Choose a field to start the model.</p>}
-            {selected.map(([kind, name]) => (
+            {selected.map(([kind, name, formula, step]) => {
+              const transfer=step && transfers[step as keyof typeof transfers];
+              return (
               <div key={kind+name}>
-                <PhysicsMark kind={kind}/>
-                <span><small>{name}</small>{!composed && <em>{quantities[kind]}</em>}</span>
+                <details className="calculation">
+                  <summary><PhysicsMark kind={kind}/><span>{name}
+                    {transfer ? <small>{transfer[0]} → {transfer[1]} · {transfer[2]}</small>
+                      : !composed && <small>{quantities[kind]}</small>}
+                  </span></summary>
+                  <div className="calculation-formula">{formula}</div>
+                </details>
                 {editor.dimension === 2 && (kind === "heat" || kind === "current" || kind === "static" || kind === "wave") && (
                   <button type="button" aria-label={"Remove " + name}
                     data-help={"Remove " + name + " and its connections from this model."}
@@ -193,7 +200,7 @@ export function ModelEquations({ model, editor, modelChoice, children }: {
                   </button>
                 )}
               </div>
-            ))}
+            );})}
           </section>
         )}
         {!setup && actions}

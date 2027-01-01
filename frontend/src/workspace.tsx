@@ -1168,7 +1168,7 @@ export function Workspace(props: Props) {
              if(d.workbench?.region===d.items[i].name)d.workbench.region=name;
              d.items[i].name=name;d.items[i].folder=folder;
             })}/>}
-        <StudioInspector panel="section-panel"
+        <StudioInspector navigate={next=>{if(verification.active)verification.close();setPanelOpen(true,next);go(next)}} panel="section-panel"
           selection={mode === "Physics" ? <PhysicsReview model={p} findings={findings} go={go}/> :
             mode==="Geometry" || mode==="Materials" ? ids.length>1 ? ids.length+" regions" : p.items[ids[0]]?.name ?? (mode==="Materials" ? "Background" : "Domain") : undefined} mode={mode} open={!focus} toggle={()=>expand(!focus)}
           ratios={result?.quality} ram={p.ramPercent ?? 40} count={result?.cells.length} limit={result?.triangleLimit} left={!swap && !verification.active} busy={busy || locked}>

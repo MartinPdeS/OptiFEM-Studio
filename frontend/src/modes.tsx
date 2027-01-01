@@ -1,5 +1,6 @@
 import { WorkspaceNavigation, type NavigationItem } from "../vendor/scientific-studio/components";
-import { modeLabel } from "./modeLabel";
+import { modeLabel, workspaces } from "./modeLabel";
+import "./workspaces.css";
 import { ActivityTabs } from "./studies";
 import { ContextHelp } from "./contextHelp";
 import type { Project } from "./model";
@@ -15,14 +16,17 @@ import {
 } from "lucide-react";
 export const modes = ["Geometry", "Physics", "Materials", "Mesh", "Study", "Results"] as const;
 export type Mode = (typeof modes)[number] | "Series";
+// Keep the editor keys stable for saved projects, diagnostics and deep links.
 const views = {
-  Geometry: {key:"design", icon:"geometry", section:"Model"},
-  Physics: {key:"physics", icon:"physics"},
+  Geometry: {key:"design", icon:"geometry"},
   Materials: {key:"materials", icon:"materials"},
-  Mesh: {key:"mesh", icon:"mesh", section:"Compute"},
+  Physics: {key:"physics", icon:"physics"},
   Study: {key:"study", icon:"solver"},
-  Results: {key:"result", icon:"results", section:"Analyze"},
+  Mesh: {key:"mesh", icon:"mesh"},
+  Results: {key:"result", icon:"results"},
 } as const;
+const destinations=workspaces.flatMap(({title,editors})=>
+  editors.map((mode,index)=>({mode,label:index===0?title:modeLabel(mode)})));
 export function Modes({
   tree, toggleTree,
   mode,
@@ -45,11 +49,11 @@ export function Modes({
 }) {
   return (
     <WorkspaceNavigation active={verifying || mode==="Series"?"":views[mode].key}
-        items={modes.map((name):NavigationItem=>({
-          ...views[name], label:modeLabel(name),
+        items={destinations.map(({mode:name,label}):NavigationItem=>({
+          ...views[name], label,
           disabled:busy || (name==="Results"&&!solved),
           help:{
-            Geometry:"Set the domain size and draw or edit regions.",
+            Geometry:"Build geometry. Set the domain size and draw or edit regions.",
             Physics:"Choose the equations, coupling and boundary conditions.",
             Materials:"Assign materials to regions. Define their properties in Material library.",
             Mesh:"Set element sizes and inspect the mesh before solving.",

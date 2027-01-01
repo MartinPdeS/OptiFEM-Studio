@@ -58,9 +58,9 @@ export function EngineeringControls<M extends Model>({
   const load = "surfaceLoad" in spec ? spec : undefined;
   return (
     <Group name={model.format === 2 ? "Model parameters" : spec.title}>
-      {model.format === 3 && <p>{spec.description}</p>}
+      {model.format === 3 && <p className="engineering-inputs" tabIndex={-1}>{spec.description}</p>}
       {machine && !domain && <p className="reading">Equivalent torque acts on the loaded face about Z. Centrifugal loading uses the mesh and rotor density.</p>}
-      {solid && domain && load && <p className="reading" tabIndex={0} data-condition="surface-load"
+      {solid && domain && load && <p className="reading" tabIndex={0} data-condition="surface-load" data-field="surface-load"
         data-help="This equivalent mechanical load acts on the highlighted mesh faces. Its magnitude is calculated from the drive settings.">
         {load.surfaceLoad} · {gasOptions(active) ? "Blade surfaces" : domain.faces[solid.face]}
       </p>}
@@ -110,7 +110,9 @@ export function EngineeringControls<M extends Model>({
       })}
       {solid && (
         <>
-          {active.kind!=="piezo" && <Choice
+          {active.kind==="piezo" ? <p className="reading" data-field="Clamp" tabIndex={0}>
+            Clamp · {planes[solid.clamp as keyof typeof planes]} · Fixed by the bimorph model
+          </p> : <Choice
             label="Clamp" help="Fixes displacement on this face. For rotating solids the support turns with the shaft. Its reaction balances the applied loads."
             choices={domain ? {[solid.clamp]:domain.faces[solid.clamp] ?? solid.clamp} : planes}
             value={solid.clamp}

@@ -2127,13 +2127,13 @@ def test_editor_workflows(*, page):
                 assert bar.get_by_role("button", name=action, exact=True).is_visible()
         rail = page.get_by_role("group", name="Workspace", exact=True)
         assert not rail.locator(".rail-toggle").count()
-        assert rail.bounding_box()["height"] > rail.bounding_box()["width"]
-        assert rail.locator("button[data-view] span").evaluate_all("labels => labels.every(el => el.offsetWidth > 0)")
-        assert rail.get_by_role("button", name="Geometry", exact=True).get_attribute("aria-pressed") == "true"
+        assert rail.bounding_box()["height"] < 55 and rail.bounding_box()["width"] == 1366
+        assert rail.locator("button:is([data-view=design],[data-view=physics],[data-view=study],[data-view=result]) span").evaluate_all("labels => labels.every(el => el.offsetWidth > 0)")
+        assert rail.get_by_role("button", name="Build", exact=True).get_attribute("aria-pressed") == "true"
         assert rail.get_by_role("button", name="Physics", exact=True).is_visible()
 
-        for destination in ("Geometry", "Physics", "Materials", "Mesh", "Solver", "Results", "Checks"):
-            assert page.get_by_role("button", name=destination, exact=True).count() == 1, destination
+        for destination in ("Build", "Physics", "Materials", "Mesh", "Study", "Results", "Checks"):
+            assert rail.get_by_role("button", name=destination, exact=True).count() == 1, destination
         assert not page.locator(".model-rail, .inspect-button, [title='Add tab'], [title='Reset view']").count()
         assert page.locator("[data-view=result]").is_disabled()
         assert not equations.count()
@@ -2171,7 +2171,7 @@ def test_editor_workflows(*, page):
                 assert mode.get_attribute("aria-pressed") == "true"
                 assert [button.bounding_box() for button in modes] == positions
                 assert page.locator(".v-controls[data-mesh]").get_by_label("Plane position").is_visible() == (mode is modes[2])
-            rail.get_by_role("button", name="Geometry", exact=True).click()
+            rail.get_by_role("button", name="Build", exact=True).click()
             solid_canvas = page.locator('canvas[aria-label="3D model"][aria-busy="false"]')
             move_tool = page.get_by_role("button", name="Move", exact=True)
             assert not page.locator("footer .node-count, footer .element-count").count()
@@ -2649,7 +2649,8 @@ def test_editor_workflows(*, page):
             page.keyboard.press("Escape")
             section = page.locator("canvas.cut-map")
             section_box = section.bounding_box()
-            # The drawer can cover the lower half of the section. Stay just above its scale.
+            legend = page.locator(".live-scale:visible").bounding_box()
+            assert section_box["y"] + section_box["height"] <= legend["y"] + 1
             target = {"x": section_box["width"]/2, "y": section_box["height"]/2 - 30}
             section.click(position=target)
             assert not reading.count()
@@ -2675,8 +2676,8 @@ def test_editor_workflows(*, page):
         tabs = page.get_by_role("group", name="Workspace", exact=True)
         assert tabs.evaluate("el => el.scrollWidth <= el.clientWidth")
         assert tabs.evaluate("""el => [...el.querySelectorAll("[data-view]")].filter(button=>button.offsetWidth).every(button =>
-            button.scrollWidth <= button.clientWidth + 1 && button.getBoundingClientRect().left === el.querySelector("[data-view]").getBoundingClientRect().left)""")
-        assert tabs.locator("[data-view]:visible").all_inner_texts() == ["Geometry", "Physics", "Materials", "Mesh", "Solver", "Results", "Verification", "Create study"]
+            button.scrollWidth <= button.clientWidth + 1 && button.getBoundingClientRect().bottom <= el.getBoundingClientRect().bottom)""")
+        assert tabs.locator("[data-view]:visible").evaluate_all("els=>els.map(el=>el.dataset.view)") == ["design", "materials", "physics", "study", "mesh", "result", "verification", "create-study"]
         page.set_viewport_size({"width": 1366, "height": 800})
         page.goto(url.split("?")[0])
     page.get_by_role("button", name="Resume 3D draft").click()
@@ -3634,7 +3635,7 @@ def test_live_preview(*, page):
 def test_fluidics(*, page):
     """Exercise fluidics."""
     page.goto(url.split("?")[0] + "?example=Cylinder%20wake")
-    page.get_by_role("button", name="Solver", exact=True).click()
+    page.locator(".studio-navigation [data-view=study]").click()
     duration = page.get_by_label("Duration", exact=True)
     duration.fill("10 µs")
     duration.press("Tab")
@@ -3662,7 +3663,7 @@ def test_fluidics(*, page):
     page.goto(url.split("?")[0] + "?example=Turbulent%20channel")
     page.locator("#solve").click()
     page.locator(".plot-field select").get_by_role("option", name=re.compile(r"^Eddy viscosity ratio\b")).first.wait_for(state="attached")
-    page.get_by_role("button", name="Solver", exact=True).click()
+    page.locator(".studio-navigation [data-view=study]").click()
     page.get_by_label("Duration", exact=True).wait_for()
     page.goto(url.split("?")[0] + "?example=Particle%20flow%20cell")
     page.locator("[data-view=mesh]").click()
@@ -6899,7 +6900,7 @@ def test_workspace_display_and_coupling(page):
     page.locator(".result-inspector").wait_for(timeout=30000)
     page.get_by_role("button", name="Studio settings").click()
     page.get_by_role("button", name="Compact navigation").click()
-    assert nav.bounding_box()["width"] == 50
+    assert nav.bounding_box()["height"] == 38
     page.get_by_text("Coupling sequence", exact=True).click()
     page.locator(".play-coupling").click()
     page.locator(".physics-path [aria-current=step]").filter(has_text="Joule heating").wait_for()
@@ -7219,7 +7220,7 @@ def test_jet_rotor(page):
     for part in ("Stator", "Rotor", "Stage", "Stator"):
         plot.get_by_text(part, exact=True).click()
         assert controls.evaluate_all(positions) == before
-        assert plot.get_by_role("button", name="Play deformation").is_disabled() == (part == "Stator")
+        assert page.locator(".viewport-preview").get_by_role("button", name="Play deformation").is_disabled() == (part == "Stator")
         assert plot.get_by_label("3D field", exact=True).is_disabled() == (part == "Stator")
         assert plot.get_by_label("Stator streamlines").is_disabled() == (part == "Rotor")
         assert page.locator(".live-scale:visible").count() == int(part != "Stator")
@@ -7435,6 +7436,8 @@ def test_machine_playback(page, name, control, guide, action):
         return
     assert not page.get_by_role("button", name="Play rotor startup").count()
     page.get_by_role("tab", name="Plot", exact=True).press("ArrowRight")
+    expect(page.get_by_role("tab", name="Measure", exact=True)).to_have_attribute("aria-selected", "true")
+    page.get_by_role("tab", name="Motion", exact=True).click()
     page.get_by_role("button", name="Play rotor startup", exact=True).click()
     page.wait_for_timeout(450)
     page.get_by_role("button", name="Pause rotor startup").click()
@@ -7912,3 +7915,47 @@ def test_parametric_design(*, page, tmp_path):
     panel.get_by_label("Design file").set_input_files(path)
     panel.get_by_text("1 solid · No repairs").wait_for(timeout=30000)
     assert panel.get_by_role("button", name="2 · Cylinder").count() == 1
+
+
+@pytest.mark.parametrize("volume", [False, True])
+def test_four_workspaces(page, volume):
+    page.set_default_timeout(45000)
+    query = "volume&example=Jet%20turbine%20rotor" if volume else "example=Current%20bottleneck"
+    page.goto(url.split("?")[0] + "?" + query)
+    nav = page.get_by_role("group", name="Workspace", exact=True)
+    nav.get_by_role("button", name="Build", exact=True).wait_for()
+    for width in (1024, 1440):
+        page.set_viewport_size({"width":width, "height":900})
+        assert nav.evaluate("el=>el.scrollWidth<=el.clientWidth+1 && el.scrollHeight<=el.clientHeight+1")
+    build = page.get_by_role("group", name="Build tools")
+    build.get_by_role("button", name="Materials").click()
+    page.locator('.studio-inspector[data-mode="Materials"]').wait_for()
+    build.get_by_role("button", name="Geometry").click()
+    nav.get_by_role("button", name="Physics", exact=True).click()
+    calculation = page.locator(".calculation").first
+    calculation.locator("summary").click()
+    assert calculation.locator(".calculation-formula").is_visible()
+    if volume:
+        shortcuts = page.get_by_role("group", name="Physics navigation")
+        shortcuts.get_by_role("button", name="Loads").click()
+        page.locator(".load-list").get_by_role("button", name="Gas thrust and torque").click()
+        page.locator('[data-field="surface-load"]:focus').wait_for()
+        shortcuts.get_by_role("button", name="Inputs").click()
+        page.locator(".engineering-inputs:focus").wait_for()
+        shortcuts.get_by_role("button", name="Model").click()
+        expect(page.get_by_label("Load model", exact=True)).to_be_in_viewport()
+    nav.get_by_role("button", name="Study", exact=True).click()
+    study = page.get_by_role("group", name="Study tools")
+    study.get_by_role("button", name="Mesh").click()
+    page.locator('.studio-inspector[data-mode="Mesh"]').wait_for()
+    study.get_by_role("button", name="Solver").click()
+    page.locator(".solve-sequence > summary").wait_for()
+
+
+def test_fixed_bimorph_load(page):
+    page.goto(url + "&example=Piezoelectric%20bimorph")
+    page.locator("[data-view=physics]").click()
+    page.get_by_role("group", name="Physics navigation").get_by_role("button", name="Loads").click()
+    page.locator(".load-list").get_by_role("button", name="Clamp").click()
+    clamp = page.locator('[data-field="Clamp"]:focus')
+    expect(clamp).to_contain_text("Fixed by the bimorph model")

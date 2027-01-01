@@ -54,11 +54,14 @@ export function VolumeAnalysis({ state }: { state: Props }) {
       shapeClock.seek(0);
     }else if(previewing)return shapeClock.play(1);
   },[shapeClock,previewing,cycling,playback.exporting,statorOnly]);
-  const preview=shapeClock && <ShapePreview clock={shapeClock} playing={previewing} disabled={playback.exporting}
+  const preview=shapeClock && <ShapePreview clock={shapeClock} playing={previewing} disabled={playback.exporting||statorOnly}
     play={value=>{state.cycle(false);setPreviewing(value)}}/>;
   const scale=amplification>1 && !trueScale ? numeric(amplification,3)+"×" : "True";
   const shape=timeline?"Recorded":run?.data.driveFrequency?"Harmonic":state.modalPlayback?"Mode shape":"Static";
   return <>
+    {deformation && !timeline && preview && <div className="viewport-preview" data-hidden-rotor={statorOnly}>
+      {preview}
+    </div>}
     {deformation && <ResultSlot name="playback">
       {rotor?.stator && <>
         <section className="component-view">
@@ -85,7 +88,7 @@ export function VolumeAnalysis({ state }: { state: Props }) {
             <button type="button" aria-pressed={!trueScale} onClick={()=>actual(false)}>{numeric(amplification,3)}×</button>
           </div>
         </div>}
-        {preview}
+        {preview&&<small>Shape scale affects the preview only. Measurements use the solved displacement.</small>}
       </fieldset>
       {run?.project.hardware && hasAssemblyScene(run.project.analysis) && !reference &&
         <Check label="Show surrounding assembly" value={state.assemblyContext} onChange={state.setAssemblyContext}
@@ -95,7 +98,6 @@ export function VolumeAnalysis({ state }: { state: Props }) {
     {deformation && !timeline && (rotor || state.modalPlayback || preview) &&
       <ResultSlot name="motion">
         {(rotor || state.modalPlayback) && <MotionPanel state={state} scale={scale} shape={shape}/>}
-        {!statorOnly && preview}
       </ResultSlot>}
     {viewing && run?.data.timeline && (timeline ?
       <Timeline playbackControls={deformation ? (playing,toggle)=><ResultSlot name="motion">

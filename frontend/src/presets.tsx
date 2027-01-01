@@ -156,7 +156,7 @@ export function Preset({
     <div hidden={!active} className={"workspace work2" + (left ? "" : " swapped")} data-physics="wave">
       <div className="studio-body">
         <div className="workflow">
-          <Modes mode={mode} go={go} solved={!!out} busy={busy}/>
+          <Modes mode={mode} reveal={next=>show(true,next)} go={go} solved={!!out} busy={busy}/>
           {actions && active && createPortal(<SolveAction id="solve" label="Solve" busy={busy}
             blocked={!model || !s.order}
             action={()=>{
@@ -172,7 +172,7 @@ export function Preset({
             }}/>, actions)}
         </div>
         <main className="float-host">
-          <StudioInspector panel="section-panel" mode={mode} open={open} toggle={()=>show(!open)}
+          <StudioInspector navigate={next=>{show(true,next);go(next)}} panel="section-panel" mode={mode} open={open} toggle={()=>show(!open)}
             left={left} busy={busy} count={triangles ? Number(triangles.replaceAll(",","")) : undefined}
             meshHint="Solve to build the mesh">
             <div className="model2 dock inspector-scroll" id={active ? "section-panel" : undefined}>

@@ -1,3 +1,6 @@
+import { inspectBoundary } from "./boundaryTools";
+import { physicsPlan } from "./physicsPlan";
+import { useState } from "react";
 import {thermalControls} from "./physicsRegistry";
 import {LibraryRows} from "./LibraryRows";
 import {domainKey} from "./workspaceLibrary";
@@ -28,6 +31,8 @@ export function VolumePhysics({ state }: { state: Props }) {
   const device = !p.equations && (p.physics==="solid" || p.physics==="fluid");
 
   const engineering = mode === "Physics" && device && !p.topology && !p.complianceLoad;
+  const [loads,showLoads]=useState(false);
+  const plan=engineering&&p.analysis ? physicsPlan(p) : null;
   const ports = p.portFaces ?? ["z_min","z_max"];
   return <>
     {mode==="Materials" && device && <DeviceMaterials p={p} edit={edit}/>}
@@ -35,6 +40,31 @@ export function VolumePhysics({ state }: { state: Props }) {
     {mode === "Physics" && !device && !p.equations && !wave && !scattering && (
       <PhysicsSections boundaries={boundaries} select={setEditingFaces} />
     )}
+    {plan&&<div className="physics-shortcuts">
+      <div className="workspace-sections" role="group" aria-label="Physics navigation">
+        <button type="button" onClick={event=>{
+          showLoads(false);
+          event.currentTarget.closest(".inspector-scroll")?.scrollTo(0,0);
+        }}>Model</button>
+        {plan.conditions.length>0&&<button type="button" aria-expanded={loads}
+          onClick={()=>showLoads(!loads)}>Loads · {plan.conditions.length}</button>}
+        <button type="button" onClick={event=>{
+          showLoads(false);
+          const description=event.currentTarget.closest(".inspector-scroll")?.querySelector<HTMLElement>(".engineering-inputs");
+          const group=description?.closest("details");
+          if(group) group.open=true;
+          description?.focus({preventScroll:true});
+          description?.scrollIntoView({block:"start"});
+        }}>Inputs</button>
+      </div>
+      {loads&&<div className="load-list">{plan.conditions.map((row,i)=>
+        <button type="button" key={i} onClick={event=>{
+          const host=event.currentTarget.closest(".work3");
+          showLoads(false);
+          requestAnimationFrame(()=>inspectBoundary(host,row.field??row.label));
+        }}>{row.label}<small>{row.target} · {row.value}</small></button>
+      )}</div>}
+    </div>}
     {mode === "Physics" && (
       <ModelEquations
         model={p}

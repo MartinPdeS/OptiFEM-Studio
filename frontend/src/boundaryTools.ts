@@ -1,3 +1,19 @@
+export function inspectBoundary(workspace:Element|null,field:string) {
+  const row = workspace?.querySelector<HTMLElement>(
+    '.studio-inspector[data-mode="Physics"] [data-field="' + CSS.escape(field) + '"]',
+  );
+  if (!row) return;
+  for (let parent = row.parentElement; parent && parent !== workspace; parent = parent.parentElement) {
+    if (parent instanceof HTMLDetailsElement) parent.open = true;
+  }
+  const input = row.querySelector<HTMLElement>("input:enabled") ??
+    row.querySelector<HTMLElement>("select:enabled,button[aria-pressed=true]") ??
+    row.querySelector<HTMLElement>("button:enabled");
+  if (!input && row.tabIndex<0) row.tabIndex = -1;
+  (input ?? row).focus({preventScroll:true});
+  row.scrollIntoView({block:"center",inline:"nearest"});
+}
+
 // A boundary can have several editable properties (for example inlet face and speed).
 // Keep the binding local to one workspace, including when two models are open.
 export function boundaryButton(label: string, field: string, open: () => void) {
@@ -13,19 +29,7 @@ export function boundaryButton(label: string, field: string, open: () => void) {
     const workspace = button.closest(".work2,.work3");
     open();
     requestAnimationFrame(() => {
-      const row = workspace?.querySelector<HTMLElement>(
-        '.studio-inspector[data-mode="Physics"] [data-field="' + CSS.escape(field) + '"]',
-      );
-      if (!row) return;
-      for (let parent = row.parentElement; parent && parent !== workspace; parent = parent.parentElement) {
-        if (parent instanceof HTMLDetailsElement) parent.open = true;
-      }
-      const input = row.querySelector<HTMLElement>("input:enabled") ??
-        row.querySelector<HTMLElement>("select:enabled,button[aria-pressed=true]") ??
-        row.querySelector<HTMLElement>("button:enabled");
-      if (!input) row.tabIndex = -1;
-      (input ?? row).focus({preventScroll:true});
-      row.scrollIntoView({block:"nearest",inline:"nearest"});
+      inspectBoundary(workspace,field);
     });
   };
   return button;

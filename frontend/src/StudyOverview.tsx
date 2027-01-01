@@ -1,3 +1,4 @@
+import {physicsPlan} from "./physicsPlan";
 import { SolverHistory } from "./SolverHistory";
 import { StatusIndicator } from "./StudioControls";
 import { solveTiming } from "./solver";
@@ -35,10 +36,19 @@ export function StudyOverview({model,preview,findings,metric,target,change,busy,
   const seconds = timing?.seconds ?? plan?.seconds ?? section?.opticalBudget?.seconds;
   const issue = findings.find(f=>f.severity==="Error") ?? findings.find(f=>f.severity==="Warning");
   const message = failure || plan?.warning || issue?.message || warnings[0];
+  const calculations=physicsPlan(model);
   const solved = !!preview?.fields?.length;
   const status = busy ? stage || "Computing…" : failure ? "Stopped" : message ? "Review" : solved ? "Results available" : count ? "Ready" : "Awaiting mesh";
   return <section className="study-overview" aria-label="Study overview">
     <header className="solver-heading"><strong>Solver plan</strong><span role="status">{status}</span></header>
+    {calculations.equations.length>0&&<details className="solve-sequence" open={!!model.analysis}>
+      <summary>What will run</summary>
+      <ol>{calculations.equations.map(({field,formula},i)=><li data-help={formula} key={i}>{field}</li>)}</ol>
+      {calculations.measurements.length>0&&<details>
+        <summary>Expected measurements · {calculations.measurements.length}</summary>
+        {calculations.measurements.map(({label,source})=><div key={label}>{label}{source&&<small> · {source}</small>}</div>)}
+      </details>}
+    </details>}
     {method && <div className="metric">{volume?.linearSolve ? "Method used" : "Planned method"}<b>{method}</b></div>}
     {!!metric && <div className="accuracy-plan">
       <strong>Refinement</strong>

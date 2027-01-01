@@ -397,3 +397,28 @@ body .studio-inspector .result-inspector>header {display:block;height:auto;flex:
 .result-coupling .play-coupling ~ small {display:block;margin:4px 0}
 #root .plot-inspector .scene-section>fieldset.visual-controls {margin:0;border:0}
 #root .plot-inspector .plot-field select:disabled {color:var(--mute);cursor:not-allowed}
+#root .result-inspector [role=tablist] {align-items:stretch;gap:3px;margin:12px 0}
+#root .result-inspector [role=tablist] button {
+  display:flex;align-items:center;justify-content:center;min-height:32px;border:0;border-radius:6px;padding:5px 3px;
+}
+#root .result-inspector [role=tablist] button:is([data-tool=Motion],[data-tool=Export]) {flex:0 0 30px}
+#root .result-inspector [role=tablist] button[aria-selected=true] {background:var(--tint);color:var(--accent)}
+#root .result-inspector .shape-controls small {line-height:1.55;color:var(--mute)}
+.viewport-preview {display:none}
+.float-host:has(.plot-inspector:not([hidden]),[data-tool=Motion][aria-selected=true]) .viewport-preview {
+  display:block;position:absolute;z-index:4;bottom:67px;left:var(--center);transform:translateX(-50%);
+  width:min(520px,calc(100% - var(--reserve) - 30px));container-type:inline-size;
+  background:var(--panel);border:1px solid var(--line);border-radius:10px;box-shadow:0 5px 15px #0003;
+}
+.float-host:has([data-tool=Motion][aria-selected=true]) .viewport-preview[data-hidden-rotor=true] {display:none}
+.viewport-preview .shape-preview {display:flex;align-items:center;padding:9px 12px;gap:12px;font-size:12px;color:var(--ink)}
+.viewport-preview .shape-preview small,.viewport-preview .motion-heading strong {display:none}
+.viewport-preview .shape-preview input {min-width:0;flex:1;order:2}
+.viewport-preview .motion-heading {order:3;min-width:38px;justify-content:end}
+.viewport-preview .deformation-controls {margin:0;white-space:nowrap;display:flex;gap:5px}
+.viewport-preview .deformation-controls button {height:32px;display:flex;align-items:center;gap:6px;padding:5px 10px}
+@container (max-width:380px) {
+  .viewport-preview .shape-preview {flex-wrap:wrap;gap:6px}
+  .viewport-preview .shape-preview input {flex-basis:100%}
+  .viewport-preview .motion-heading {order:1;margin-left:auto}
+}

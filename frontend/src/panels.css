@@ -288,3 +288,9 @@
 /* A compact two-line camera bar must clear the section plane controls. */
 .work3 .studio-mesh-row {anchor-name:--mesh-camera}
 .work3 .studio-mesh-section {top:calc(anchor(--mesh-camera bottom, 74px) + 6px)}
+/* A linked section has its own probe coordinates. Reserve the actual height of
+   the scale and open drawers so every sample stays reachable. */
+.float-host > .v-center > .v-canvas:has(.cut-map) {
+  position:relative;
+  margin-right:calc(-1 * var(--reserve));
+}

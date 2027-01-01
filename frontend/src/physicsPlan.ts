@@ -20,7 +20,7 @@ export function physicsPlan(model: Project | Volume, meshId?: string) {
   const title = spec?.title ?? (model.equations ? "Custom equations" :
     model.format === 3 ? physics[model.physics] :
     channel ? "Fluid flow" : "Planar fields");
-  const conditions: { label: string; target: string; value: string }[] = [];
+  const conditions: { label: string; target: string; value: string; field?: string }[] = [];
   if (model.format === 2 && !analysis && !model.equations && !model.flow) {
     for (const field of ["electric", "heat"] as const) {
       const heat = field === "heat";
@@ -58,14 +58,14 @@ export function physicsPlan(model: Project | Volume, meshId?: string) {
     if (model.physics === "solid" && model.solid) {
       const solid = model.solid;
       if (model.thermalLoad) {
-        conditions.push({label:"Thermal anchor",target:domain?.faces[solid.clamp] ?? planes[solid.clamp as keyof typeof planes],value:model.thermalLoad.reference+" K"});
+        conditions.push({label:"Thermal anchor",field:"Reference temperature",target:domain?.faces[solid.clamp] ?? planes[solid.clamp as keyof typeof planes],value:model.thermalLoad.reference+" K"});
         conditions.push({label:"Heat generation",target:"Whole solid",value:formatQuantity(model.thermalLoad.power,"W/m³",6)});
       }
       const names: Record<string, string | undefined> = domain?.faces ?? planes;
       conditions.push({label: "Clamp", target: names[solid.clamp] ?? solid.clamp, value: "Fixed"});
       if (spec && "surfaceLoad" in spec) {
         const target = domain && gasOptions(analysis) ? "Blade surfaces" : names[solid.face] ?? solid.face;
-        conditions.push({label: spec.surfaceLoad, target, value: "From drive"});
+        conditions.push({label: spec.surfaceLoad, field: domain ? "surface-load" : "Loaded face", target, value: "From drive"});
       } else if (!analysis && !solid.drive && solid.acceleration === undefined) {
         conditions.push({label: "Traction", target: names[solid.face] ?? solid.face, value: solid.traction + " MPa"});
       }

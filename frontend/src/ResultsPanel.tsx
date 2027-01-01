@@ -1,9 +1,10 @@
+import {Download, Film} from "lucide-react";
 import {Dock, type Slot, type Targets} from "./resultsDock";
 import {useContext, useId, useState, type ReactNode} from "react";
 import {createPortal} from "react-dom";
 import "./resultsPanel.css";
 
-const allTabs = ["Plot","Motion","Measure","Compare","Export"] as const;
+const allTabs = ["Plot","Measure","Compare","Motion","Export"] as const;
 type Tab = typeof allTabs[number];
 
 // The renderer owns live controls such as the wavefield histogram. Mount
@@ -41,7 +42,7 @@ export function ResultsPanel({children,run,onMotion}:{children:ReactNode;run?:nu
     <header>
       <div className="results-caption"><strong>Results</strong>{run!==undefined && <span>Run {run}</span>}</div>
       <div role="tablist" aria-label="Results tools">
-        {tabs.map((name,i)=><button type="button" key={name} id={id+name} role="tab" aria-selected={tab===name}
+        {tabs.map((name,i)=><button type="button" key={name} id={id+name} role="tab" aria-label={name} title={name} data-tool={name} aria-selected={tab===name}
           aria-controls={id+name+"Panel"} tabIndex={tab===name?0:-1}
           onClick={()=>choose(name)} onKeyDown={e=>{
             const next=({ArrowRight:(i+1)%tabs.length,ArrowLeft:(i+tabs.length-1)%tabs.length,Home:0,End:tabs.length-1} as Record<string,number>)[e.key];
@@ -49,7 +50,7 @@ export function ResultsPanel({children,run,onMotion}:{children:ReactNode;run?:nu
             e.preventDefault();
             choose(tabs[next]);
             document.getElementById(id+tabs[next])?.focus();
-          }}>{name}</button>)}
+          }}>{name==="Motion"?<Film size={16}/>:name==="Export"?<Download size={16}/>:name}</button>)}
       </div>
     </header>
     {tabs.map(name=><div role="tabpanel" className={name==="Plot"?"plot-inspector":undefined} key={name} aria-labelledby={id+name} id={id+name+"Panel"} hidden={tab!==name}>
