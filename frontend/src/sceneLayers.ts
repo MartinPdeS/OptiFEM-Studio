@@ -81,13 +81,13 @@ export function compose(view: View, domain: Vec, config: Composition, stator?: T
   const primary = objects.flatMap((item) => {
     const m = item.material;
     return m instanceof T.ShaderMaterial && m.uniforms.surfaceAlpha && !m.userData.volume
-      ? [{ m, alpha: m.uniforms.surfaceAlpha.value }]
+      ? [{ m, alpha: m.uniforms.surfaceAlpha.value, weighted: !!item.geometry.getAttribute("weight") }]
       : [];
   });
   const setAlpha = (alpha: number) => {
-    for (const { m, alpha: base } of primary) {
+    for (const { m, alpha: base, weighted } of primary) {
       m.uniforms.surfaceAlpha.value = base * alpha;
-      m.transparent = base * alpha < 1;
+      m.transparent = base * alpha < 1 || weighted;
       m.depthWrite = !m.transparent;
     }
   };
@@ -143,6 +143,43 @@ export function compose(view: View, domain: Vec, config: Composition, stator?: T
       shape.setAttribute("position", new T.Float32BufferAttribute(segments, 3));
       added.add(new T.LineSegments(shape, new T.LineBasicMaterial({ color: 0xffae56 })));
     }
+  }
+  if (v.stress !== "Off" && result.principalMPa && !config.rotating && !result.timeline) {
+    const samples = result.principalMPa;
+    const peak = samples.reduce((m, r) => Math.max(m, Math.abs(r[1]), Math.abs(r[3])), 0);
+    const glyphs = new T.InstancedMesh(
+      new T.CylinderGeometry(1, 1, 1, 8),
+      new T.MeshBasicMaterial({ transparent: true, opacity: 0.94, depthTest: false }),
+      samples.length * 3,
+    );
+    const marker = new T.Object3D(),
+      up = new T.Vector3(0, 1, 0);
+    let used = 0;
+    for (const row of samples) {
+      const nodes = result.cells[row[0]];
+      if (!nodes || row.length !== 13) continue;
+      marker.position.set(0, 0, 0);
+      for (const node of nodes) marker.position.addScaledVector(new T.Vector3(...result.points[node]), 0.25);
+      for (let i = 0; i < 3; i++) {
+        const value = row[i + 1];
+        if (v.stress !== "All" && v.stress !== String(i + 1)) continue;
+        // A repeated eigenvalue has no unique principal direction.
+        if (
+          !peak ||
+          Math.abs(value) < peak * 0.002 ||
+          [1, 2, 3].some((j) => j !== i + 1 && Math.abs(value - row[j]) < peak * 1e-7)
+        )
+          continue;
+        marker.quaternion.setFromUnitVectors(up, new T.Vector3().fromArray(row, 4 + i * 3).normalize());
+        marker.scale.set(span * 0.001, (span * 0.085 * Math.abs(value)) / peak, span * 0.001);
+        marker.updateMatrix();
+        glyphs.setMatrixAt(used, marker.matrix);
+        glyphs.setColorAt(used++, new T.Color(value > 0 ? 0xff653f : 0x42b9ff));
+      }
+    }
+    glyphs.count = used;
+    glyphs.renderOrder = 12;
+    added.add(glyphs);
   }
   if (v.cores) {
     velocityFields(result);

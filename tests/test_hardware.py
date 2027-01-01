@@ -297,6 +297,9 @@ def test_axial_turbine_operating_points():
         solve=True,
     )
     assert locked["rotor"]["torque"] == pytest.approx(free["stall"])
+    assert result["metricSources"]["Rotor speed (rpm)"] == "Shaft balance"
+    assert locked["metricSources"]["Rotor speed (rpm)"] == "Prescribed"
+    assert locked["metricSources"]["Rotor inlet swirl (m/s)"] == "Stator FEM"
     assert locked["rotor"]["power"] == 0
     assert "timeConstant" not in locked["rotor"]
     assert dict(locked["metrics"])["Peak displacement (nm)"] < dict(result["metrics"])["Peak displacement (nm)"]
@@ -389,3 +392,74 @@ def test_motor_load_and_stall(load):
     assert shaft["startingTorque"] == pytest.approx(max(0, torque - load))
     assert shaft["timeConstant"] == pytest.approx(shaft["inertia"] / options["motorDrag"])
     assert shaft["rpm"] * np.pi / 30 == pytest.approx(shaft["startingTorque"] / options["motorDrag"])
+
+
+@pytest.mark.parametrize("design,source", [
+    ("voicecoil", "coilAmps"), ("tunedtower", "groundAccel"), ("facemirror", "piezoVoltage"),
+    ("chargepad", "primaryAmps"), ("recuperator", "benchTorque"), ("fluxgear", "loadAngle"),
+])
+def test_assembly_drives(design, source):
+    """Check zero excitation, power balances and the quantities used for motion."""
+    from copy import deepcopy
+
+    model = deepcopy(models[design])
+    options = model["analysis"]["options"]
+    result = calculate(project=model, solve=True)
+    metrics = dict(result["metrics"])
+    assert metrics["Peak displacement (nm)"] > 0
+    if design == "recuperator":
+        speed = result["rotor"]["rpm"] * np.pi / 30
+        assert options["benchTorque"] * speed == pytest.approx(
+            metrics["Recovered power (W)"] + metrics["Generator loss (W)"] + options["bearingDrag"] * speed**2
+        )
+    elif design == "fluxgear":
+        assert metrics["Input speed (rpm)"] == pytest.approx(-4 * result["rotor"]["rpm"])
+        assert metrics["Output power (W)"] == pytest.approx(
+            metrics["Output torque (N·m)"] * metrics["Rotor speed (rpm)"] * np.pi / 30
+        )
+    elif design == "chargepad":
+        assert metrics["Link efficiency (%)"] == pytest.approx(
+            100 * metrics["Delivered power (W)"] / (metrics["Delivered power (W)"] + metrics["Copper loss (W)"])
+        )
+        assert metrics["Clamp reaction (N)"] == pytest.approx(abs(metrics["Mean axial force (N)"]))
+    elif design == "facemirror":
+        assert metrics["Reflected wavefront PV (nm)"] == pytest.approx(
+            options["lightNm"] * metrics["Wavefront PV (waves)"]
+        )
+    elif design == "tunedtower":
+        assert metrics["Roof amplitude (mm)"] < metrics["Bare roof amplitude (mm)"]
+        roof, real, imag = result["assemblyResponse"]
+        assert np.hypot(real - roof, imag) == pytest.approx(1000 * metrics["Damper stroke (mm)"])
+        options["massRatio"] = 0
+        bare = dict(calculate(project=model, solve=True)["metrics"])
+        assert bare["Roof amplitude (mm)"] == pytest.approx(metrics["Bare roof amplitude (mm)"])
+    else:
+        assert result["driveFrequency"] == options["excitationHz"]
+        assert result["assemblyResponse"][0] == pytest.approx(metrics["Coil stroke (µm)"])
+        assert metrics["Coil force (N)"] == pytest.approx(options["forceFactor"] * options[source])
+    options[source] = 0
+    idle = calculate(project=model, solve=True)
+    assert idle.get("rotor", {}).get("rpm", 0) == 0
+    assert "driveFrequency" not in idle
+    assert not np.any(idle["displacementNm"])
+
+
+@pytest.mark.parametrize("level", [8, 10, 13, 17, 22])
+def test_chargepad_boundaries(level):
+    """Check that the support and winding follow the intended CAD rings."""
+    from OptiFEM import FunctionSpace
+
+    with np.load(root / "optifem_studio" / "assets" / f"chargepad-{level}.npz") as data:
+        mesh = FunctionSpace(points=data["points"], cells=data["cells"])
+        faces = mesh.points[mesh.boundary_facets] * 1000
+        fixed, driven = data["patch_y_min"], data["patch_z_min"]
+        assert not (fixed & driven).any()
+        assert np.allclose(faces[driven, :, 2], -4)
+        # Uniform refinement bisects the chords of the circular boundary.
+        radii = np.linalg.norm(faces[:, :, :2], axis=2)
+        assert radii[fixed].min() > 76.8
+        assert radii[driven].min() > 21.7
+        assert radii[driven].max() <= 62.0001
+        areas = mesh.boundary_measures * 1e6
+        assert areas[fixed].sum() == pytest.approx(np.pi * (2 * (80**2 - 77**2) + 2 * 80 * 8), rel=0.01)
+        assert areas[driven].sum() == pytest.approx(np.pi * (62**2 - 22**2), rel=0.01)

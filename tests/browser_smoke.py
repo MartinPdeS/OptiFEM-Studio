@@ -50,7 +50,7 @@ def test_hardware_collection(page):
     topics = page.get_by_role("complementary", name="Filter by physics")
     topics.get_by_text("Engineering CAD", exact=False).click()
     cards = page.locator(".home-grid button.model:not(.experiment-card)")
-    assert cards.count() == 10
+    assert cards.count() == 26
     preview = page.get_by_role("group", name="Example preview")
     assert preview.get_by_role("button", name="Geometry").get_attribute("aria-pressed") == "true"
     preview.get_by_role("button", name="Solution").click()
@@ -59,8 +59,8 @@ def test_hardware_collection(page):
     page.reload()
     cards.get_by_text("Cutaway turbofan engine", exact=True).wait_for()
     topics.get_by_text("Real-world engineering").click()
-    assert cards.count() == 18
-    assert page.locator(".home-grid .study-card").count() == 8
+    assert cards.count() == 34
+    assert page.locator(".home-grid .attached-study").count() == 17
     assert "gallery=hardware" in page.url
     page.reload()
     cards.get_by_text("Ada robotic hand", exact=True).click()
@@ -1295,7 +1295,7 @@ def test_guided_workspace(*, page):
     """Start from the gallery, draw in each editor and inspect a solved field."""
     page.goto(url.split("?")[0])
     page.get_by_label("Search examples").fill("unmatched")
-    page.get_by_role("button", name="First simulations").click()
+    page.get_by_role("button", name="Learn", exact=True).click()
     assert page.locator(".home-grid > .example-entry").count() == 6
     page.get_by_role("button", name="New 2D drawing").click()
     page.locator(".first-region button").first.click()
@@ -1332,6 +1332,47 @@ def test_guided_workspace(*, page):
     search.clear()
     assert fields.count() > 5
     assert page.locator(".field-list [aria-pressed=true]").inner_text().startswith("Liquid fraction")
+
+
+def test_gallery_collections(page):
+    """Keep every model reachable, including variants with their own studies and favorites."""
+    page.goto(url.split("?")[0])
+    page.emulate_media(reduced_motion="reduce")
+    nav = page.get_by_role("group", name="Example collections")
+    cards = page.locator(".home-grid button.model")
+    assert cards.count() == 12
+    assert page.locator(".home-grid .model-scope").count() == 12
+    assert page.locator(".home-grid .preview-check").count() == 12
+    nav.get_by_text("Learn").click()
+    assert cards.count() == 6
+    nav.get_by_text("Benchmarks").click()
+    assert cards.count() == page.locator(".home-grid .benchmark-link").count() > 0
+    nav.get_by_text("Engineering").click()
+    assert page.get_by_label("Turbine systems", exact=True).count() == 1
+    nav.get_by_text("All examples").click()
+    page.reload()
+    catalog = json.loads((Path(__file__).parents[1] / "frontend/src/generated-examples.json").read_text())
+    names = page.locator(".home-grid .example-entry").evaluate_all("""cards => cards.flatMap(card =>
+        card.querySelector("select") ? [...card.querySelectorAll("option")].map(o => o.value)
+        : [card.querySelector("strong").textContent.trim()])""")
+    assert sorted(names) == sorted(set(catalog) - {"Blank volume"})
+    assert page.locator(".model-family").count() == 11
+    family = page.locator(".example-entry").filter(has=page.get_by_label("Turbine systems", exact=True))
+    family.locator("select").select_option("Jet turbine rotor")
+    src = family.locator("img").get_attribute("src")
+    assert not family.locator(".attached-study").count()
+    family.locator("select").select_option("Cooled turbine airfoil")
+    assert family.locator("img").get_attribute("src") != src
+    family.get_by_role("button", name="Favorite Cooled turbine airfoil").click()
+    page.get_by_role("button", name="Favorites", exact=False).first.click()
+    assert cards.count() == 1
+    assert cards.locator("strong").inner_text() == "Cooled turbine airfoil"
+    nav.get_by_text("Highlights").click()
+    page.get_by_label("Search examples").fill("EV traction motor")
+    study = page.locator(".home-grid .attached-study").first
+    link = study.get_attribute("href")
+    study.click()
+    assert page.url.endswith(link)
 
 
 def test_field_engineering_gallery(*, page):
@@ -1477,7 +1518,7 @@ def test_home(*, page):
     topics.get_by_role("button", name="Metamaterials").click()
     assert int(topics.get_by_text("Metamaterials").locator("span").inner_text()) == page.locator(".home-grid .model").count()
     assert page.locator(".home-grid button.model:not(.experiment-card)").count() == 7
-    assert page.locator('.home-grid .study-card[href="/?study=cloak-design"]').count() == 1
+    assert page.locator('.home-grid .attached-study[href="/?study=cloak-design"]').count() == 1
     assert not page.locator(".experiment-card").count()
     search.fill("ring")
     page.get_by_text("Split-ring metamaterial", exact=True).wait_for()
@@ -1485,8 +1526,8 @@ def test_home(*, page):
     page.get_by_role("button", name="Pause previews").click()
     assert picture.evaluate("""async img => {
         await img.decode();
-        return img.src.includes("thumbnail.webp") && img.naturalWidth <= 540 && img.naturalHeight <= 330 &&
-            (img.naturalWidth === 540 || img.naturalHeight === 330);
+        return img.src.includes("split-ring-metamaterial-thumbnail.webp") &&
+            !img.dataset.motion && img.naturalWidth >= img.clientWidth && img.naturalHeight >= img.clientHeight;
     }""")
     page.get_by_role("button", name="Animate previews").click()
     topics.get_by_role("button", name="All physics").click()
@@ -2917,7 +2958,7 @@ def test_turbofan_films_and_expansion(page):
     page.locator('[data-result-field="Temperature"]').wait_for(timeout=90000)
     page.get_by_role("button", name="Deformation", exact=True).click()
     page.locator(".shape-controls").get_by_text("Static", exact=True).wait_for()
-    assert not page.get_by_role("button", name="Play deformation").count()
+    page.get_by_role("button", name="Play deformation").wait_for()
 
 
 def test_violin_solver_modes(page):
@@ -3175,7 +3216,7 @@ def test_compression_preview(page, name, scale):
     page.get_by_role("button", name="True scale", exact=True).click()
     assert factor.is_visible()
     page.locator(".shape-controls").get_by_text("Static", exact=True).wait_for()
-    assert not page.get_by_role("button", name="Play deformation").count()
+    page.get_by_role("button", name="Play deformation").wait_for()
     export = page.get_by_role("tab", name="Export", exact=True)
     assert not page.get_by_role("button", name="Camera path").count()
     export.click()
@@ -3216,11 +3257,11 @@ def test_volume_physics(*, page):
     page.get_by_text("Thermal expansion", exact=True).click()
     page.locator(".bar .primary").click()
     page.locator("[data-view=result][aria-pressed=true]").wait_for(timeout=30000)
-    # Enabling thermal expansion supersedes the example's temperature surface.
-    assert page.get_by_role("button", name="Deformation", exact=True).get_attribute("aria-pressed") == "true"
+    # Thermal studies open on the temperature surface even with expansion enabled.
+    assert page.get_by_role("button", name="Surface", exact=True).get_attribute("aria-pressed") == "true"
     page.get_by_role("button", name="Deformation", exact=True).click()
     page.locator(".shape-controls").get_by_text("Static", exact=True).wait_for()
-    assert not page.get_by_role("button", name="Play deformation").count()
+    page.get_by_role("button", name="Play deformation").wait_for()
     page.goto(url + "&example=Twin%20bead%20capacitor")
     page.locator(".studio-navigation [data-view=physics]").click()
     labels = page.locator(".cad-contact")
@@ -6300,7 +6341,7 @@ def test_optional_camera(page):
         if page.locator(".studio-view-pin").count() == 3:
             break
     assert "∠ABC" in page.locator(".studio-view-pin").last.inner_text()
-    page.keyboard.press("Shift+v")
+    page.locator(".viewport-tools").get_by_role("button", name="Export", exact=True).click()
     with page.expect_download() as coordinates:
         page.get_by_text("Export probe coordinates", exact=True).click()
     rows = coordinates.value.path().read_text().splitlines()
@@ -7081,12 +7122,26 @@ def test_jet_rotor(page):
     page.locator("[data-view=physics]").click()
     loading = page.get_by_label("Load model", exact=True)
     assert loading.input_value() == "axialStage"
-    page.get_by_role("button", name="Prescribed speed", exact=True).click()
-    page.get_by_label("Shaft speed", exact=True).wait_for()
+    prescribed = page.get_by_role("button", name="Prescribed speed", exact=True)
+    help_text = page.locator("footer.studio-footer:visible .context-help")
+    prescribed.hover()
+    help_text.get_by_text("It skips startup", exact=False).wait_for()
+    prescribed.click()
+    speed = page.get_by_label("Shaft speed", exact=True)
+    speed.focus()
+    help_text.get_by_text("0 to 60000 rpm", exact=False).wait_for()
+    assert "centrifugal" in help_text.inner_text()
+    assert "0 to 60000 rpm" in speed.get_attribute("aria-description")
+    assert help_text.locator('[role="status"] span').evaluate("el => el.scrollHeight <= el.clientHeight")
+    density = page.get_by_label("Rotor density", exact=True)
+    density.hover()
+    help_text.get_by_text("0.001 to 30 Mg/m³", exact=False).wait_for(timeout=4000)
     assert not page.get_by_label("Shaft drag", exact=True).count()
     page.get_by_role("button", name="Gas driven", exact=True).click()
     page.get_by_label("Shaft drag", exact=True).wait_for()
     vane = page.get_by_label("Vane exit angle", exact=True)
+    vane.hover()
+    help_text.get_by_text("0 to 60 °", exact=False).wait_for()
     exit_speed = page.get_by_label("Axial exit speed", exact=True)
     exit_speed.fill("130")
     exit_speed.press("Enter")
@@ -7098,12 +7153,13 @@ def test_jet_rotor(page):
     page.get_by_text("Stator", exact=True).click()
     page.get_by_role("tab", name="Motion", exact=True).click()
     page.get_by_role("button", name="Play airflow").wait_for()
+    assert not page.get_by_role("button", name="Play deformation").count()
     page.get_by_role("tab", name="Plot", exact=True).click()
     page.get_by_text("Rotor", exact=True).click()
     page.get_by_text("Stage", exact=True).click()
-    airflow = page.get_by_role("checkbox", name="Airflow", exact=True)
+    airflow = page.get_by_role("checkbox", name="Stator streamlines", exact=True)
     assert airflow.is_checked()
-    page.get_by_text("Inlet 165 m/s", exact=False).first.wait_for()
+    page.get_by_text("Rotor inlet swirl ·", exact=False).first.wait_for()
     canvas = page.locator(".v-canvas canvas").first
     visible = canvas.evaluate("element => element.toDataURL()")
     airflow.uncheck()
@@ -7125,6 +7181,16 @@ def test_jet_rotor(page):
     page.get_by_role("tab", name="Motion", exact=True).click()
     assert not page.get_by_role("button", name="Play airflow").count()
     fixed = canvas.evaluate("c => c.toDataURL()")
+    angle = page.get_by_label("Inspect angle", exact=True)
+    orientation = angle.input_value()
+    page.get_by_role("button", name="Play deformation").click()
+    page.wait_for_function(
+        "fixed => document.querySelector('.v-canvas canvas').toDataURL() !== fixed", arg=fixed, timeout=10000,
+    )
+    page.get_by_role("button", name="Pause deformation").click()
+    assert angle.input_value() == orientation
+    page.get_by_role("button", name="Reset deformation").click()
+    assert canvas.evaluate("c => c.toDataURL()") == fixed
     page.get_by_role("tab", name="Plot", exact=True).click()
     airflow.check()
     page.get_by_role("tab", name="Motion", exact=True).click()
@@ -7133,7 +7199,6 @@ def test_jet_rotor(page):
     airflow.uncheck()
     page.get_by_role("tab", name="Motion", exact=True).click()
     assert canvas.evaluate("c => c.toDataURL()") == fixed
-    angle = page.get_by_label("Inspect angle", exact=True)
     angle.fill("27")
     angle.press("Enter")
     adjusted = canvas.evaluate("c => c.toDataURL()")
@@ -7144,14 +7209,6 @@ def test_jet_rotor(page):
     page.get_by_role("button", name="Reset motion").click()
     page.get_by_role("tab", name="Plot", exact=True).click()
     airflow.check()
-    room = page.get_by_role("checkbox", name="Turbine room", exact=True)
-    room.check()
-    page.get_by_text("Illustrative test cell", exact=False).wait_for()
-    room_view = canvas.evaluate("element => element.toDataURL()")
-    assert room_view != visible
-    airflow.uncheck()
-    assert canvas.evaluate("element => element.toDataURL()") != room_view
-    airflow.check()
     page.get_by_role("tab", name="Motion", exact=True).click()
     page.get_by_role("img", name="Rotor speed from rest over five time constants").wait_for()
     page.get_by_role("button", name="Play rotor").click()
@@ -7161,7 +7218,6 @@ def test_jet_rotor(page):
     page.get_by_role("button", name="Pause rotor startup").click()
     page.get_by_role("button", name="Reset motion").click()
     page.get_by_role("tab", name="Plot", exact=True).click()
-    room.uncheck()
     assert canvas.evaluate("element => element.toDataURL()") == visible
 
 
@@ -7169,10 +7225,9 @@ def test_jet_rotor(page):
     panel = page.locator(".visual-panel")
     panel.get_by_label("Flow display", exact=True).select_option("Particles")
     panel.get_by_label("Scene preset", exact=True).select_option("Cinematic")
-    assert not page.get_by_label("Turbine room", exact=True).is_checked()
     assert not panel.get_by_label("Test environment", exact=True).count()
     panel.get_by_label("Seed rings", exact=True).select_option("Outer")
-    panel.get_by_label("Gas paths", exact=True).select_option("Inlet")
+    assert not panel.get_by_label("Gas paths", exact=True).count()
     panel.get_by_text("Set 0 s", exact=True).click()
     panel.get_by_label("Primary opacity", exact=True).fill("0.4")
     panel.get_by_text("Set 3 s", exact=True).click()
@@ -7193,7 +7248,7 @@ def test_visual_layer_composition(page):
     page.locator('[data-result-field="Speed"]').wait_for(timeout=90000)
     page.get_by_role("button", name="Streamlines", exact=True).click()
     panel = page.locator(".visual-panel")
-    panel.locator("summary").click()
+    panel.locator("summary").first.click()
     for style in ["Particles", "Ribbons", "Smoke", "Arrows"]:
         panel.get_by_label("Flow display", exact=True).select_option(style)
         page.locator(f'.flow-scene[data-transport="{style}"]').wait_for()
@@ -7205,7 +7260,7 @@ def test_visual_layer_composition(page):
     assert panel.get_by_label("Flow display", exact=True).input_value() == "Arrows"
     page.get_by_role("button", name="Surface", exact=True).click()
     if not panel.evaluate("element => element.open"):
-        panel.locator("summary").click()
+        panel.locator("summary").first.click()
     panel.get_by_label("Primary opacity", exact=True).fill("0.2")
     panel.get_by_text("+ Add field layer", exact=True).click()
     panel.get_by_label("Overlay field", exact=True).select_option("Q criterion")
@@ -7252,7 +7307,7 @@ def test_jet_rotor_from_standard_solid(page):
     page.locator('[data-result-field="Displacement"]').wait_for(timeout=90000)
     page.get_by_role("tab", name="Motion", exact=True).click()
     page.get_by_role("button", name="Play rotor").wait_for()
-    assert not page.get_by_role("checkbox", name="Airflow", exact=True).count()
+    assert not page.get_by_role("checkbox", name="Stator streamlines", exact=True).count()
 
 
 def test_geometry_motion(page):
@@ -7278,13 +7333,24 @@ def test_machine_playback(page, name, control, guide, action):
     page.locator('[data-result-field="Displacement"]').wait_for(timeout=90000)
     canvas = page.locator(".v-canvas canvas").first
     initial = canvas.evaluate("c => c.toDataURL()")
-    toggle = page.get_by_role("checkbox", name=guide, exact=True)
-    toggle.uncheck()
+    assert not page.get_by_role("checkbox", name=guide, exact=True).count()
+    page.get_by_role("tab", name="Measure", exact=True).click()
+    page.locator(".measurement-source").filter(has_text="Structural FEM").first.wait_for(timeout=5000)
+    page.get_by_role("tab", name="Plot", exact=True).click()
+    page.get_by_role("button", name="Play deformation").click()
+    page.wait_for_function(
+        "before => document.querySelector('.v-canvas canvas').toDataURL() !== before", arg=initial, timeout=10000,
+    )
+    page.get_by_role("button", name="Pause deformation").click()
+    paused = canvas.evaluate("c => c.toDataURL()")
+    page.wait_for_timeout(200)
+    assert canvas.evaluate("c => c.toDataURL()") == paused
+    page.get_by_role("slider", name="Displayed deformation percentage").press("Home")
     assert canvas.evaluate("c => c.toDataURL()") != initial
-    toggle.check()
+    page.get_by_role("button", name="Reset deformation").click()
+    assert canvas.evaluate("c => c.toDataURL()") == initial
     if action == "deformation":
         page.locator(".shape-controls").get_by_text("Static", exact=True).wait_for()
-        assert not page.get_by_role("button", name="Play deformation").count()
         return
     assert not page.get_by_role("button", name="Play rotor startup").count()
     page.get_by_role("tab", name="Plot", exact=True).press("ArrowRight")
@@ -7353,3 +7419,205 @@ def test_layer_switch(page, volume):
     assert not row.locator("svg:visible").count()
     row.locator("span").click()
     assert switch.is_checked() == initial
+
+
+def test_body_views_and_dashboard(page, errors):
+    """Style solved parts, reuse settings, compare linked views and design a graph."""
+    page.on("console", lambda msg: errors.append(msg.text) if "Shader Error" in msg.text else None)
+    page.goto(url + "&example=Thermal%20vias")
+    page.locator(".bar .primary").click()
+    page.locator('[data-result-field="Temperature"]').wait_for(timeout=90000)
+    panel = page.locator(".visual-panel")
+    panel.locator("summary").first.click()
+    panel.get_by_text("Body materials", exact=False).click()
+    canvas = page.locator(".scene-view canvas").first
+    before = canvas.screenshot()
+    finish = panel.get_by_label("Heater finish", exact=True)
+    finish.select_option("Copper")
+    assert before != canvas.screenshot()
+    panel.get_by_text("Opacity expression", exact=True).click()
+    formula = panel.get_by_label("Opacity formula")
+    formula.fill("1")
+    panel.get_by_text("Apply opacity", exact=True).click()
+    panel.get_by_text("Opacity needs a varying field.").wait_for()
+    formula.fill("f1")
+    panel.get_by_text("Apply opacity", exact=True).click()
+    panel.get_by_text("normalized per frame", exact=False).wait_for()
+    panel.get_by_text("View templates", exact=False).click()
+    panel.get_by_label("Template name").fill("Thermal comparison")
+    panel.get_by_text("Save template", exact=True).click()
+    finish.select_option("Hidden")
+    panel.get_by_text("Apply template", exact=True).click()
+    assert finish.input_value() == "Copper"
+    panel.get_by_text("Expression layer", exact=True).click()
+    panel.get_by_label("Layer formula").fill("f1-min(f1)")
+    panel.get_by_text("Add expression", exact=True).click()
+    panel.get_by_text("Slice · f1-min(f1)", exact=True).wait_for()
+    panel.get_by_label("Representation", exact=True).select_option("Surface")
+    panel.get_by_label("Layer region").select_option(label="Via 1")
+    assert panel.get_by_label("Layer region").input_value() != "All"
+    panel.get_by_text("Open field dashboard").click()
+    board = page.get_by_role("dialog", name="Field dashboard")
+    board.get_by_text("Add view").click()
+    board.get_by_text("Add view").click()
+    board.locator("canvas").nth(3).wait_for()
+    assert board.locator("canvas").count() == 4
+    board.get_by_label("Section position").fill("0.6")
+    assert board.evaluate("el=>el.scrollWidth<=el.clientWidth+1")
+    board.get_by_text("Design graph").click()
+    page.get_by_role("dialog", name="Scientific Plot").wait_for()
+    page.keyboard.press("Escape")
+    page.set_viewport_size({"width": 390, "height": 844})
+    assert board.evaluate("el=>el.scrollWidth<=el.clientWidth+1")
+    board.get_by_text("Close dashboard").click()
+    assert canvas.is_visible()
+
+
+def test_stress_glyphs(page):
+    """Draw the sampled stress eigenvectors in the reference configuration."""
+    page.goto(url + "&example=Compression%20twist%20coupling")
+    page.locator(".bar .primary").click()
+    page.locator('[data-result-field="Displacement"]').wait_for(timeout=90000)
+    page.get_by_role("button", name="Surface", exact=True).click()
+    panel = page.locator(".visual-panel")
+    panel.locator("summary").first.click()
+    canvas = page.locator(".scene-view canvas").first
+    before = canvas.screenshot()
+    panel.get_by_label("Principal stress axes").select_option("All")
+    panel.get_by_text("sampled cells", exact=False).wait_for()
+    assert before != canvas.screenshot()
+
+
+def test_pinned_time_layer(page):
+    """Compare two saved time steps without changing the displayed solution."""
+    page.goto(url + "&example=Transient%20microheater")
+    page.locator(".bar .primary").click()
+    panel = page.locator(".visual-panel")
+    panel.locator("summary").first.click(timeout=90000)
+    panel.get_by_text("+ Add field layer", exact=True).click()
+    panel.get_by_label("Overlay field", exact=True).select_option("Temperature")
+    panel.get_by_label("Pin layer frame").check()
+    panel.get_by_role("slider", name="Layer frame", exact=True).fill("1")
+    assert panel.get_by_role("slider", name="Layer frame", exact=True).input_value() == "1"
+    panel.get_by_text("Open field dashboard").click()
+    board = page.get_by_role("dialog", name="Field dashboard")
+    times = board.get_by_label("Panel frame")
+    assert times.count() == 2
+    assert times.first.input_value() != times.last.input_value()
+    board.get_by_text("View templates", exact=False).click()
+    board.get_by_label("Template name").fill("Heating cycle")
+    board.get_by_text("Save template", exact=True).click()
+    times.last.fill("1")
+    board.get_by_text("Apply template", exact=True).click()
+    assert times.last.input_value() == "0"
+
+
+@pytest.mark.parametrize("name,action", [
+    ("Electromagnetic loudspeaker", "response"),
+    ("Taipei-inspired tuned mass tower", "response"),
+    ("Coaxial magnetic gear", "rotor startup"),
+    ("Regenerative brake dynamometer", "rotor startup"),
+    ("Wireless charging coupler", None),
+    ("Adaptive telescope mirror", None),
+])
+def test_cad_assembly_playback(page, name, action):
+    """Only driven oscillators and shafts have a physical playback control."""
+    from urllib.parse import quote
+
+    page.goto(url + "&example=" + quote(name))
+    page.locator('.cad[data-reference="ready"]').wait_for()
+    page.locator(".bar .primary").click()
+    page.locator('[data-result-field="Displacement"]').wait_for(timeout=60000)
+    page.get_by_role("button", name="Deformation", exact=True).click()
+    canvas = page.locator(".plots3 canvas").first
+    part = canvas.evaluate("c => c.toDataURL()")
+    page.get_by_role("checkbox", name="Show surrounding assembly", exact=True).check()
+    page.wait_for_function(
+        "part => document.querySelector('.plots3 canvas').toDataURL() !== part", arg=part, timeout=10000,
+    )
+    tab = page.get_by_role("tab", name="Motion", exact=True)
+    if action is None:
+        page.locator(".shape-controls").get_by_text("Static", exact=True).wait_for()
+        action = "deformation"
+    tab.click()
+    canvas = page.locator(".plots3 canvas").first
+    initial = canvas.evaluate("c => c.toDataURL()")
+    page.get_by_role("button", name="Play " + action, exact=True).click()
+    page.wait_for_function(
+        "initial => document.querySelector('.plots3 canvas').toDataURL() !== initial", arg=initial, timeout=10000,
+    )
+    page.get_by_role("button", name="Pause " + action, exact=True).click()
+
+@pytest.mark.parametrize("part,control", [
+    ("tractioncore", "Phase current"), ("windwheel", "Wind speed"), ("blisk", "Vane exit angle"),
+])
+def test_machine_from_empty_domain(page, part, control):
+    page.goto(url + "&example=Blank%20volume")
+    page.get_by_label("Fitted solid", exact=True).select_option(part)
+    page.locator("[data-view=physics]").click()
+    page.get_by_label(control, exact=True).wait_for()
+    page.locator(".bar .primary").click()
+    page.locator('[data-result-field="Displacement"]').wait_for(timeout=90000)
+    page.get_by_role("tab", name="Measure", exact=True).click()
+    page.locator(".measurement-source").filter(has_text="Structural FEM").first.wait_for()
+
+
+def test_surface_drive_without_hardware(page):
+    """Apply a load model to a user-defined domain without using a gallery assembly."""
+    page.goto(url + "&example=Blank%20volume")
+    page.locator("[data-view=physics]").click()
+    page.get_by_role("button", name="Change physics").click()
+    page.get_by_role("group", name="Available physics").get_by_role("button", name="Solid mechanics").click()
+    loads = page.get_by_label("Load model", exact=True)
+    loads.select_option("pmDrive")
+    page.get_by_label("Phase current", exact=True).wait_for()
+    assert not page.get_by_label("Traction", exact=True).count()
+    page.get_by_label("Loaded face", exact=True).wait_for()
+    page.get_by_text("Motor torque · Analytical", exact=True).first.wait_for()
+    page.get_by_text("Winding temperature · Lumped", exact=True).first.wait_for()
+    page.get_by_text("Coupling map", exact=True).first.click()
+    page.get_by_text("Electromagnetic torque · N·m", exact=True).wait_for()
+    loads.select_option("swirlDrive")
+    assert not page.get_by_label("Axial exit speed", exact=True).count()
+    assert not page.get_by_label("Phase current", exact=True).count()
+    loads.select_option("rotation")
+    assert not page.get_by_label("Loaded face", exact=True).count()
+
+
+def test_coupled_wall_material_inputs(page):
+    page.goto(url + "&example=Blank%20volume")
+    page.locator("[data-view=physics]").click()
+    page.get_by_role("button", name="Change physics").click()
+    page.get_by_role("group", name="Available physics").get_by_role("button", name="3D fluid flow").click()
+    page.get_by_role("combobox", name="Flow model", exact=True).select_option("sliding")
+    density = page.get_by_label("Fluid density", exact=True)
+    density.fill("850 kg/m³")
+    density.press("Enter")
+    page.locator("[data-view=materials]").click()
+    assert page.get_by_label("Fluid density", exact=True).input_value() == "850"
+    assert not page.get_by_label("Region drag", exact=True).count()
+
+
+def test_fitted_boundary_inspection(page):
+    """Reveal the underside winding from above and distinguish it from the support."""
+    page.goto(url + "&example=Wireless%20charging%20coupler")
+    page.locator("[data-view=physics]").click()
+    load = page.locator('.cad-contact[data-face="z_min"]')
+    clamp = page.locator('.cad-contact[data-face="y_min"]')
+    assert load.inner_text() == "Mean axial force"
+    assert clamp.inner_text() == "Fixed"
+    canvas = page.locator(".cad canvas").first
+    initial = canvas.evaluate("el => el.toDataURL()")
+    load.hover()
+    highlighted = canvas.evaluate("el => el.toDataURL()")
+    assert highlighted != initial
+    load.click()
+    current = page.get_by_label("Primary current", exact=True)
+    page.wait_for_function("el => document.activeElement === el", arg=current.element_handle())
+    page.get_by_label("Coil gap", exact=True).hover()
+    assert canvas.evaluate("el => el.toDataURL()") == highlighted
+    clamp.hover()
+    assert canvas.evaluate("el => el.toDataURL()") not in (initial, highlighted)
+    page.mouse.move(1, 1)
+    page.evaluate("document.activeElement.blur()")
+    assert canvas.evaluate("el => el.toDataURL()") == initial

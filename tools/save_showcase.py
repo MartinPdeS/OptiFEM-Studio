@@ -32,7 +32,7 @@ for entry in catalog.values():
     if directory.exists():
         raise FileExistsError(directory)
     args.output.mkdir(parents=True, exist_ok=True)
-    quantity = study["plan"]["metric"]
+    quantity = entry["refinement"]["quantity"]
     levels = []
     try:
         with TemporaryDirectory(dir=args.output) as folder:
@@ -76,7 +76,7 @@ for entry in catalog.values():
                 else:
                     data = calculate(project=model, solve=True)
                 value = dict(data.get("observables", data["metrics"]))[quantity]
-                if model["physics"] == "solid":
+                if model["physics"] == "solid" and not model.get("hardware"):
                     # The normal traction acts on the entire planar end. Compare
                     # the reaction to its integral over the loaded triangles.
                     xyz = np.asarray(data["points"])

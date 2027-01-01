@@ -46,6 +46,7 @@ export function activeControls(analysis: Analysis) {
   const keys = analyses[analysis.kind].controls;
   const conditions = catalog.visibleWhen as unknown as Record<string, [string, number]>;
   return keys.filter(key => {
+    if(key==="exitSpeed" && !keys.includes("vaneAngle")) return false;
     const condition = conditions[key];
     if (!condition || !keys.includes(condition[0])) return true;
     const [dependency, expected] = condition;
@@ -70,4 +71,14 @@ export function gasOptions(analysis?: Analysis) {
 
 export function machineModel(analysis?: Analysis) {
   return analysis && analyses[analysis.kind].adapter === "machine" ? analysis : undefined;
+}
+
+export function analysisSteps(analysis?: Analysis) {
+  const spec = analysis && analyses[analysis.kind];
+  if (!spec || !("steps" in spec)) return [];
+  return spec.steps.map(step => {
+    const title = step === "Shaft dynamics" && analysis?.options.prescribeSpeed ? "Fixed speed" : step;
+    const [icon, method, equation] = catalog.components[title as keyof typeof catalog.components];
+    return [icon, title, method, equation] as const;
+  });
 }

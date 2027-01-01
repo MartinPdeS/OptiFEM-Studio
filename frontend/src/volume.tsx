@@ -1,5 +1,4 @@
 import {physicsPlot,physicsKey,metallicScattering} from "./physicsPlots";
-import {gasOptions, machineModel} from "./physicsRegistry";
 import {initialVisual} from "./Visualization";
 import { MotionClock, clipSeconds, drivenShaft } from "./motion";
 import { fittedDomain } from "./solid";
@@ -373,29 +372,18 @@ export function useVolumeWorkspace({ initial }: { initial?: { model: Volume; sta
   },[mode,runId,view,clock]);
   const [stageRows,setStageRows]=useState("both");
   const [heldAngle,setHeldAngle]=useState<number>();
-  useEffect(()=>{setStageRows("both");setHeldAngle(undefined)},[runId]);
+  const [assemblyContext,setAssemblyContext]=useState(false);
+  useEffect(()=>{setStageRows("both");setHeldAngle(undefined);setAssemblyContext(false)},[runId]);
   const [airflow,setAirflow]=useState(true);
   const rotor=result?.rotor;
   const spin=drivenShaft(rotor) && heldAngle===undefined && !(rotor?.stator && stageRows==="stator");
-  const wind=machineModel(run?.project.analysis)?.kind==="windDrive";
-  const movingAir=airflow && ((wind && drivenShaft(rotor)) || (!!gasOptions(run?.project.analysis) && !visual.spread));
-  const modeFrequency=result?.eigenmodes?.[(result.activeMode??1)-1]?.frequency;
+  const movingAir=airflow && !!rotor?.stator?.traces.length && stageRows!=="rotor" && !visual.spread;
+  const modeFrequency=result?.driveFrequency ?? result?.eigenmodes?.[(result.activeMode??1)-1]?.frequency;
   const modalPlayback=!!modeFrequency && modeFrequency>0 && Number.isFinite(modeFrequency);
   const rotorPlayback=spin || movingAir || sceneTrack;
   useEffect(()=>{
     if(mode==="Results" && view==="Deformation" && rotor && !rotorPlayback)cycle(false);
   },[mode,view,rotor,rotorPlayback]);
-  const [turbineRoom,setTurbineRoom]=useState(false);
-  useEffect(()=>{
-    if(!turbineRoom)return;
-    const saved=rig.pose;
-    rig.restore("iso",{eye:{x:-4.6,y:1.45,z:2.7},center:{x:0,y:-.22,z:0},up:{x:0,y:1,z:0}});
-    const roomPose=rig.pose;
-    return ()=>{
-      if(rig.pose===roomPose || rig.pose.up.y===1)rig.restore("iso",saved);
-    };
-  },[rig,turbineRoom]);
-  useEffect(()=>setTurbineRoom(false),[mode,view,runId]);
   const [trueScale,actual]=useState(false);
   const pulse = run?.project.analysis?.kind==="impact" ? timeline : undefined;
   const wall = run?.project.analysis?.kind==="modalWall" ? timeline : undefined;
@@ -407,13 +395,18 @@ export function useVolumeWorkspace({ initial }: { initial?: { model: Volume; sta
     const [,x,y,z]=pulse.samples;
     return x[frame].map((v,i):Vec=>[v,y[frame][i],z[frame][i]]);
   },[run,pulse,wall,earlierFrame,frame]);
-  const amplification=useMemo(()=>{
+  const peak=useMemo(()=>{
     const wallPeak=wall?.ranges[2] && Math.max(...wall.ranges[2].map(Math.abs));
-    const peak=wallPeak ?? pulse?.ranges[0]?.[1] ?? motion?.reduce((max,v)=>Math.max(max,Math.hypot(...v)),0);
+    return wallPeak ?? pulse?.ranges[0]?.[1] ?? motion?.reduce((max,v)=>Math.max(max,Math.hypot(...v)),0);
+  },[motion,pulse,wall]);
+  const shapeClock=useMemo(()=>mode==="Results" && view==="Deformation" && peak && !reference &&
+    !timeline && !modalPlayback && !(rotor?.stator && stageRows==="stator") ? new MotionClock() : undefined,
+    [mode,view,peak,reference,timeline,modalPlayback,rotor,stageRows,runId]);
+  const amplification=useMemo(()=>{
     if (!peak) return 1;
     const scale=run && defaultPlot(run.project)?.deformation_scale;
     return scale ?? Math.max(1,0.12*Math.min(...p.size)*1000/peak);
-  },[motion,p.size,run,pulse,wall]);
+  },[peak,p.size,run]);
   useEffect(()=>{cycle(false);actual(false);},[runId,mode,view]);
   useEffect(()=>{if(view==="Deformation" && (!motion || reference))show("Slice");},[view,motion,reference]);
   const { phase, setPhase, playingPhase, playPhase, rawField, amplitude } =
@@ -1296,7 +1289,7 @@ export function useVolumeWorkspace({ initial }: { initial?: { model: Volume; sta
       titleConfig, configs, saveConfigs, setPicking, hide, check, go
     },
     VolumeResults: {
-      onMotion: motion && !reference && (result?.rotor || modalPlayback || timeline) ? ()=>{
+      onMotion: motion && !reference && (result?.rotor || modalPlayback || timeline || peak) ? ()=>{
         if(view!=="Deformation")show("Deformation");
       } : undefined,
       selectMode: (number:number) => {
@@ -1321,7 +1314,7 @@ export function useVolumeWorkspace({ initial }: { initial?: { model: Volume; sta
     },
     VolumeTools: {
       resetPhysicsPlot:()=>run && applyVolumePlot(run,true),
-      visual,setVisual,clock,playback,timeline,setTurbineRoom,airflow,setAirflow,
+      inspectorData,visual,setVisual,clock,playback,timeline,airflow,setAirflow,stageRows,
       meshView, setMeshView, revealPoor, setRevealPoor, move, orient, rig,
       light, canWave:components.length>0 || !!(scattering && webgl && !reference && run?.data.fields.some(f=>f.name==="Re E total · pol" && f.imaginaryVectors)),
       mode, hasTools, presentation, current, multi, measuring, tool, measure, changeTool, snap,
@@ -1333,6 +1326,8 @@ export function useVolumeWorkspace({ initial }: { initial?: { model: Volume; sta
       supportsSampling, diagnostic, quadratic, setSampling, rawField, boxed, useLog, extent, figure
     },
     VolumeCanvas: {
+      shapeClock,
+      assemblyContext,
       visual,inspectorData,sceneTrack,heldAngle,rotorPlayback,modalPlayback,
       clock,rate,exportDuration:cycleExport?clipSeconds/rate:clipSeconds,
       toggleLeft, components, tem, waveRows,
@@ -1341,15 +1336,17 @@ export function useVolumeWorkspace({ initial }: { initial?: { model: Volume; sta
       mesh, selected, hidden, light, tool, snap, rig, appearance, dimensionLabels,assignSurface, presentation, gridVisible,
       activeContact, scope, choose, chooseContact, setPicking, setEditingFaces, edit, menu, mark, figure,
       otherPlot, swipe, linked, result, field, useLog, probes, runId, timeline, frame, lastFrame, motion,
-      trueScale, amplification, cycling, turbineRoom, airflow, stageRows, exportIndex, setExportIndex, exportCount, setExportCount, phaseAvailable:!!imaginary || (optics.temporal && ["Slice","Clip","Surface"].includes(view)), viewing, layers, inspectionLine, setProbes, outline, selectArea,
+      trueScale, amplification, cycling, airflow, stageRows, exportIndex, setExportIndex, exportCount, setExportCount, phaseAvailable:!!imaginary || (optics.temporal && ["Slice","Clip","Surface"].includes(view)), viewing, layers, inspectionLine, setProbes, outline, selectArea,
       openDrawer, traceSegment, inspect, setPlacingProbe, changeSavedRegion, drawer, isolines, refId, refTime,
       error, stage, solving, run, fieldIndex, method, companion, range, manual, lower, upper, measure,
       present, setDesignGrid, flow, fail, meshView, setMeshView
     },
     VolumeAnalysis: {
+      shapeClock,
+      assemblyContext,setAssemblyContext,
       playback,heldAngle,setHeldAngle,spin,movingAir,rotorPlayback,modalPlayback,
       show, viewing, run, timeline, light, p, field, lastFrame, frame, seek, view, seedPlane, expanded, fieldIndex, inspectorData,
-      pick, range, logarithm, result, meshView, motion, cycling, cycle, turbineRoom, setTurbineRoom, airflow, setAirflow, stageRows, setStageRows, amplification, trueScale,
+      pick, range, logarithm, result, meshView, motion, cycling, cycle, airflow, setAirflow, stageRows, setStageRows, amplification, trueScale,
       actual, imaginary, playingPhase, playPhase, phase, cutNormal, boxed, axes, axis, orient, configure,
       options, sample, move, level, threshold, levelMin, levelMax, above, drawer, openDrawer, probes, trace,
       min, max, placingProbe, setPlacingProbe, selectArea, outline, traceSegment, inspect, setBounds,

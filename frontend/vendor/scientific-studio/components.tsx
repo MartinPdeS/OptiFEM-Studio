@@ -1740,3 +1740,54 @@ export function ThresholdSlider({value,change,disabled=false,step=.01}:{
   return <input aria-label="Threshold" type="range" min={step} max={1-step}
     step={step} disabled={disabled} value={value} onChange={event=>change(+event.target.value)}/>;
 }
+
+/** Persist named plot recipes independently of solver files and result arrays. */
+export function ViewLibrary<T>({storageKey, snapshot, apply}: {
+  storageKey:string;
+  snapshot:()=>T;
+  apply:(value:unknown)=>void;
+}) {
+  const [message, notify] = useState("");
+  const [name, rename] = useState("");
+  const [entries, update] = useState<[string,unknown][]>(() => {
+    try {
+      const rows = JSON.parse(localStorage.getItem(storageKey) ?? "[]");
+      if (Array.isArray(rows) && rows.every(r=>Array.isArray(r) && typeof r[0]==="string"))
+        return rows.slice(0,24);
+    } catch { /* Storage can be blocked in a private window. */ }
+    return [];
+  });
+  const key=name.trim();
+  const current=entries.find(([n])=>n===key);
+  function commit(rows:[string,unknown][]) {
+    try {
+      localStorage.setItem(storageKey,JSON.stringify(rows));
+      update(rows);
+      notify("Library updated on this device.");
+    } catch { notify("Browser storage unavailable or full."); }
+  }
+  return <details>
+    <summary>View templates ({entries.length})</summary>
+    <div style={{display:"grid",gap:8,paddingBlock:8}}>
+      <input aria-label="Template name" maxLength={54} value={name} placeholder="Name this view"
+        onChange={e=>{rename(e.target.value);notify("")}}/>
+      <select aria-label="Saved templates" value={current?.[0]??""}
+        onChange={e=>{rename(e.target.value);notify("")}}>
+        <option value="">Choose a template</option>
+        {entries.map(([n])=><option key={n}>{n}</option>)}
+      </select>
+      <div style={{display:"flex",gap:6,flexWrap:"wrap"}}>
+        <button type="button" disabled={!key||(!current&&entries.length>=24)}
+          onClick={()=>commit([[key,snapshot()],...entries.filter(([n])=>n!==key)])}>
+          {current?"Update template":"Save template"}</button>
+        <button type="button" disabled={!current} onClick={()=>{
+          try {apply(current![1]); notify("View applied.");}
+          catch {notify("Incompatible template. Check the fields, units and model regions.");}
+        }}>Apply template</button>
+        <button type="button" disabled={!current}
+          onClick={()=>commit(entries.filter(([n])=>n!==key))}>Delete template</button>
+      </div>
+      {message && <small role="status">{message}</small>}
+    </div>
+  </details>;
+}

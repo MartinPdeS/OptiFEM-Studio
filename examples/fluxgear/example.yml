@@ -1,0 +1,138 @@
+name: Coaxial magnetic gear
+schema_version: 2
+catalog_order: 602
+new: false
+category: Magnetics
+description: What does magnetic phase offset do to torque? An ideal synchronous 4:16 pole-pair gear drives the fitted
+  output rotor against drag. Sinusoidal coupling assumes no slip or magnetic losses.
+kind: volume
+thumbnail: thumbnail.webp
+thumbnail_caption: Displacement
+visualization:
+  default: solution
+  plots:
+    solution:
+      field: Displacement
+      palette: Marine
+      display: Deformation
+      axis: 1
+      position: 0.5
+      direction:
+      - 1
+      - -1.45
+      - 1.42
+      up: z
+      zoom: 1.16
+      deformation_scale: 500
+      mesh: false
+validation:
+  finite_fields: true
+  required_fields:
+  - Displacement
+  metrics:
+  - name: Output torque (N·m)
+    expected: 14.084146883576723
+    tolerance: 0.014084146883576724
+  - name: Peak displacement (nm)
+    expected: 214.3825894708544
+    tolerance: 0.21438258947085442
+model:
+  project_format_version: 3
+  name: Coaxial magnetic gear
+  size_micrometers:
+  - 184000
+  - 184000
+  - 26000
+  grid:
+  - 10
+  - 10
+  - 10
+  physics: solid
+  background_material:
+    refractive_index: 1
+    loss: 0
+    thermal_conductivity: 1.4
+    volumetric_heat_source: 0
+    electrical_conductivity: 1
+    relative_permittivity: 1
+  items: []
+  voltage: 2
+  electrodes: x
+  sink: z_min
+  temperature: 293.15
+  absorbing_layer: 0
+  wavelength_micrometers: 1
+  solid:
+    young: 200
+    poisson: 0.29
+    contrast: 1
+    clamp: y_min
+    face: z_min
+    traction: 0
+    stop: null
+    gap: 0.3
+    penalty: 50
+    steps: 2
+  analysis:
+    kind: fluxgear
+    options:
+      load_angle: 28
+      pullout: 30
+      motor_drag: 0.141125
+      rotor_density: 8190
+  hardware_design: fluxgear
+studies:
+- id: fluxgear
+  hint: What does magnetic phase offset do to torque?
+  plan:
+    version: 1
+    title: Torque transmission versus angle
+    method: Sweep
+    axes:
+    - key: Load angle
+      low: 0
+      high: 80
+      count: 13
+      spacing: Linear
+    metric: Output torque (N·m)
+    monitors:
+    - Rotor speed (rpm)
+    - Peak displacement (nm)
+    goal: Maximize
+    target: 0
+    constraint: ''
+    direction: ≤
+    limit: 35000
+    seed: 42
+    draws: 12
+    plots:
+    - kind: Line
+      x: Load angle
+      y: Output torque (N·m)
+    - kind: Line
+      x: Load angle
+      y: Rotor speed (rpm)
+    layout: Grid
+  order: 603
+thumbnail_motion: rotate
+refinement:
+  quantity: Peak displacement (nm)
+  levels:
+  - grid:
+    - 8
+    - 8
+    - 8
+    cells: 5374
+    value: 207.61106594014308
+  - grid:
+    - 10
+    - 10
+    - 10
+    cells: 8396
+    value: 214.3825894708544
+  - grid:
+    - 13
+    - 13
+    - 13
+    cells: 13215
+    value: 223.81087502049866

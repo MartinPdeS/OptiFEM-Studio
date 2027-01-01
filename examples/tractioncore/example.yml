@@ -5,7 +5,7 @@ new: true
 category: Mechanics
 description: A synchronous permanent-magnet drive at zero d-axis current. Current sets torque. Shaft load and drag
   determine equilibrium speed. The lumped winding estimate includes
-  copper loss only. Flux paths are illustrative.
+  copper loss only. No spatial magnetic field is solved.
 kind: volume
 thumbnail: thumbnail.webp
 thumbnail_caption: Displacement

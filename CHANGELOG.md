@@ -2,6 +2,16 @@
 
 ## [Unreleased]
 
+- Inspect fitted supports in blue and loads in orange. Reveal hidden faces from the Physics inspector and follow leader lines to the assigned mesh.
+- Fit the charging coupler mesh to its support rim and winding. Recompute the saved displacements and mesh comparisons.
+- Build motor and turbine studies from a blank volume and explore six new engineering assemblies with equivalent loads and editable studies.
+- Preview nonzero static deformation independently of shaft rotation. Keep surrounding hardware optional and inspect solved components by default.
+- Consolidate viewport exports and explain drive parameters, units and limits in the inspector.
+
+- Compare up to four linked 3D views, design section graphs and save named views locally.
+- Customize material finishes by region, drive opacity and overlay color with expressions, and pin a layer to a time step.
+- Inspect sampled principal stress directions, strain rate, divergence and helicity density. Reuse packed coordinates and connectivity for static indexed meshes.
+
 ## [0.46.0] - 2027-01-01
 
 - Open 3D temperature results on surfaces and show wave propagation for unguided Maxwell examples, including the split-ring metamaterial.

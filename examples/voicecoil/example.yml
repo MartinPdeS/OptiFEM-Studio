@@ -1,0 +1,138 @@
+name: Electromagnetic loudspeaker
+schema_version: 2
+catalog_order: 600
+new: false
+category: Acoustics
+description: How does drive frequency change sound pressure? A force factor drives the fitted cone through a single
+  mechanical mode. Pressure is a compact baffled piston estimate, valid at low frequency.
+kind: volume
+thumbnail: thumbnail.webp
+thumbnail_caption: Displacement
+visualization:
+  default: solution
+  plots:
+    solution:
+      field: Displacement
+      palette: Marine
+      display: Deformation
+      axis: 1
+      position: 0.5
+      direction:
+      - 0.85
+      - -1.65
+      - 0.73
+      up: z
+      zoom: 1.2
+      deformation_scale: 24
+      mesh: false
+validation:
+  finite_fields: true
+  required_fields:
+  - Displacement
+  metrics:
+  - name: Coil stroke (µm)
+    expected: 126.7133811515874
+    tolerance: 0.1267133811515874
+  - name: Peak displacement (nm)
+    expected: 193523.05068434734
+    tolerance: 193.52305068434734
+model:
+  project_format_version: 3
+  name: Electromagnetic loudspeaker
+  size_micrometers:
+  - 160000
+  - 160000
+  - 33000
+  grid:
+  - 10
+  - 10
+  - 10
+  physics: solid
+  background_material:
+    refractive_index: 1
+    loss: 0
+    thermal_conductivity: 1.4
+    volumetric_heat_source: 0
+    electrical_conductivity: 1
+    relative_permittivity: 1
+  items: []
+  voltage: 2
+  electrodes: x
+  sink: z_min
+  temperature: 293.15
+  absorbing_layer: 0
+  wavelength_micrometers: 1
+  solid:
+    young: 0.01
+    poisson: 0.29
+    contrast: 1
+    clamp: y_min
+    face: z_min
+    traction: 0
+    stop: null
+    gap: 0.3
+    penalty: 50
+    steps: 2
+  analysis:
+    kind: voicecoil
+    options:
+      excitation_hz: 100
+      moving_grams: 14
+      force_factor: 6
+      coil_amps: 0.4
+      coil_damping: 2
+  hardware_design: voicecoil
+studies:
+- id: voicecoil
+  hint: How does drive frequency change sound pressure?
+  plan:
+    version: 1
+    title: Speaker frequency response
+    method: Sweep
+    axes:
+    - key: Drive frequency
+      low: 90
+      high: 330
+      count: 13
+      spacing: Linear
+    metric: Coil stroke (µm)
+    monitors:
+    - Peak pressure at 1 m (Pa)
+    goal: Maximize
+    target: 0
+    constraint: ''
+    direction: ≤
+    limit: 35000
+    seed: 42
+    draws: 12
+    plots:
+    - kind: Line
+      x: Drive frequency
+      y: Coil stroke (µm)
+    - kind: Line
+      x: Drive frequency
+      y: Peak pressure at 1 m (Pa)
+    layout: Grid
+  order: 601
+thumbnail_motion: rotate
+refinement:
+  quantity: Coil stroke (µm)
+  levels:
+  - grid:
+    - 8
+    - 8
+    - 8
+    cells: 2535
+    value: 109.64704996178072
+  - grid:
+    - 10
+    - 10
+    - 10
+    cells: 4164
+    value: 126.7133811515874
+  - grid:
+    - 13
+    - 13
+    - 13
+    cells: 5922
+    value: 137.42410994737628

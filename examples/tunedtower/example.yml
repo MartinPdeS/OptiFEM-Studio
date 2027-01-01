@@ -1,0 +1,139 @@
+name: Taipei-inspired tuned mass tower
+schema_version: 2
+catalog_order: 608
+new: false
+category: Mechanics
+description: Can a tuned mass reduce roof motion? This original 1.2 m tabletop tower uses a fitted static sway shape,
+  2% primary damping and a two-mass harmonic base response. It is not a reconstruction of Taipei 101.
+kind: volume
+thumbnail: thumbnail.webp
+thumbnail_caption: Displacement
+visualization:
+  default: solution
+  plots:
+    solution:
+      field: Displacement
+      palette: Marine
+      display: Deformation
+      axis: 1
+      position: 0.5
+      direction:
+      - 1
+      - -1.65
+      - 0.45
+      up: z
+      zoom: 0.91
+      deformation_scale: 30
+      mesh: false
+validation:
+  finite_fields: true
+  required_fields:
+  - Displacement
+  metrics:
+  - name: Roof amplitude (mm)
+    expected: 0.43501680167169526
+    tolerance: 0.00043501680167169527
+  - name: Peak displacement (nm)
+    expected: 437427.06976407295
+    tolerance: 437.42706976407294
+model:
+  project_format_version: 3
+  name: Taipei-inspired tuned mass tower
+  size_micrometers:
+  - 160000
+  - 160000
+  - 1200000
+  grid:
+  - 10
+  - 10
+  - 10
+  physics: solid
+  background_material:
+    refractive_index: 1
+    loss: 0
+    thermal_conductivity: 1.4
+    volumetric_heat_source: 0
+    electrical_conductivity: 1
+    relative_permittivity: 1
+  items: []
+  voltage: 2
+  electrodes: x
+  sink: z_min
+  temperature: 293.15
+  absorbing_layer: 0
+  wavelength_micrometers: 1
+  solid:
+    young: 2.4
+    poisson: 0.29
+    contrast: 1
+    clamp: y_min
+    face: z_min
+    traction: 0
+    stop: null
+    gap: 0.3
+    penalty: 50
+    steps: 2
+  analysis:
+    kind: tunedtower
+    options:
+      excitation_hz: 13.3
+      ground_accel: 0.6
+      tower_mass: 22
+      mass_ratio: 4
+      tuning_ratio: 0.96
+      damper_loss: 0.12
+  hardware_design: tunedtower
+studies:
+- id: tunedtower
+  hint: Can a tuned mass reduce roof motion?
+  plan:
+    version: 1
+    title: Roof response with and without the absorber
+    method: Sweep
+    axes:
+    - key: Drive frequency
+      low: 10.3
+      high: 16.3
+      count: 13
+      spacing: Linear
+    metric: Roof amplitude (mm)
+    monitors:
+    - Bare roof amplitude (mm)
+    goal: Minimize
+    target: 0
+    constraint: ''
+    direction: ≤
+    limit: 35000
+    seed: 42
+    draws: 12
+    plots:
+    - kind: Line
+      x: Drive frequency
+      y: Roof amplitude (mm)
+    - kind: Line
+      x: Drive frequency
+      y: Bare roof amplitude (mm)
+    layout: Grid
+  order: 609
+thumbnail_motion: rotate
+refinement:
+  quantity: Roof amplitude (mm)
+  levels:
+  - grid:
+    - 8
+    - 8
+    - 8
+    cells: 2808
+    value: 0.4219384152034412
+  - grid:
+    - 10
+    - 10
+    - 10
+    cells: 3346
+    value: 0.43501680167169526
+  - grid:
+    - 13
+    - 13
+    - 13
+    cells: 5540
+    value: 0.47035450064781

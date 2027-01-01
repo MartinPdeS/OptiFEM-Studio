@@ -1,3 +1,4 @@
+import { finishes, type Finish } from "./visualization";
 import {brickMaxima} from "./volume";
 import * as T from "three";
 import { fraction } from "./scale";
@@ -15,6 +16,11 @@ export type Layer =
       points: Vec[];
       triangles: number[][];
       indexed?: boolean;
+      /** Reuse packed coordinates and indices across immutable FEM frames. */
+      staticMesh?: boolean;
+      finish?: Finish;
+      // Normalized scalar opacity at each vertex, independent of the color field.
+      opacityValues?: Float32Array;
       intensity?: number[];
       perCell?: boolean;
       relief?: boolean;
@@ -202,6 +208,9 @@ const rayShader = `
   #include <colorspace_fragment>
  }`;
 
+const coordinates = new WeakMap<Vec[],Float32Array>();
+const connectivity = new WeakMap<number[][],{vertices:number;ids:Uint16Array|Uint32Array}>();
+
 export function buildLayer(layer: Layer | PackedLayer, domain: Vec, linearFloat: boolean) {
   if(layer.type==="volume"){
     if(layer.dimensions.some(n=>!Number.isInteger(n)||n<1) || layer.samples.length!==layer.dimensions.reduce((a,b)=>a*b,1))
@@ -289,35 +298,67 @@ export function buildLayer(layer: Layer | PackedLayer, domain: Vec, linearFloat:
   if (layer.type === "surface") {
     const shared = layer.indexed && !layer.perCell && !layer.facecolor;
     const count = shared ? layer.points.length : layer.triangles.length * 3;
-    const positions = new Float32Array(count * 3);
+    const reuse = shared && layer.staticMesh;
+    const packed = reuse ? coordinates.get(layer.points) : undefined;
+    const positions = packed ?? new Float32Array(count * 3);
+    const weights = layer.opacityValues && new Float32Array(count);
+    if (weights && layer.opacityValues!.length !== layer.points.length)
+      throw RangeError("Expected one opacity per surface vertex");
     const samples = layer.intensity && new Float32Array(count);
     const colors = !layer.scale && (layer.facecolor || layer.vertexcolor) ? new Float32Array(count * 3) : undefined;
     const tint = new T.Color();
     if(shared){
-      const ids = count>65535 ? new Uint32Array(3*layer.triangles.length) : new Uint16Array(3*layer.triangles.length);
-      layer.triangles.forEach((face,i)=>{
-        // Additional entries are FEM region and boundary tags.
-        for(let k=0;k<3;k++){
-          const j=face[k];
-          if(!Number.isInteger(j)||j<0||j>=count)throw RangeError("Invalid surface triangle");
-          ids[3*i+k]=j;
-        }
-      });
-      geometry.setIndex(new T.BufferAttribute(ids,1));
-      layer.points.forEach((point,i)=>{
-        positions.set(point,i*3);
-        if(samples)samples[i]=layer.intensity![i];
-        if(colors)tint.set(layer.vertexcolor![i]).toArray(colors,i*3);
-      });
+      const previous = reuse ? connectivity.get(layer.triangles) : undefined;
+      if (previous && previous.vertices===count) {
+        geometry.setIndex(new T.BufferAttribute(previous.ids,1));
+      } else {
+        const ids = count>65535 ? new Uint32Array(3*layer.triangles.length) : new Uint16Array(3*layer.triangles.length);
+        layer.triangles.forEach((face,i)=>{
+          // Additional entries are FEM region and boundary tags.
+          for(let k=0;k<3;k++){
+            const j=face[k];
+            if(!Number.isInteger(j)||j<0||j>=count)throw RangeError("Invalid surface triangle");
+            ids[3*i+k]=j;
+          }
+        });
+        geometry.setIndex(new T.BufferAttribute(ids,1));
+        if(reuse)connectivity.set(layer.triangles,{vertices:count,ids});
+      }
+      if (!packed) {
+        layer.points.forEach((point,i)=>positions.set(point,i*3));
+        if (reuse) coordinates.set(layer.points,positions);
+      }
+      if(weights)weights.set(layer.opacityValues!);
+      if(samples)samples.set(layer.intensity!.length>count ? layer.intensity!.slice(0,count) : layer.intensity!);
+      if(colors)layer.points.forEach((_,i)=>tint.set(layer.vertexcolor![i]).toArray(colors,i*3));
     }else layer.triangles.forEach((face, i) => {
       for (let k = 0; k < 3; k++) {
         const j = face[k], offset = i * 3 + k;
         positions.set(layer.points[j], offset * 3);
+        if(weights)weights[offset]=layer.opacityValues![j];
         if (samples && layer.intensity) samples[offset] = layer.intensity[layer.perCell ? i : j];
         if (colors) tint.set(layer.facecolor?.[i] ?? layer.vertexcolor?.[j] ?? "#ffffff").toArray(colors, offset * 3);
       }
     });
     geometry.setAttribute("position", new T.BufferAttribute(positions, 3));
+    if (weights) geometry.setAttribute("weight", new T.BufferAttribute(weights, 1));
+    if (layer.finish && !layer.scale) {
+      const [color, metalness, roughness] = finishes[layer.finish];
+      const glass = layer.finish === "Glass";
+      geometry.computeVertexNormals();
+      const mesh = new T.Mesh(geometry, new T.MeshPhysicalMaterial({
+        color, metalness, roughness, side: T.DoubleSide,
+        opacity: layer.opacity ?? 1, transparent: (layer.opacity ?? 1) < 1,
+        depthWrite: (layer.opacity ?? 1) === 1,
+        transmission: glass ? 0.88 : 0, ior: 1.48,
+        thickness: glass ? Math.max(...domain) * 0.015 : 0,
+        clearcoat: layer.finish === "Ceramic" ? 0.6 : 0,
+        anisotropy: metalness > 0.5 ? 0.45 : 0,
+      }));
+      mesh.castShadow = !glass;
+      mesh.receiveShadow = true;
+      return mesh;
+    }
     if (samples) geometry.setAttribute("scalar", new T.BufferAttribute(samples, 1).setUsage(T.DynamicDrawUsage));
     if (!layer.scale) {
       if (colors) geometry.setAttribute("color", new T.BufferAttribute(colors, 3));
@@ -361,11 +402,12 @@ export function buildLayer(layer: Layer | PackedLayer, domain: Vec, linearFloat:
   if(bricks){bricks.format=T.RedFormat;bricks.type=T.FloatType;bricks.needsUpdate=true}
   const curve=volume?new T.DataTexture(new Uint8Array(256),256,1,T.RedFormat):null;
   if(curve){curve.minFilter=curve.magFilter=T.LinearFilter;curve.needsUpdate=true}
+  const weighted = !!geometry.getAttribute("weight");
   const alpha = layer.type === "surface" ? layer.opacity ?? 1 : 1;
   const material = new T.ShaderMaterial({
     side: volume ? T.FrontSide : T.DoubleSide,
-    transparent: volume || alpha < 1,
-    depthWrite: !volume && alpha === 1,
+    transparent: volume || weighted || alpha < 1,
+    depthWrite: !volume && !weighted && alpha === 1,
     polygonOffset: true,
     polygonOffsetFactor: 1,
     polygonOffsetUnits: 1,
@@ -394,12 +436,12 @@ export function buildLayer(layer: Layer | PackedLayer, domain: Vec, linearFloat:
     },
     vertexShader: volume
       ? `varying vec3 local;void main(){local=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`
-      : `attribute float scalar;varying vec3 eyePosition,localPoint;varying float value;void main(){localPoint=position;eyePosition=(modelViewMatrix*vec4(position,1.)).xyz;value=scalar;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+      : `${weighted ? "attribute float weight;" : ""} varying float coverage;attribute float scalar;varying vec3 eyePosition,localPoint;varying float value;void main(){coverage=${weighted ? "weight" : "1."};localPoint=position;eyePosition=(modelViewMatrix*vec4(position,1.)).xyz;value=scalar;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
     fragmentShader:
       mapShader +
       (volume
         ? rayShader
-        : `varying vec3 eyePosition,localPoint;uniform bool relief;uniform float surfaceAlpha;varying float value;void main(){
+        : `varying vec3 eyePosition,localPoint;uniform bool relief;varying float coverage;uniform float surfaceAlpha;varying float value;void main(){
     for(int i=0;i<6;i++){
       if(i>=sectionCount)break;
       if(dot(sections[i],vec4(localPoint,1.))<0.)discard;
@@ -410,7 +452,7 @@ export function buildLayer(layer: Layer | PackedLayer, domain: Vec, linearFloat:
        vec3 n=normalize(cross(dFdx(eyePosition),dFdy(eyePosition)));
        rgb*=.48+.65*max(dot(n,normalize(vec3(-.5,.75,1.))),0.);
     }
-    gl_FragColor=vec4(rgb,surfaceAlpha);
+    gl_FragColor=vec4(rgb,surfaceAlpha*clamp(coverage,0.,1.));
     #include <colorspace_fragment>
    }`),
   });

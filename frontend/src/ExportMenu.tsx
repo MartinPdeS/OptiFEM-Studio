@@ -7,7 +7,7 @@ export function ExportMenu({exportIndex, exportCount, cancel, disabled, png, chi
   exportCount: number;
   cancel: () => void;
   disabled?: boolean;
-  png: () => void;
+  png?: () => void;
   children: ReactNode;
 }) {
   const menu = useRef<HTMLDivElement>(null);
@@ -16,7 +16,7 @@ export function ExportMenu({exportIndex, exportCount, cancel, disabled, png, chi
     <strong>Image</strong>
     {exportIndex!==null ? <button type="button" onClick={cancel}>Cancel · {exportIndex+1}/{exportCount}</button> : null}
     <div hidden={exportIndex!==null}>
-      <button type="button" disabled={disabled} onClick={png}><FileImage/> Still image <span>PNG</span></button>{children}</div>
+      {png && <button type="button" disabled={disabled} onClick={png}><FileImage/> Still image <span>PNG</span></button>}{children}</div>
   </div></ResultSlot>;
   return <>
     <button type="button" aria-haspopup="dialog" aria-controls={id} aria-label={exportIndex === null ? "Export" : undefined} disabled={disabled}
@@ -36,9 +36,9 @@ export function ExportMenu({exportIndex, exportCount, cancel, disabled, png, chi
       onClickCapture={event => {
         if ((event.target as Element).closest("button")) event.currentTarget.hidePopover();
       }}>
-      <button type="button" onClick={png}>
+      {png && <button type="button" onClick={png}>
         <FileImage/> Still image <span>PNG</span>
-      </button>
+      </button>}
       {children}
     </div>
   </>;

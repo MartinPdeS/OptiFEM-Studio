@@ -3,7 +3,7 @@ schema_version: 2
 catalog_order: 493
 new: true
 category: Mechanics
-description: Axial gas turns through 18 fixed guide vanes and drives a 24-blade jet turbine. Change the vane angle to explore torque, power and centrifugal stress. A 3D potential-flow solve in one repeated stator passage feeds a rotor momentum balance and elastic solid model. Exhaust paths are illustrative.
+description: Axial gas turns through 18 fixed guide vanes and drives a 24-blade jet turbine. Change the vane angle to explore torque, power and centrifugal stress. A 3D potential-flow solve in one repeated stator passage feeds a rotor momentum balance and elastic solid model. The rotor passage and exhaust flow are unresolved.
 kind: volume
 thumbnail: thumbnail.webp
 thumbnail_caption: Displacement

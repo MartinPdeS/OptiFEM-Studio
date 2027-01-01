@@ -1,3 +1,6 @@
+import { collections, familyOf, highlights, physicsLabel, type Collection } from "./collections";
+import { exampleData } from "./exampleData";
+import type { MouseEvent } from "react";
 import { Showcases } from "./Showcases";
 import { GalleryFilters, GallerySearch } from "../vendor/scientific-studio/components";
 import {MyExamples} from "./PersonalExamples";
@@ -5,7 +8,7 @@ import { StudyBuilder, studyPrefix } from "./StudyBuilder";
 import { studyExamples, starterFromURL } from "./studyExamples";
 import { importStudyYaml, readPlan, type Plan, type Source } from "./studyPlan";
 import { ExperimentPreview } from "./ExperimentPreview";
-import { Benchmark, exampleTopics, useLibrary } from "./gallery";
+import { benchmarks, Benchmark, exampleTopics, useLibrary } from "./gallery";
 import { flagships } from "./flagships";
 import { recoverVolume } from "./recovery";
 import { Options } from "./options";
@@ -56,6 +59,12 @@ const starters = studyExamples.map((study) => ({
 }));
 
 const featured = [
+  "Electromagnetic loudspeaker",
+  "Coaxial magnetic gear",
+  "Regenerative brake dynamometer",
+  "Wireless charging coupler",
+  "Taipei-inspired tuned mass tower",
+  "Adaptive telescope mirror",
   "Ada robotic hand",
   "Stellarator blanket cooling",
   "Motorcycle wind tunnel",
@@ -130,7 +139,15 @@ const featured = [
   "Insulated microheater",
   "Diffusion relay",
 ];
-const priority = new Map(featured.map((name, index) => [name, index]));
+const highlightOrder = [...highlights.keys()];
+const badges = new Map(exampleData.map(entry => {
+  const model = entry.model as {analysis?: {kind: string}};
+  const kind = model.analysis?.kind;
+  const badge = kind && ["axialStage", "pmDrive", "windDrive", "fluxgear", "recuperator", "tunedtower", "voicecoil"].includes(kind) ? "Moving assembly"
+    : entry.motion === "timeline" ? "Time playback" : "";
+  return [entry.name, badge];
+}));
+const priority = new Map([...new Set(featured)].map((name, index) => [name, index]));
 const topics = [...new Set(gallery.flatMap(({ name, group }) => exampleTopics(name, group)))].sort();
 
 export function Home({
@@ -155,7 +172,7 @@ export function Home({
   });
   const [over, setOver] = useState(false);
   const [query, search] = useState("");
-  const [guided, guide] = useState(false);
+
   const lessons:Record<string,string> = {
     "Step-index fiber":"Find the guided mode and change the core size.",
     "Melting fuse film":"Play the first 100 ns of heating in a 3D conductor.",
@@ -176,6 +193,11 @@ export function Home({
         ? galleryTab
         : "All",
   );
+  const [collection, setCollection] = useState<Collection>(
+    collections.find(item => item.toUpperCase() === galleryTab) ??
+    (galleryTab || dimension !== "All" ? "All examples" : "Highlights"),
+  );
+  const [choices, chooseVariant] = useState<Record<string, string>>({});
   const home = useRef<HTMLDivElement>(null),
     scroll = useRef(0),
     last = useRef("");
@@ -185,10 +207,11 @@ export function Home({
       if (last.current) home.current.querySelector<HTMLElement>(last.current)?.focus({ preventScroll: true });
     }
   }, [lab?.active]);
-  function filterDimension(value: string) {
-    guide(false);
+  function filterDimension(value: string, next: Collection = "All examples") {
+    setCollection(next);
     const target = new URL(location.href);
     if (value !== "All") target.searchParams.set("gallery", value.toLowerCase());
+    else if (next !== "Highlights") target.searchParams.set("gallery", next === "All examples" ? "all" : next.toLowerCase());
     else target.searchParams.delete("gallery");
     history.replaceState(history.state, "", target);
     setDimension(value);
@@ -199,6 +222,10 @@ export function Home({
   useLayoutEffect(()=>{
     if (topic==="Real-world engineering" || topic==="Engineering CAD") home.current?.querySelector(".discover")?.scrollIntoView();
   },[topic]);
+  const browsing = !library.only && !query.trim() && !topic && dimension === "All";
+  const active = browsing ? collection : "All examples";
+  const guided = active === "Learn";
+  const showStudies = dimension === "Studies" || (dimension === "All" && (library.only || !!query.trim()));
   const method = topic.startsWith("method:") ? topic.slice(7) : "";
   const terms = query
     .toLowerCase()
@@ -218,14 +245,14 @@ export function Home({
     if (!container || !section) return;
     const offset = section.getBoundingClientRect().top - container.getBoundingClientRect().top;
     if (offset < 0) container.scrollTop += offset;
-  }, [dimension, topic, query, guided, library.only, library.list]);
+  }, [dimension, topic, query, active, library.only, library.list]);
 
   const visible = gallery.filter((model) => {
     if (!library.accepts(model.name)) return false;
-    if(guided && !lessons[model.name]) return false;
+
     const categories = exampleTopics(model.name, model.group);
     const text = [
-      model.name,
+      model.name, model.group, familyOf.get(model.name), badges.get(model.name),
       ...categories,
       model.hint,
       model.dimension,
@@ -237,13 +264,30 @@ export function Home({
     return (
       (dimension === "All" || dimension === model.dimension) &&
       terms.every((term) => text.includes(term)) &&
-      matchesTopic(categories)
+      matchesTopic(categories) &&
+      (active === "Highlights" ? highlights.has(model.name)
+        : guided ? !!lessons[model.name]
+        : active === "Benchmarks" ? Object.hasOwn(benchmarks, model.name)
+        : active === "Engineering" ? categories.includes("Real-world engineering") ||
+            highlights.has(model.name) || flagships.has(model.name) || familyOf.has(model.name)
+        : true)
     );
   });
   visible.sort(
-    (a, b) => library.compare(a.name,b.name,a.group,b.group) || (priority.get(a.name) ?? featured.length) - (priority.get(b.name) ?? featured.length),
+    (a, b) => library.compare(a.name,b.name,physicsLabel(a.group),physicsLabel(b.group)) ||
+      (active === "Highlights" ? highlightOrder.indexOf(a.name) - highlightOrder.indexOf(b.name) : 0) ||
+      (priority.get(a.name) ?? featured.length) - (priority.get(b.name) ?? featured.length),
   );
-  const studies = (guided ? [] : starters).filter(
+  // Keep search, filters, favorites and list view flat so every match can be opened directly.
+  const fold = browsing && !library.list && (active === "All examples" || active === "Engineering");
+  const groups = new Map<string, typeof visible>();
+  for (const model of visible) {
+    const key = (fold && familyOf.get(model.name)) || model.name;
+    const variants = groups.get(key);
+    if (variants) variants.push(model);
+    else groups.set(key, [model]);
+  }
+  const studies = (showStudies ? starters : []).filter(
     (study) => library.accepts(study.name) &&
       (dimension === "All" || dimension === "Studies") &&
       terms.every((term) =>
@@ -258,7 +302,7 @@ export function Home({
                 ...exampleTopics(study.model, study.group),
               ]
             : []),
-          study.group,
+          study.group, physicsLabel(study.group),
           study.method,
           study.hint,
           study.dimension,
@@ -270,7 +314,7 @@ export function Home({
       ) && matchesTopic(exampleTopics(study.model, study.group)) && (!method || study.method === method),
   );
   studies.sort((a,b)=>library.compare(a.name,b.name,a.group,b.group));
-  const experiments = (library.only || guided?[]:lab?.entries ?? []).filter((entry) => {
+  const experiments = (library.only || !showStudies?[]:lab?.entries ?? []).filter((entry) => {
     const categories = exampleTopics(entry.name, entry.group);
     const text = [
       entry.name,
@@ -300,6 +344,12 @@ export function Home({
     window.addEventListener("popstate", restore);
     return () => window.removeEventListener("popstate", restore);
   }, []);
+  function openStudy(event: MouseEvent<HTMLAnchorElement>) {
+    if (event.metaKey || event.ctrlKey || event.altKey || event.shiftKey || event.button !== 0) return;
+    event.preventDefault();
+    history.pushState({ fromGallery: true }, "", event.currentTarget.href);
+    openBuilder(starterFromURL());
+  }
   const [studyError, warn] = useState("");
   const input = useRef<HTMLInputElement>(null);
   useEffect(() => {
@@ -331,7 +381,7 @@ export function Home({
     };
   }, [lab?.catalog]);
   const matchingSaved = saved.filter(
-    ({ plan }) => !guided && !library.only &&
+    ({ plan }) => showStudies && !library.only &&
       (dimension === "Studies" || dimension === "All") &&
       terms.every((t) =>
         [plan.title, plan.source.name, plan.method, plan.metric].join(" ").toLowerCase().includes(t),
@@ -339,8 +389,8 @@ export function Home({
   );
   const personal = matchingSaved.filter(({ plan }) => method ? plan.method === method : !topic);
   const [personalCount,setPersonalCount]=useState(0);
-  const count = (!guided && !topic && !library.only ? personalCount : 0) + visible.length + studies.length + experiments.length + personal.length;
-  const allCount = (topicCounts.get("") ?? 0) + matchingSaved.length + (!library.only && !guided ? personalCount : 0);
+  const count = (active === "All examples" && !topic && !library.only ? personalCount : 0) + visible.length + studies.length + experiments.length + personal.length;
+  const allCount = (topicCounts.get("") ?? 0) + matchingSaved.length + (!library.only ? personalCount : 0);
   const filters = Array.from(new Set([...topics, ...(lab?.entries ?? []).map((e) => e.group)])).sort();
   function volume(name: string) {
     const url = "/?volume&example=" + encodeURIComponent(name);
@@ -619,6 +669,18 @@ export function Home({
           home.current?.querySelector(".discover")?.scrollIntoView();
         }} open={(name,isVolume)=>isVolume?volume(name):launch(name)} />
         <section className="discover">
+          <div className="collections" role="group" aria-label="Example collections">
+            {collections.map(item => (
+              <button key={item} aria-pressed={dimension !== "Studies" && active === item}
+                title={item === "Learn" ? "First simulations" : undefined}
+                onClick={() => {
+                  library.reset();
+                  search("");
+                  setTopic("");
+                  filterDimension("All", item);
+                }}>{item}</button>
+            ))}
+          </div>
           <div className="home-tools">
             <h1>
               Gallery{" "}
@@ -627,9 +689,8 @@ export function Home({
               </span>
             </h1>
             <div className="dimension-filter" role="group" aria-label="Model dimension">
-              <GalleryFilters choices={["All","2D","3D","Studies"]} value={guided?"":dimension}
+              <GalleryFilters choices={["All","2D","3D","Studies"]} value={active === "All examples" ? dimension : ""}
                 select={value=>filterDimension(value)}/>
-              <button className="first-filter" aria-pressed={guided} onClick={()=>{filterDimension("All");search("");setTopic("");guide(true)}}>First simulations</button>
             </div>
             <GallerySearch value={query} search={search}
               title={dimension==="Studies"?"Search by model, input or monitor":"Search examples"}/>
@@ -673,11 +734,12 @@ export function Home({
           </div>
           <div className="catalog-layout">
             <aside className="physics-topics" aria-label="Filter by physics">
-              <h2>Physics</h2>
+              <h2>{active === "All examples" ? "Physics" : "Browse all by physics"}</h2>
               {["", "Real-world engineering", "Engineering CAD", ...filters.filter(t=>t!=="Real-world engineering" && t!=="Engineering CAD")].map((value) => (
-                <button key={value} aria-pressed={topic === value}
+                <button key={value} aria-pressed={active === "All examples" && topic === value}
                   disabled={!!value && value !== topic && !topicCounts.has(value)}
                   onClick={() => {
+                    if (active !== "All examples") filterDimension("All");
                     setTopic(value);
                     if(value==="Real-world engineering" || value==="Engineering CAD" || galleryTab==="HARDWARE" || galleryTab==="CAD"){
                       const target=new URL(location.href);
@@ -703,7 +765,7 @@ export function Home({
             </div>
           )}
           {library.tools}
-          {!guided && !library.only && (
+          {active === "All examples" && !library.only && (
             <div hidden={!!topic}>
               <MyExamples onCount={setPersonalCount} open={drop} dimension={dimension} query={query} />
             </div>
@@ -757,33 +819,52 @@ export function Home({
             </div>
           )}
           {guided && <p className="lesson-hint">Open an example and press Solve. Try changing one input and compare the results.</p>}
-          <div className="home-grid" data-list={library.list}>
-            {visible.map(({ name, group, hint, dimension }) => (
-              <div className="example-entry" key={name}>
-                <button
-                  className="model"
-                  data-dimension={dimension}
-                  onClick={() => (dimension === "2D" ? launch(name) : volume(name))}
-                >
-                  {library.preview(name).image}
-                  <span className="caption">
-                    <b>
-                      {dimension === "2D" ? <Shapes /> : <Box />}
-                      {dimension}
-                    </b>
-                    {group}
-                  </span>
-                  <strong>
-                    {name}
-                    <ArrowUpRight />
-                  </strong>
-                  <span>{guided ? lessons[name] : hint}</span>
-                  <small className="card-monitor">{library.preview(name).caption}</small>
-                </button>
-                {library.favorite(name)}
-                <Benchmark name={name} />
-              </div>
-            ))}
+          {active === "Benchmarks" && <p className="lesson-hint">Each link opens a related reference problem. Parameters may differ from the example.</p>}
+          <div className="home-grid" data-list={library.list} data-collection={active}>
+            {Array.from(groups, ([key, variants]) => {
+              const {name, group, hint, dimension} = variants.find(v => v.name === choices[key]) ?? variants[0];
+              const preview = library.preview(name);
+              const highlight = active === "Highlights" && highlights.get(name);
+              return (
+                <div className="example-entry model-entry" key={key}>
+                  <button
+                    className="model"
+                    data-dimension={dimension}
+                    onClick={() => (dimension === "2D" ? launch(name) : volume(name))}
+                  >
+                    {preview.image}
+                    {badges.get(name) && <em className="preview-badge">{badges.get(name)}</em>}
+                    <span className="caption">
+                      <b>
+                        {dimension === "2D" ? <Shapes /> : <Box />}
+                        {dimension}
+                      </b>
+                      {physicsLabel(group)}
+                    </span>
+                    <strong>
+                      {name}
+                      <ArrowUpRight />
+                    </strong>
+                    <span>{guided ? lessons[name] : highlight ?
+                      <>{highlight[0]}<small className="model-scope">{highlight[1]}</small></> : hint}</span>
+                    <small className="card-monitor">{preview.caption}</small>
+                  </button>
+                  {library.favorite(name)}
+                  <Benchmark name={name} />
+                  {variants.length > 1 && <label className="model-family">
+                    {key} · {variants.length} models
+                    <select aria-label={key} value={name}
+                      onChange={event => chooseVariant({...choices, [key]: event.target.value})}>
+                      {variants.map(v => <option key={v.name} value={v.name}>{v.dimension} · {v.name}</option>)}
+                    </select>
+                  </label>}
+                  {preview.studies.map(study =>
+                    <a key={study.id} className="attached-study" href={"/?study=" + study.id} onClick={openStudy}>
+                      <FlaskConical />{study.plan.title}
+                    </a>)}
+                </div>
+              );
+            })}
             {studies.map(({ id, name, image, method, samples, dimension, hint, metric }) => (
               <div key={id} className="example-entry">
                 {library.favorite(name)}
@@ -792,19 +873,7 @@ export function Home({
                   data-dimension="Studies"
                   href={"/?study=" + id}
                   aria-label={"Open study · " + name}
-                  onClick={(event) => {
-                    if (
-                      event.metaKey ||
-                      event.ctrlKey ||
-                      event.altKey ||
-                      event.shiftKey ||
-                      event.button !== 0
-                    )
-                      return;
-                    event.preventDefault();
-                    history.pushState({ fromGallery: true }, "", event.currentTarget.href);
-                    openBuilder(starterFromURL());
-                  }}
+                  onClick={openStudy}
                 >
                   {image && <img loading="lazy" src={image} alt={name+" · completed dashboard"} />}
                   <span className="caption">
@@ -854,7 +923,7 @@ export function Home({
                           <FlaskConical />
                           {category}
                         </b>
-                        {group}
+                        {physicsLabel(group)}
                       </span>
                       <strong>
                         {name}

@@ -1,4 +1,4 @@
-import { machineModel } from "./physicsRegistry";
+import { machineModel, analysisDefaults, type AnalysisKind } from "./physicsRegistry";
 import referenceDimensions from "../../optifem_studio/hardware.json";
 import { InspectorCard } from "./InspectorCard";
 import { LiveDesign } from "./LiveDesign";
@@ -9,7 +9,8 @@ import {
   Triangle,
 } from "lucide-react";
 import { NumberBox, Choice, Group } from "./controls";
-import { Body, cornerProfile, extendEnd, fittedDomain } from "./solid";
+import { hardware, type Hardware } from "./hardware";
+import { selectPhysics, type Vec, Body, cornerProfile, extendEnd, fittedDomain } from "./solid";
 import type { useVolumeWorkspace } from "./volume";
 
 type Props = ReturnType<typeof useVolumeWorkspace>["VolumeGeometry"];
@@ -55,6 +56,27 @@ export function VolumeGeometry({ state }: { state: Props }) {
             )}
           </div>
         </div>
+        {!count && !draft.equations && !draft.analysis && !draft.contacts && !draft.topology && !draft.bindings && !draft.complianceLoad && !draft.deposition &&
+          <Choice label="Fitted solid" value="" placeholder="Choose geometry…"
+            help="Start a mechanical model from a fitted mesh. This sets the domain, support, material defaults and compatible loads. Edit them in Physics and Materials, or undo to restore the previous domain."
+            choices={Object.fromEntries(Object.entries(referenceDimensions)
+              .filter(([,spec])=>spec.physics==="solid" && spec.faces.length===2)
+              .map(([id])=>[id,hardware[id as Hardware].title]))}
+            onChange={id=>edit(d=>{
+              const spec=referenceDimensions[id as Hardware];
+              d.hardware=id as Hardware;
+              d.size=[...spec.size] as Vec;
+              d.grid=[10,10,10];
+              selectPhysics(d,"solid");
+              delete d.featureSizing;
+              delete d.wallLayers;
+              delete d.fluid;
+              d.solid={young:205,poisson:.3,contrast:1,clamp:"y_min",face:"z_min",traction:0,stop:null,gap:.3,penalty:50,steps:2};
+              if("assembly" in spec)d.analysis=analysisDefaults(spec.assembly as AnalysisKind);
+              else if("bladeRoot" in spec)d.analysis=analysisDefaults("axialStage");
+              else if("shaft" in spec)d.analysis=analysisDefaults("rotation");
+              else d.solid.traction=1;
+            },-1)}/>}
         {count > 0 && regions}
         </InspectorCard>
         {multi >= 0 && (

@@ -42,7 +42,7 @@ output{color:#b4bdc4;margin-left:auto}
 </style>
 <small>OptiFEM Studio &nbsp; / &nbsp; Model library</small>
 <h1>Engineering showcase</h1>
-<p>Explore seven collections of solved models. Open a preview at full size or expand a measurement to compare three meshes. The middle row is the saved project. A change between grids measures sensitivity to the mesh, not accuracy against experiment.</p>
+<p>Explore solved engineering models. Open a preview at full size or expand a measurement to compare three meshes. The middle row is the saved project. A change between grids measures sensitivity to the mesh, not accuracy against experiment.</p>
 <div class="filters">
 <select aria-label="Physics"><option>All physics</option></select>
 <input type="search" aria-label="Search examples" placeholder="Search examples, fields and measurements">
@@ -84,7 +84,7 @@ function render() {
   for (const run of items) {
     const card = document.querySelector("template").content.cloneNode(true);
     const {slug,name,group,levels,quantity,field} = run;
-    const label = {thumbnail:field, geometry:"Geometry", mesh:"Mesh", time:motion[run.motion] || field + " · static", study:run.axis + " · 8 samples"}[view];
+    const label = {thumbnail:field, geometry:"Geometry", mesh:"Mesh", time:motion[run.motion] || field + " · static", study:run.axis + " · " + run.samples + " samples"}[view];
     const image = card.querySelector("img");
     image.alt = name + " · " + label;
     image.src = "../../examples/" + (view === "study" ? "studies/"+slug : slug+"/"+(view==="time"&&!run.motion?"thumbnail":view))+".webp";
@@ -101,6 +101,13 @@ function render() {
     const change = Math.abs(levels[1].value / levels[2].value - 1)*100;
     if(change>5) card.querySelector("aside").textContent = "Mesh sensitivity · "+change.toFixed(1)+"% difference from the finer grid. Refine before interpreting.";
     for(const [i,link] of card.querySelectorAll("footer a").entries()) link.href=slug+"/"+slug+(i?".vtu":".ofem");
+    if (run.cad) {
+      const link = document.createElement("a");
+      link.textContent = "STEP solid ↓";
+      link.download = run.cad;
+      link.href = run.cad;
+      card.querySelector("footer").append(link);
+    }
     main.append(card);
   }
 }

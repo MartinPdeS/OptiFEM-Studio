@@ -6,6 +6,7 @@ type Props = {
   label: string;
   caption?: string;
   help?: string;
+  optionHelp?: Record<string, string>;
   id?: string;
   className?: string;
   value: string | number;
@@ -13,7 +14,7 @@ type Props = {
   onPick: (value: string) => void;
 };
 
-export function Options({ label, caption, help, id, className, value, children, onPick }: Props) {
+export function Options({ label, caption, help, optionHelp, id, className, value, children, onPick }: Props) {
   const available = Children.toArray(children).flatMap((option) => {
     if (!isValidElement<ComponentProps<"option">>(option) || option.props.disabled) return [];
     return [{ key: String(option.props.value ?? option.props.children), text: option.props.children }];
@@ -49,7 +50,7 @@ export function Options({ label, caption, help, id, className, value, children, 
         <span>{available[0].text}</span>
       ) : (
         available.map(({ key, text }) => (
-          <button key={key} type="button" aria-pressed={key === String(value)} onClick={() => onPick(key)}>
+          <button key={key} type="button" data-help={optionHelp?.[key]} aria-description={optionHelp?.[key]} aria-pressed={key === String(value)} onClick={() => onPick(key)}>
             {text}
           </button>
         ))

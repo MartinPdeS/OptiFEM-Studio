@@ -1,4 +1,4 @@
-import { gasOptions, isRotating } from "./physicsRegistry";
+import { analysisSteps } from "./physicsRegistry";
 import { SegmentedControl } from "./StudioControls";
 import { InspectorCard } from "./InspectorCard";
 import type { Project } from "./model";
@@ -68,22 +68,12 @@ export function equationRows(model: Project | Volume) {
       model.format === 2 ? model.physics.optical : model.physics === "wave" || model.physics === "scattering";
     const joule = heat && current && (model.format === 3 || model.coupling?.joule !== false);
     const ac = model.format === 3 && model.ac;
-    if (model.format===3 && model.physics==="fluid") rows.push(["fluid",physics.fluid,"∇·u = 0, ρ Du/Dt = −∇p + ∇·(2μₑ S) − αu"]);
-    if (model.format===3 && model.physics==="solid") {
-      if(model.analysis?.kind==="mirrorDrive"){
-        rows.push(["static","Electrode pressure","p = ε₀V² / (2g²)"],["solid","Elastic mirror","∇·σ = 0"],["equations","Reflected beam","Δθ = 2θ"]);
-      }else if(model.analysis?.kind==="windDrive"){
-        rows.push(["fluid","Wind torque","τ = ½ρAV²R Cₚ cos³ β / λ₀"],["solid","Shaft dynamics","J dω/dt = τ − b(V)ω"],["solid","Wind power","P = τω"]);
-      }else if(model.analysis?.kind==="pmDrive"){
-        rows.push(["equations","Motor torque","τ = 3pψ Iq / 2"],["solid","Shaft dynamics","J dω/dt = max(τ − τₗ, 0) − bω"],["heat","Winding loss","Q = 3 I²ᵣₘₛ R"],["solid","Rotating frame","∇·σ + ρ ω² r eᵣ = 0"]);
-      }else if (isRotating(model.analysis)) {
-        const gas=gasOptions(model.analysis);
-        if(gas?.vaneAngle!==undefined) rows.push(["fluid","Stator potential flow","∇²φ = 0, u = ∇φ"]);
-        rows.push(["solid","Rotating frame","∇·σ + ρ ω² r eᵣ = 0"]);
-        if (gas) rows.push(["solid","Gas torque","τ = ∫ r (Vθ − ωr) dṁ"]);
-        if (gas && !gas.prescribeSpeed) rows.push(["solid","Shaft dynamics","I dω/dt = τ − bω"]);
-      }
-      else if (model.analysis?.kind === "modes") rows.push(["solid","Normal modes","Kφ = ω²Mφ, f = ω/(2π)"]);
+    if (model.format===3 && (model.physics==="fluid" || model.physics==="solid")) {
+      const steps=analysisSteps(model.analysis);
+      if(steps.length){
+        for(const [icon,title,method,equation] of steps)
+          rows.push([icon as EquationKind,title+" · "+method,equation]);
+      } else if(model.physics==="fluid") rows.push(["fluid",physics.fluid,"∇·u = 0, ρ Du/Dt = −∇p + ∇·(2μₑ S) − αu"]);
       else if (model.solid?.freestanding) rows.push(["solid","Freestanding elasticity","∇·σ + f = 0, ε = sym ∇u"]);
       else rows.push(["solid",physics.solid,"Div P = 0, F = I + ∇u"]);
     }
@@ -153,12 +143,13 @@ export function ModelEquations({ model, editor, children }: { model: Project | V
   const electric = model.format === 2 ? model.physics.electric : "off";
   const replacement = electric === "current" ? "static" : electric === "static" ? "current" : null;
   const additions = options.filter((kind) => kind !== replacement);
+  const composed = model.format===3 && analysisSteps(model.analysis).length>0;
   const equations = (
     <section className="governing" aria-label="Governing equations">
       {rows.map(([kind, name, formula], i) => (
         <div key={i}>
           <small>{singleField ? quantities[kind] : name}
-            {editor && !singleField && quantities[kind] && " · " + quantities[kind]}
+            {editor && !composed && !singleField && quantities[kind] && " · " + quantities[kind]}
           </small>
           {formula}
         </div>
@@ -170,7 +161,7 @@ export function ModelEquations({ model, editor, children }: { model: Project | V
   // Only directly selected fields belong above the switches. Couplings can
   // add equations or change their length without moving the control in use.
   const selected = rows.filter(([kind]) =>
-    kind !== "equations" && kind !== "joule" &&
+    (kind !== "equations" || (model.format===3 && !!model.analysis)) && kind !== "joule" &&
     !(model.format === 3 && model.physics === "scattering" && kind === "heat")
   );
   const fixed = model.format === 3 && !!fittedDomain(model);
@@ -182,9 +173,9 @@ export function ModelEquations({ model, editor, children }: { model: Project | V
           <section className="active-fields selected-fields" aria-label="Selected fields">
             {!rows.length && <p>Choose a field to start the model.</p>}
             {selected.map(([kind, name]) => (
-              <div key={kind}>
+              <div key={kind+name}>
                 <PhysicsMark kind={kind}/>
-                <span><small>{name}</small><em>{quantities[kind]}</em></span>
+                <span><small>{name}</small>{!composed && <em>{quantities[kind]}</em>}</span>
                 {editor.dimension === 2 && (kind === "heat" || kind === "current" || kind === "static" || kind === "wave") && (
                   <button type="button" aria-label={"Remove " + name}
                     data-help={"Remove " + name + " and its connections from this model."}

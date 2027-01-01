@@ -487,3 +487,8 @@ def volume_analysis(context, kind, options):
         context.progress(stage=spec["title"])
     readings = registered_adapter(kind)(kind, options, context.mesh, context)
     context.result["metrics"] = [[name, float(value)] for name, value in zip(spec["metrics"], readings, strict=True)]
+    if "sources" in spec:
+        sources = dict(spec["sources"])
+        if options.get("prescribeSpeed"):
+            sources["Rotor speed (rpm)"] = "Prescribed"
+        context.result["metricSources"] = sources

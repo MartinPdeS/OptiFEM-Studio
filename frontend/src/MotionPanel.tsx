@@ -2,7 +2,7 @@ import { useLayoutEffect, useRef } from "react";
 import { Pause, Play, RotateCcw } from "lucide-react";
 import { Check } from "./controls";
 import { numeric } from "./model";
-import { drivenShaft, rotorState } from "./motion";
+import { clipSeconds, deformationFraction, drivenShaft, rotorState, type MotionClock } from "./motion";
 import { MotionTransport } from "./MotionControls";
 import type { useVolumeWorkspace } from "./volume";
 
@@ -45,15 +45,17 @@ export function MotionPanel({state,scale,shape}:{state:State;scale:string;shape:
     if(angle.current && angle.current!==document.activeElement)angle.current.value=degrees;
     if(slider.current)slider.current.value=degrees;
   }),[clock,rotor,heldAngle,shaft]);
-  const action=modalPlayback?"mode":shaft && !holdFlow?(startup?"rotor startup":"rotor"):movingAir?"airflow":"scene";
+  const action=run?.data.driveFrequency?"response":modalPlayback?"mode":shaft && !holdFlow?(startup?"rotor startup":"rotor"):movingAir?"airflow":"scene";
   const playable=(shaft && !holdFlow) || modalPlayback || state.rotorPlayback;
   return <div className="shaft-panel">
-    <div className="motion-heading"><strong>{modalPlayback?"Mode shape":statorOnly?"Stator flow":startup?"Rotor startup":"Rotor motion"}</strong>
-      {shaft && <strong ref={speed} aria-label="Current shaft speed"/>}
+    <div className="motion-heading"><strong>{run?.data.driveFrequency?("Harmonic response · "+numeric(run.data.driveFrequency,5)+" Hz"):modalPlayback?"Mode shape":statorOnly?"Stator flow":startup?"Rotor startup":"Rotor motion"}</strong>
+      {shaft && <strong ref={speed} aria-label="Current shaft speed" data-help={startup
+        ? "Speed at the current startup time. The stress field uses the final equilibrium speed throughout playback."
+        : "Physical shaft speed used in the solve. Change shaft speed in Physics and solve again to update the loads."}/>}
     </div>
     {startup && rotor.timeConstant && <>
       <StartupCurve rpm={rotor.rpm} tau={rotor.timeConstant}/>
-      <div className="shaft-row">Time to 95% <span>{numeric(-Math.log(.05)*rotor.timeConstant,3)} s</span></div>
+      <div className="shaft-row" data-help="Time from rest to 95% of equilibrium speed, about three shaft time constants. The preview stretches this time for inspection.">Time to 95% <span>{numeric(-Math.log(.05)*rotor.timeConstant,3)} s</span></div>
     </>}
     {rotor && !shaft && !statorOnly && <span>Stationary · 0 rpm</span>}
     {playable && <>
@@ -70,7 +72,7 @@ export function MotionPanel({state,scale,shape}:{state:State;scale:string;shape:
       </div>
       {rotor && <small>{rotor.motion==="prescribed"?"Prescribed speed":"From rest"} · 1/{(rotor.slowdown??2000)/playback.rate} playback</small>}
     </>}
-    {shaft && rotor && <div className="angle-controls">
+    {shaft && rotor && <div className="angle-controls" data-help="Inspect a fixed orientation from 0 to 360°. This pauses rotation for viewing and leaves the solved speed, loads and stresses unchanged.">
       <div className="shaft-row">
         <label htmlFor="inspect-angle">Inspect angle</label>
         <div><input id="inspect-angle" type="number" min="0" max="360" step="0.1" ref={angle}
@@ -82,11 +84,11 @@ export function MotionPanel({state,scale,shape}:{state:State;scale:string;shape:
             e.currentTarget.value=degrees.toFixed(1);
             setHeldAngle(degrees*Math.PI/180);
           }}/>°</div>
-        <button type="button" aria-label="Use reference angle" onClick={()=>{cycle(false);setHeldAngle(0)}}><RotateCcw/></button>
+        <button type="button" aria-label="Use reference angle" data-help="Pause at 0° to compare the rotor with its reference orientation. The physical speed stays unchanged." onClick={()=>{cycle(false);setHeldAngle(0)}}><RotateCcw/></button>
       </div>
       <input type="range" ref={slider} aria-label="Rotor angle" min="0" max="360" step="0.1"
         onChange={e=>{cycle(false);setHeldAngle(e.currentTarget.valueAsNumber*Math.PI/180)}}/>
-      {rotor.stator && <Check label="Hold rotor still" value={heldAngle!==undefined}
+      {rotor.stator && <Check label="Hold rotor still" help="Freeze the displayed rotor while airflow continues. To analyze a stationary shaft, set Prescribed speed to 0 rpm and solve again." value={heldAngle!==undefined}
         onChange={hold=>setHeldAngle(hold?rotorState(clock.time,rotor).angle:undefined)}/>}
     </div>}
     {!statorOnly && <div className="motion-heading"><strong>Deformation</strong><span>{shape} · {scale}</span></div>}
@@ -94,5 +96,33 @@ export function MotionPanel({state,scale,shape}:{state:State;scale:string;shape:
       {rotor.startingTorque!==undefined && <> · Starting torque {numeric(rotor.startingTorque,4)} N·m</>}
       {rotor.power!==undefined && <> · {numeric(rotor.power,4)} kW</>}
     </small>}
+  </div>;
+}
+
+export function ShapePreview({clock, playing, play, disabled}:{
+  clock:MotionClock; playing:boolean; play:(value:boolean)=>void; disabled:boolean;
+}) {
+  const slider=useRef<HTMLInputElement>(null);
+  const percent=useRef<HTMLSpanElement>(null);
+  useLayoutEffect(()=>clock.subscribe(seconds=>{
+    const value=Math.round(100*deformationFraction(seconds));
+    if(slider.current)slider.current.value=String(value);
+    if(percent.current)percent.current.textContent=value+"%";
+  }),[clock]);
+  return <div className="shape-preview">
+    <div className="motion-heading"><strong>Shape preview</strong><span ref={percent}/></div>
+    <input type="range" min="0" max="100" aria-label="Displayed deformation percentage"
+      disabled={disabled} onChange={event=>{
+        play(false);
+        clock.seek(Math.acos(event.currentTarget.valueAsNumber/50-1)*clipSeconds/(2*Math.PI));
+      }}/>
+    <div className="deformation-controls">
+      <button type="button" disabled={disabled} onClick={()=>play(!playing)}>
+        {playing?<Pause/>:<Play/>}{playing?"Pause":"Play"} deformation
+      </button>
+      <button type="button" disabled={disabled} aria-label="Reset deformation" data-help="Return to 100% of the displayed displacement."
+        onClick={()=>{play(false);clock.seek(0)}}><RotateCcw/></button>
+    </div>
+    <small>Preview 0–100% of the scaled displacement. Stress and probe values stay fixed.</small>
   </div>;
 }

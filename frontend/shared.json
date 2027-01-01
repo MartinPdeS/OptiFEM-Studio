@@ -11,7 +11,7 @@
       "vendor/scientific-renderer/fields.ts": "23159affe0b3fc20104836037b101b4ada771f9b4525ea603db3095b9aa7112c",
       "vendor/scientific-renderer/grid.ts": "6c6338f031d45275963e426a44286c0b42c20467cab6ca7b06ea60c7de905104",
       "vendor/scientific-renderer/index.ts": "754e7f78ace9a959b3aedb7f2f3f4c0d8a017bfd1ef3167706db86a1054720bb",
-      "vendor/scientific-renderer/layers.ts": "0f17f78d9bff26b01918214ead98e438ccdf0514280e0054cbb435e8aabb29f3",
+      "vendor/scientific-renderer/layers.ts": "efc14b7f1c5a91dfb98d604910a0a1912cb550299d5b619d572d8964d6172230",
       "vendor/scientific-renderer/optics.ts": "34eb4d924f17d8265db2f24c7230ff8b95a52ebeb82290e389a6d8f5315b1073",
       "vendor/scientific-renderer/peeling.ts": "d34519ceeca68253680da9c6b1a76a95216fc84e73db30d73c29cf0f7aee25bd",
       "vendor/scientific-renderer/phaseSurface.ts": "2b7f7d1ba3c2972d0d3f69a2769a00fa7c764a7f8a623d2ad50a6f65b91c13e5",
@@ -29,14 +29,14 @@
     "version": "0.6.0",
     "files": {
       "vendor/scientific-studio/LICENSE": "81ee7204da88f9cb786806e093a9de56a8e037423d446c22a1353b5847851fc2",
-      "vendor/scientific-studio/components.tsx": "95ae31c150ca4fc159abbe65c18a461b479f7f5ea9054f88616956a05c409fce",
+      "vendor/scientific-studio/components.tsx": "a11838087be8012348229412bee2231fe79216ade1974d277f592e6d216e4853",
       "vendor/scientific-studio/design.ts": "9f0f584d9bd5d5559843d9b6e1277a7a54d237a909902e6cfc09ec97809be17f",
       "vendor/scientific-studio/figures.tsx": "e0320241a6794361a0ae3ed13143c80eae5d0a04ab829af0ca97c84c72ab7b7e",
       "vendor/scientific-studio/index.ts": "b27ea997b04494741744e5e713935c393e9b4c69907e8130aed9edad1a892269",
       "vendor/scientific-studio/measurements.ts": "260cfc331f5894b213f0dd91a43d3953c2b179da429e3aa09e3df451cd8aaef2",
       "vendor/scientific-studio/plots.tsx": "08059dcd86810e9af669d425f73e6af801f827f440d459285fd4f065594105a7",
       "vendor/scientific-studio/scientific-plot.ts": "08fd721d4e4887f523939352c540f26d2a3e7fd25b6ed24194ac787d95a4e91c",
-      "vendor/scientific-studio/view.ts": "37c83ba7ab6f276057d8f64543cfdf2c086a99438ac6adf73e682adad7820a14",
+      "vendor/scientific-studio/view.ts": "ed86b9fe06557fad7b2d818f3277449aeb4df9e5ec409eb860028e9a7ede8ee9",
       "vendor/scientific-studio/views.tsx": "2fff2b9b13357000cc903ea2e27ab1ea0caaad5cfa6bcb3b8fd7aa02e12f9cfa",
       "vendor/scientific-studio/workspace.ts": "aaa40c63c240936ad6d14851995460c205a1caf15bdf2d6cc2389e35d9d07438"
     }

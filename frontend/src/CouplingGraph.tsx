@@ -1,3 +1,5 @@
+import {analysisSteps} from "./physicsRegistry";
+import {transfers} from "../../optifem_studio/physics.json";
 import { useState } from "react";
 import { ArrowRight, LockKeyhole } from "lucide-react";
 import { InspectorCard } from "./InspectorCard";
@@ -68,6 +70,13 @@ export function CouplingGraph(props: Props<Project> | Props<Volume>) {
       active:m.coupling?.pockels!==false,toggle:()=>edit(d=>toggleLink(d,"pockels",m.coupling?.pockels===false))});
   } else {
     const edit=(props as Props<Volume>).edit;
+    for(const [,title] of analysisSteps(m.analysis)){
+      const transfer=transfers[title as keyof typeof transfers];
+      if(transfer){
+        const [from,to,quantity]=transfer;
+        edges.push({from,to,quantity,active:true});
+      }
+    }
     if (m.physics==="joule") {
       edges.push({from:m.ac?"AC":"Current",to:"Heat",quantity:"Joule heating · W/m³",active:true});
       if (!m.transient && !m.ac) edges.push({from:"Heat",to:"Current",quantity:"Resistivity feedback · K⁻¹",
@@ -96,7 +105,7 @@ export function CouplingGraph(props: Props<Project> | Props<Volume>) {
   const active=nodes.includes(node)?node:nodes[0];
   const regions=[{name:"Domain",mat:m.bg,item:-1},...m.items.flatMap((body,item)=>
     body.op==="layer"?[{name:body.name,mat:body.mat,item}]:[])];
-  return <InspectorCard className="transfer-map" title="Coupling map"
+  return <InspectorCard className="transfer-map" title="Coupling map" expanded={!m.analysis}
     status={edges.filter(edge=>edge.active).length+" active"}>
     {edges.map(edge=><button type="button" key={edge.quantity}
       aria-label={edge.from+" to "+edge.to+" via "+edge.quantity}
@@ -110,7 +119,7 @@ export function CouplingGraph(props: Props<Project> | Props<Volume>) {
         {edge.toggle ? <span className="transfer-switch"/> : <><LockKeyhole aria-hidden="true"/>Required</>}
       </span>
     </button>)}
-    <div className="transfer-regions">
+    {!m.analysis && <div className="transfer-regions">
       <button aria-expanded={expanded} onClick={()=>expand(!expanded)}>Inspect material inputs {expanded?"−":"+"}</button>
       {expanded && <>
       <div className="spread">{nodes.map(name=><button key={name} aria-pressed={name===active} onClick={()=>focus(name)}>{name}</button>)}</div>
@@ -127,7 +136,7 @@ export function CouplingGraph(props: Props<Project> | Props<Volume>) {
         </div>
       })}
       </>}
-    </div>
+    </div>}
     {m.feedback!==undefined && (m.format===2 ? m.physics.electric==="current" && m.physics.heat : m.physics==="joule") &&
       <ResistivitySlope value={m.feedback} set={value=>props.edit(d=>{d.feedback=value})}/>}
     {m.format===2 && m.physics.optical && <>

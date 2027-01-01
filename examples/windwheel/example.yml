@@ -4,7 +4,7 @@ catalog_order: 495
 new: true
 category: Mechanics
 description: A 1.2 m test rotor with twisted blades. Wind torque drives a generator against shaft drag. Feathering reduces thrust and driving torque.
-  The wake is illustrative.
+  No wake field is solved.
 kind: volume
 thumbnail: thumbnail.webp
 thumbnail_caption: Displacement

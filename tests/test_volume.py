@@ -1258,3 +1258,20 @@ def test_volume_caps(volume, monkeypatch):
         assert mesh["limitReason"] == "Server RAM cap"
         assert mesh["budgetMiB"] == 512
         assert mesh["tetrahedronLimit"] == (512 - 128) * 256
+
+
+def test_principal_stress_display(volume):
+    """Sampled principal values reproduce the solver's von Mises invariant in MPa."""
+    volume.update(physics="solid", grid=[4, 3, 3], solid=dict(
+        young=.001, poisson=0., face="x_max", clamp="x_min",
+        contrast=1, traction=-.1, stop=None, steps=3))
+    result = calculate(project=volume, solve=True)
+    samples = np.asarray(result["principalMPa"])
+    assert samples.shape == (min(512, len(result["cells"])), 13)
+    assert np.all(np.diff(samples[:, 1:4], axis=1) <= 0)
+    axes = samples[:, 4:].reshape(-1, 3, 3)
+    assert np.allclose(axes @ axes.transpose(0, 2, 1), np.eye(3))
+    field = next(f for f in result["fields"] if f["name"] == "Von Mises stress")
+    first, second, third = samples[:, 1:4].T
+    equivalent = np.sqrt(((first-second)**2 + (second-third)**2 + (third-first)**2) / 2)
+    assert np.allclose(equivalent, np.asarray(field["cellValues"])[samples[:, 0].astype(int)])

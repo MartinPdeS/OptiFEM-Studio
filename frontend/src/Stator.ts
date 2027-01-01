@@ -8,7 +8,6 @@ export class Stator extends T.Group {
     const span=domain[0], chord=.165*span, end=-domain[2]*.55-.042*span;
     const pitch=2*Math.PI/18;
     const metal=new T.MeshStandardMaterial({color:0xaebed0,roughness:.48,metalness:.18,side:T.DoubleSide});
-    const rim=new T.MeshStandardMaterial({color:0x647991,roughness:.54,metalness:.15,side:T.DoubleSide});
     const vertices:number[]=[], indices:number[]=[];
     for(let i=0;i<=36;i++){
       const t=i/36, u=T.MathUtils.clamp((t-.15)/.6,0,1);
@@ -32,17 +31,6 @@ export class Stator extends T.Group {
       const blade=new T.Mesh(geometry,metal);
       blade.rotation.z=i*pitch;
       this.add(blade);
-    }
-    // Open outer casing to expose the vane passages.
-    for(const [inner,outer,z,width] of [[.224,.252,end-chord,chord],[.497,.507,end-chord,.009*span],[.497,.507,end-.009*span,.009*span]]){
-      const shape=new T.Shape();
-      shape.absarc(0,0,outer*span,0,2*Math.PI,false);
-      const hole=new T.Path();
-      hole.absarc(0,0,inner*span,0,2*Math.PI,true);
-      shape.holes.push(hole);
-      const ring=new T.Mesh(new T.ExtrudeGeometry(shape,{depth:width,curveSegments:80,bevelEnabled:false}),rim);
-      ring.position.z=z;
-      this.add(ring);
     }
   }
 

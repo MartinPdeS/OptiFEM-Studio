@@ -23,6 +23,10 @@
     "error": null,
     "inputs": "4126af81cd4e9f1f62efcc1668e27bac894b6c47a1a848df1f3ef8c5f05e77af"
   },
+  "Adaptive telescope mirror": {
+    "error": null,
+    "inputs": "be189ad12d41e18db833bc6cea020da00601ec2a65dd1534c859d4f69e645da0"
+  },
   "Air-hole fiber": {
     "error": null,
     "inputs": "6c7c5ea2ba7704b38f769ecc3c78d51ef8d720df1d3635ed4da0b058614988ef"
@@ -166,6 +170,10 @@
   "Coaxial launch collar": {
     "error": null,
     "inputs": "be3ed6281e13762d0523a6e76c9d38269a200d1fc816e33d02a91ab9e1f2a89a"
+  },
+  "Coaxial magnetic gear": {
+    "error": null,
+    "inputs": "168c384752da4f382fc5d2c89cde3ba12987d8d8d9121e7095b3b3c0cc4cc366"
   },
   "Comb capacitor": {
     "error": null,
@@ -370,6 +378,10 @@
   "Eight-core fiber ring": {
     "error": null,
     "inputs": "d5c3aac9421c67796680ac9b2df4b9f234448a2a654f47567c33f56cc551c45a"
+  },
+  "Electromagnetic loudspeaker": {
+    "error": null,
+    "inputs": "00950ea44745ff8684838d9ecaece42aa95bc589a31f8b2b31fe6f5497435a05"
   },
   "Electron drift through a constriction": {
     "error": null,
@@ -931,6 +943,10 @@
     "error": null,
     "inputs": "075d2ac9e21081c7761733eb128217ee4098015c3b99578a45c76e03e73226ac"
   },
+  "Regenerative brake dynamometer": {
+    "error": null,
+    "inputs": "153715e3068c54be681ea6150e5bce4dba99e8ceb1a16219a5b440b849a2fc5b"
+  },
   "Regeneratively cooled rocket nozzle": {
     "error": null,
     "inputs": "ff1be7dd02a0e6d7d32500e66a4437250d4f1f591443d6ea1e9ac9e7456d4fb5"
@@ -1098,6 +1114,10 @@
   "Swept turbine blisk": {
     "error": null,
     "inputs": "ac5098cb120373792dd2cdae8bdae3edb2208cf073b10e176e57b9876ee0d7e1"
+  },
+  "Taipei-inspired tuned mass tower": {
+    "error": null,
+    "inputs": "ff17d13a3cdc72d49f0e1b8149ff6f424bb8e6af9f01856bb68c17b9d9763bd5"
   },
   "Telecom window coating": {
     "error": null,
@@ -1274,6 +1294,10 @@
   "Webb mirror thermal drift": {
     "error": null,
     "inputs": "ac6b4ad40190251ceeb2908db973594b128ce8ef651854489c97c52075b55072"
+  },
+  "Wireless charging coupler": {
+    "error": null,
+    "inputs": "f85b46f1c4d67ffa96cf5fe66952b2c897deea8564febae368e6c5116a1046aa"
   },
   "Wound rotor motor": {
     "error": null,

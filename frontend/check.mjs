@@ -7,7 +7,7 @@ import "./tests/diagnostics.mjs";
 import { OrthographicCamera, Vector3 } from "three";
 import assert from "node:assert/strict";
 import {
-  coreSegments, velocityFields, frameVolume, studySamples, propose, customList, linkInputs, passes, studyLabels, studyScale, gridAxis, studyReading, appendReading, studyDefaults, resonance, stages, wakeReading, assessSolution, auditRun, spectrum, distribution, polarization,
+  coreSegments, bodySurfaces, opacityField, layerField, velocityFields, frameVolume, studySamples, propose, customList, linkInputs, passes, studyLabels, studyScale, gridAxis, studyReading, appendReading, studyDefaults, resonance, stages, wakeReading, assessSolution, auditRun, spectrum, distribution, polarization,
   tutorials, flagships, SweepQueue, references, sample, opticalRange, unavailable,
   applyReference, assignVolume, sampledOptimum, designCases, scoreDesign, validProfile, extendEnd,
   nextDesign, cornerProfile, volumeAbove, parseSpectrum, opticalSample, rankDesigns, dispersionRows,
@@ -1321,7 +1321,7 @@ assert.deepEqual(assessSolution(accurate).guidance,[]);
 
 // Non-axis-aligned tetrahedron in micrometers. Rigid rotation at 3 rad/s.
 const rotationNodes=[[1,1,2],[4,2,2],[1,3,2],[1,1,6]];
-const [rotationQ, rotationCurl]=velocityFields({
+const [rotationQ, rotationCurl, strainRate, divergence]=velocityFields({
   points:rotationNodes, cells:[[0,1,2,3]],volumes:[4],
   fields:["x","y","z"].map((axis,i)=>({name:"Velocity "+axis,unit:"m/s",
     values:rotationNodes.map(([x,y])=>[-3*y,3*x,0][i]*1e-6)}))
@@ -1338,4 +1338,28 @@ assert.equal(core.length,6);
 for(const i of [0,3]){
   assert.ok(Math.abs(core[i]-1.3)<1e-9);
   assert.ok(Math.abs(core[i+1]-1.6)<1e-9);
+}
+
+assert.ok(strainRate.values.every(v=>Math.abs(v)<1e-12));
+assert.ok(divergence.values.every(v=>Math.abs(v)<1e-12));
+assert.ok(velocityFields(axialRotation)[4].values.every(v=>Math.abs(v-12e-6)<1e-12));
+{
+  const result={points:[[0,0,0],[1,0,0],[0,1,0],[0,0,1],[0,0,-1]],
+    labels:[1,2],cells:[[0,1,2,3],[0,2,1,4]],fields:[{name:"T",unit:"K",values:[1,2,3,4,5]}],
+    timeline:{samples:[[[0,0,0,0,0],[1,2,3,4,5]]]}};
+  const field=result.fields[0];
+  const weights=opacityField(result,"f1-min(f1)").weights;
+  assert.deepEqual([...weights],[0,.25,.5,.75,1]);
+  assert.throws(()=>opacityField(result,"f1+1"),/dimension|unit/i);
+  assert.throws(()=>opacityField(result,"f1-f1"),/varying/);
+  const bodies=bodySurfaces(result,field,{},[{label:1,style:"Glass",alpha:.4}],weights);
+  assert.equal(bodies.reduce((n,b)=>n+b.triangles.length,0),7);
+  assert.equal(bodies.find(l=>l.finish==="Glass").triangles.length,3);
+  assert.equal(bodies.find(l=>l.intensity).triangles.length,4);
+  const visible=bodySurfaces(result,field,{},[{label:2,style:"Hidden",alpha:1}]);
+  assert.equal(visible.length,1);
+  assert.equal(visible[0].triangles.length,4);
+  assert.deepEqual(layerField(result,{field:"T",frame:0}).values,[0,0,0,0,0]);
+  assert.deepEqual(layerField(result,{formula:"f1-min(f1)"}).values,[0,1,2,3,4]);
+  assert.equal(layerField(result,{field:"T",frame:3}),undefined);
 }

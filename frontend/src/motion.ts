@@ -1,6 +1,12 @@
 import type { VolumeResult } from "./solid";
 
 export const clipSeconds = 3;
+// A static solve supplies one endpoint. Start at the solved shape and
+// ease to the reference geometry and back without reversing the load.
+export function deformationFraction(seconds:number) {
+  return (1 + Math.cos(2*Math.PI*seconds/clipSeconds))/2;
+}
+
 type Shaft = NonNullable<VolumeResult["rotor"]>;
 
 // An RPM reading alone never authorizes a transform. Evaluate the exact

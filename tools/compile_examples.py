@@ -148,7 +148,9 @@ for path in sorted(library.glob("*/example.yml")):
                 or levels[1]["grid"] != grid
                 or not 0 < levels[0]["cells"] < levels[1]["cells"] < levels[2]["cells"]
                 or not data["studies"]
-                or data["studies"][0]["plan"]["metric"] != reference["quantity"]
+                or reference["quantity"] not in (
+                    data["studies"][0]["plan"]["metric"], *data["studies"][0]["plan"].get("monitors", [])
+                )
                 or any(
                     type(level["cells"]) is not int
                     or not math.isfinite(level["value"])

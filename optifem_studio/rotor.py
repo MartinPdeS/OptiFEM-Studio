@@ -34,6 +34,17 @@ def migrate_rotation(project):
     return converted
 
 
+def rotor_mass(mesh, density):
+    """Integrate the mass moments shared by shaft drives and prescribed rotation."""
+    xyz = mesh.points
+    # Consistent centrifugal forces and polar inertia of the tetrahedra
+    # about the Z axis, using the P1 mass matrix integrated exactly.
+    xy = xyz[mesh.cells, :2]
+    moment = density * mesh.measures[:, None, None] * (xy.sum(axis=1, keepdims=True) + xy) / 20
+    inertia = float(np.sum(moment * xy))
+    return moment, inertia
+
+
 def rotating(kind, options, mesh, context):
     """Registered steady rotating-frame elasticity with optional momentum transfer."""
 
@@ -42,11 +53,7 @@ def rotating(kind, options, mesh, context):
     if mesh.order != 1 or solid.get("stop") or any(key in solid for key in ("modalDensity", "drive", "acceleration")):
         raise ValueError("Use linear solids without contact, prestress or other drives.")
     xyz = mesh.points
-    # Consistent centrifugal forces and polar inertia of the tetrahedra
-    # about the Z axis, using the P1 mass matrix integrated exactly.
-    xy = xyz[mesh.cells, :2]
-    moment = options["rotorDensity"] * mesh.measures[:, None, None] * (xy.sum(axis=1, keepdims=True) + xy) / 20
-    inertia = float(np.sum(moment * xy))
+    moment, inertia = rotor_mass(mesh, options["rotorDensity"])
     nodal = np.zeros_like(xyz)
     operating = dict(inertia=inertia, motion="prescribed")
     gas_metrics = []
@@ -117,7 +124,7 @@ def rotating(kind, options, mesh, context):
     return [operating["rpm"], *gas_metrics, inertia, *elastic_response(mesh, context, nodal)]
 
 
-def elastic_response(mesh, context, nodal):
+def elastic_response(mesh, context, nodal, *, solver=None):
     """Solve static loads and publish the displacement and stress fields."""
     from OptiFEM import ElasticSolid
     from .storage import samples
@@ -128,7 +135,7 @@ def elastic_response(mesh, context, nodal):
         contrast = _number(value=solid["contrast"], low=1e-6, high=1e6)
         young = np.where(context.labels > 0, contrast * young, young)
     support = solid["clamp"]
-    solver = ElasticSolid(
+    solver = solver or ElasticSolid(
         space=mesh,
         young=young,
         method="ldlt",

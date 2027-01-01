@@ -138,8 +138,8 @@ def test_catalog_images():
     for item in models.values():
         if item["model"].get("physics") == "solid":
             kind = item["model"].get("analysis", {}).get("kind")
-            rotating = kind in ("rotation", "swirlDrive", "axialStage", "pmDrive", "windDrive")
-            expected = "timeline" if kind == "impact" else "deformation" if rotating or kind == "modes" else "orbit"
+            rotating = kind in ("rotation", "swirlDrive", "axialStage", "pmDrive", "windDrive", "fluxgear", "recuperator")
+            expected = "timeline" if kind == "impact" else "deformation" if rotating or kind in ("modes","voicecoil","tunedtower") else "orbit"
             assert item["motion"] == expected
             assert ("time" in item["images"]) == bool(expected)
             captions = {"modes": "Mode shape", "buckling": "Mode shape", "harmonic": "Displacement amplitude",

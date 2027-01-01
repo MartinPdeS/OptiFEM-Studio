@@ -1,3 +1,4 @@
+import { engineeringHelp } from "./engineeringHelp";
 import { controls } from "./physicsRegistry";
 import { Propagation } from "./Propagation";
 import { FieldSolver } from "./FieldGraph";
@@ -163,7 +164,7 @@ export function VolumeMeshingStudy({ state }: { state: Props }) {
       <>
         {draft.analysis?.kind==="modes" && <Group name="Vibration modes">
           <NumberBox label="Eigenmodes" integer min={1} max={controls.modeCount[4]} value={modeCount}
-            help="Compute the lowest frequencies together. Choose a shape in Results without solving again."
+            help={engineeringHelp.modeCount}
             onChange={value=>edit(d=>{
               d.analysis!.options.modeCount=value;
               if(monitored>value)d.analysis!.options.mode=value;

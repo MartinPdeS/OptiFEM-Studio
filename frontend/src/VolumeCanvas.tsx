@@ -1,10 +1,11 @@
+import { bodySurfaces, opacityField } from "./bodyViews";
 import {fieldOverlays} from "./resultLayers";
 import {initialVisual} from "./Visualization";
-import { machineModel, gasOptions } from "./physicsRegistry";
+import { gasOptions } from "./physicsRegistry";
 import { assign, materialId } from "./project3";
 import { ViewDivider } from "../vendor/scientific-studio/views";
 import { Wavefield } from "./Wavefield";
-import { bindView, planeDrag, viewportDefaults } from "../vendor/scientific-studio";
+import { type ViewExportAction, bindView, planeDrag, viewportDefaults } from "../vendor/scientific-studio";
 import { useMemo, cloneElement, useEffect, useRef, useState } from "react";
 import { ViewportToolbar } from "./StudioControls";
 import { VolumeExport } from "./VolumeExport";
@@ -40,6 +41,19 @@ export function VolumeCanvas({ state }: { state: Props }) {
     present, setDesignGrid, flow, fail, meshView, setMeshView
   } = state;
   const {visual,inspectorData}=state;
+  const styled=useMemo(()=>{
+    if (!figure || !result || !field || view!=="Surface" || otherPlot ||
+      (!visual.bodies.length && !visual.expression)) return figure;
+    const primary=figure.data.find(layer=>layer.type==="surface" && layer.scale);
+    if(primary?.type!=="surface" || !primary.scale) return figure;
+    let weights:Float32Array|undefined;
+    if(visual.expression && inspectorData){
+      try { weights=opacityField(inspectorData,visual.expression).weights; }
+      catch { /* The editor reports invalid and constant frames. */ }
+    }
+    const surfaces=bodySurfaces(result,field,primary.scale,visual.bodies,weights);
+    return {...figure,contextShell:undefined,data:[...surfaces,...figure.data.filter(layer=>layer.type==="lines" && layer===figure.flowLayer)]};
+  },[figure,result,field,view,otherPlot,visual.bodies,visual.expression,inspectorData]);
   const overlays=useMemo(()=>!inspectorData||!visual.layers.length || view==="Streamlines"||view==="Wavefield" ? []
     :fieldOverlays(p,inspectorData,visual.layers.filter(layer=>view!=="Volume" || layer.kind!=="Volume")),
     [p,inspectorData,visual.layers,view]);
@@ -91,10 +105,11 @@ export function VolumeCanvas({ state }: { state: Props }) {
       }
     }
   });
+  const [viewExports,setViewExports]=useState<ViewExportAction[]>([]);
   const adapter=useRef(activeView);
   adapter.current=activeView;
   useEffect(()=>{
-    if(canvas.current)return bindView(canvas.current,()=>adapter.current());
+    if(canvas.current)return bindView(canvas.current,()=>adapter.current(),undefined,setViewExports);
   },[canvas]);
   const primaryStyle = split ? {flex:"0 0 calc("+width+"% - 3.5px)"} : undefined;
   const model = modelView ? <Cad perspective={perspective} materialMesh={materialMesh} isolated={isolated}
@@ -178,6 +193,7 @@ export function VolumeCanvas({ state }: { state: Props }) {
       }}
       data-help={
         areaTool?"Drag diagonally across the 3D slice to measure a region.":measuring?"Pick two points for distance, then a third for angle and area. Escape ends measurement.":
+        mode==="Physics"&&p.hardware&&p.physics==="solid"?"Blue marks supports. Hover a label to reveal its faces through the solid.":
         mode==="Physics"&&p.hardware?"Labels mark the boundary conditions on the fitted mesh. Drag to rotate.":
         mode==="Physics"&&p.physics==="fluid"&&p.fluid?.buoyancy?"Orange marks the hot wall. Cyan marks the cold wall.":
         mode==="Physics"&&p.physics==="fluid"?"Orange marks the drive. Set the drive and any outlet in Physics.":
@@ -225,12 +241,13 @@ export function VolumeCanvas({ state }: { state: Props }) {
             {otherPlot && <strong>#{runId}{timeline && " · " + formatQuantity(timeline.duration * frame / lastFrame,"ns",5)}</strong>}
             <SceneView composition={composition} perspective={perspective}
               meshAnchor={mode==="Mesh" ? p.items[selected]?.center : undefined}
-              fig={figure}
+              fig={styled ?? figure}
               deformation={view==="Deformation" && motion ? {vectors:motion,factor:deformationFactor,
-                assembly:machineModel(run?.project.analysis), tilt:result?.scanTilt, shaft:result?.rotor, modal:state.modalPlayback,
-                heldAngle:state.heldAngle,gas:gasOptions(run?.project.analysis), light, room:state.turbineRoom, airflow:state.airflow,
+                assembly:state.assemblyContext && run?.project.hardware && !refId ? run?.project.analysis : undefined, response:result?.assemblyResponse,
+                shaft:result?.rotor, modal:state.modalPlayback,
+                heldAngle:state.heldAngle,gas:gasOptions(run?.project.analysis), light, airflow:state.airflow,
                 stator:result?.rotor?.stator, rows:state.stageRows,
-                clock:state.timeline ? undefined : state.clock}:undefined}
+                shapeClock:state.shapeClock,clock:state.timeline ? undefined : state.clock}:undefined}
               rig={rig}
               interaction={viewing?{
                 region:point=>{
@@ -369,7 +386,7 @@ export function VolumeCanvas({ state }: { state: Props }) {
             onClick={event=>event.currentTarget.dispatchEvent(new CustomEvent("studio-view-options",{bubbles:true}))}>
             <Ellipsis/>
           </button>}
-          <VolumeExport state={state} png={async () => {
+          <VolumeExport state={state} viewExports={viewExports} png={async () => {
             const design = canvas.current?.querySelector<HTMLCanvasElement>(".cad canvas");
             if (design) {
               const a = document.createElement("a");

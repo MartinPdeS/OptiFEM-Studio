@@ -453,6 +453,56 @@ Parameter bindings, tensors, mode settings and coupled optical responses
 do not carry over. Optical drawings become finite scatterers occupying
 half of the z extent. Wide devices can excite modes beyond the TEM model.
 
+Compose a 3D result
+^^^^^^^^^^^^^^^^^^^
+
+Solve **Thermal vias** and expand **Results → Plot → Visualization studio**.
+The **Scene tree** shows the primary quantity. In **Body materials**,
+choose **Copper** for the heater and leave the vias on **Field**. Select
+**Hidden** to expose an interface. The renderer uses the solved mesh
+boundaries for these overrides. A shared triangle has one owner, with
+field colors taking priority over a finish. Changing a finish leaves the
+material properties and solver inputs unchanged.
+
+Use **Expression layer** to add a slice of ``f1-min(f1)`` when f1 is
+temperature. The result is the rise in kelvin above the minimum nodal
+temperature in that frame. Check the displayed field order before reusing a
+formula. On a surface layer, choose **Layer region** to restrict it to one
+body. Hide that body in the primary surface to prevent overlapping colors.
+Use **Opacity expression** with ``f1`` to fade cooler regions. The minimum
+maps to zero opacity and the maximum to full opacity before the layer opacity
+is applied. A constant or invalid frame uses uniform opacity. For comparisons
+across time, remember that the opacity range is recalculated at each frame.
+
+For **Transient microheater**, pin a temperature overlay to a saved frame
+and move the primary time slider. In **Open field dashboard**, compare two
+to four views of the same solve. Orbit one to rotate all views. The section
+normal and position are shared. Each viewport can select a field, plot and
+available time step. **Match field scales** shares limits between panels
+showing the same quantity and unit. **Design graph** samples 257 positions
+along the section centerline. Only matching units enter the figure editor.
+This is a linear interpolation of nodal results, even for higher-order solves.
+
+**View templates** stores named scene settings or dashboard layouts in the
+current browser. These contain no solved arrays. Apply scene templates on
+the same view with compatible fields, region names and time steps. Dashboard
+templates match field names and units. Each library holds up to 24 entries.
+
+For solved three-component velocities, add **Strain rate**, **Divergence**
+or **Helicity density** to inspect shear, local expansion or alignment of
+velocity and curl. Strain rate is the square root of twice the squared
+Frobenius norm of the symmetric velocity gradient. Each diagnostic uses the
+linear tetrahedral gradient and volume-weighted nodal projection. Helicity
+density uses the nodal velocity dotted with each incident cell's curl.
+
+For solids with symmetric stress tensors, switch from **Deformation** to
+**Surface** and choose **Principal stress axes**. Up to 512 cells are
+sampled in mesh order. The glyphs show undeformed cell centers, including
+those behind the surface. Orange denotes tension and blue compression.
+Lengths share the largest sampled absolute stress as a reference. Repeated
+eigenvalues have no unique axis and are omitted, along with components
+below 0.2% of that reference. Use the full stress field for extrema.
+
 Explore a linked section
 ^^^^^^^^^^^^^^^^^^^^^^^^
 
@@ -1522,35 +1572,74 @@ Keep the view open during export. Click **Cancel** to discard the animation.
 Motor, wind rotor and laser scanner
 -----------------------------------
 
+Build a drive from a blank volume
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+#. Open **Blank volume**. In **Geometry → Solids → Fitted solid**, choose
+   **EV traction motor**, **Offshore wind turbine · scale rotor**, or
+   **Swept turbine blisk**. This inserts a fitted mesh with support and
+   load patches. The blisk starts with the guide vane load model.
+#. In **Physics → Load model**, choose the loading for the solid.
+   **Active physics** identifies the calculation behind each component.
+   Open **Coupling map** to see how torque, force and heat pass between
+   components. Required transfers follow the selected load model.
+   Check the modulus and Poisson ratio in **Materials** and set the
+   mesh density in **Mesh**. Select **Solve**.
+#. In **Results → Measure**, read the method beneath each measurement.
+   Structural FEM gives the displacement, stress and reaction. The shaft
+   balance gives equilibrium speed unless you prescribe it directly.
+   The stator FEM solves one passage and repeats it by rotational symmetry.
+
+You can also draw a solid, select **Solid mechanics** and apply a motor,
+wind, magnetic gear or generator load. Choose separate support and load
+faces. The rotation axis is Z through the origin. The model distributes
+torque as a couple on the selected face and applies centrifugal loads
+throughout the solid. For wind, the swept radius is half the X extent.
+Use geometry and coefficients appropriate to these assumptions.
+An equivalent surface load does not resolve a magnetic field or a wake.
+
+Inspect fitted boundaries
+~~~~~~~~~~~~~~~~~~~~~~~~~
+
+In **Physics**, blue marks a fixed support and orange marks a surface
+load on a fitted solid. Hover a label to reveal its triangles through
+the solid. Click the label to focus the related input. Hovering a shaft
+speed or rotor density highlights the solid affected by centrifugal loading.
+
+For the wireless charging coupler, **Primary current** drives the circuit.
+The **Mean axial force** label identifies the underside of the receiver
+plate where the mechanical load acts. Hover **Coil gap** or **Primary
+current** to inspect the same ring. The blue outer rim stays fixed.
+
+Reading the example results
+~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
 Open one of these models from the gallery and choose **Solve**. Use
 **Results → Plot → Deformation** to inspect the result. Select **True**
 for physical displacements or choose the magnification beside it. **Measure** reports the unscaled values.
 Each linked study samples 11 settings. Choose **Start run** to draw
 the curves.
 
-* **EV traction motor.** The cutaway shows the fixed copper windings
-  around a slotted rotor. The motor model assumes synchronous operation
+* **EV traction motor.** The mesh covers the slotted rotor. The motor model assumes synchronous operation
   with zero direct-axis current. Double the phase current in the
   `traction study <http://127.0.0.1:8050/?study=tractioncore-sweep>`__.
   Torque doubles and copper loss quadruples. The temperature estimate
   uses a single thermal resistance to coolant. Efficiency includes
-  copper loss alone. The flux guides illustrate rotation. The model
+  copper loss alone. The model
   does not solve the magnetic field.
 * **Offshore wind turbine · scale rotor.** The three twisted blades
   span a 1.2 m test rotor. The `wind study <http://127.0.0.1:8050/?study=windwheel-sweep>`__
   holds the tip speed ratio and force coefficients fixed. Power grows
   with the cube of wind speed and thrust with its square. Feathering
   changes the load coefficients while the mesh keeps its original
-  twist. The tower and wake provide visual context.
+  twist. The solver uses aerodynamic coefficients without a wake field.
 * **MEMS laser scanner.** Electrostatic pressure on half the plate
   twists two silicon bars. The `scanner study <http://127.0.0.1:8050/?study=torsionmirror-sweep>`__
   uses a fixed gap. Beam deflection is twice the fitted mirror tilt.
-  The reflected ray follows the magnified tilt. Switch to true scale to
-  inspect the physical deflection.
+  Read the beam angle in **Measure**. Display magnification only changes the plotted deformation.
   Frequency is estimated from torsional stiffness and polar inertia.
 
-The colored parts carry the finite-element solution. Stationary
-housings, windings and optical fixtures provide context.
+The viewport displays the meshed parts and their solved fields.
 
 Shaft playback starts from rest. The model integrates the torque balance
 with inertia from the mesh and a linear resisting torque. The motor stalls
@@ -1562,7 +1651,15 @@ and stress represent equilibrium throughout playback. Geometry editing
 does not generate motion.
 
 Open **Results → Motion** for rotor playback, vibration modes or a
-recorded displacement history. A static displacement alone has no Motion tab.
+recorded displacement history. For a nonzero static displacement, choose
+**Play deformation** in **Plot → Deformation** or **Motion**. This shape
+preview pauses rotation and cycles between the undeformed geometry and
+the full displayed displacement at the selected scale. Drag the slider
+to inspect a fraction or choose **Reset deformation** to restore 100%.
+The percentage describes the displayed shape only. It has no physical
+time axis, and field values and probe readings stay at the solved state.
+Starting rotor playback restores the full displayed displacement.
+
 For a torque-driven rotor, the curve shows speed against physical time.
 **Play rotor startup** begins at rest. Pause to read the current speed
 or drag **Inspect angle** to examine an orientation. The angle changes
@@ -1570,12 +1667,59 @@ only the view. **Reset motion** rewinds playback. For the jet stage,
 **Hold rotor still** lets airflow continue at a fixed rotor angle.
 The lock also applies to animation exports.
 
+Six CAD studies with equivalent loads
+-------------------------------------
+
+Open **Engineering** in the gallery and choose a model. Each flask link
+runs a 13-point sweep. In **Results → Plot → Deformation**, enable
+**Show surrounding assembly** to see the mechanism. In **Geometry**,
+use **Presentation view**. Only the colored solid carries finite-element
+results. The additional hardware provides context and starts hidden.
+Use **Measure** for physical values. Three saved mesh results show how
+a selected structural quantity changes with resolution. These comparisons test mesh sensitivity
+and carry no experimental calibration.
+
+* **Electromagnetic loudspeaker.** Sweep drive frequency across the
+  cone resonance. The force factor converts peak current to axial force.
+  The fitted cone supplies the stiffness for one moving mass and a
+  viscous damper. The pressure at one metre assumes a compact baffled
+  piston with effective radius 40% of the diameter. Use this estimate
+  only when the wavelength greatly exceeds the radiator size.
+* **Taipei-inspired tuned mass tower.** The 1.2 m tabletop model uses
+  two coupled masses under harmonic base acceleration. The elastic roof
+  compliance sets the primary stiffness. Compare roof motion with the
+  bare tower at the same frequency. Set **Damper mass ratio** to zero
+  to remove the absorber. The modeled primary damping ratio stays at 2%.
+* **Coaxial magnetic gear.** Sweep electrical load angle to vary torque
+  under synchronous operation. A fixed modulator and four input and
+  sixteen output pole pairs give counter-rotation at a 4 to 1 speed
+  ratio. The ideal coupling law omits magnetic saturation and slip.
+* **Regenerative brake dynamometer.** The drive supplies constant torque.
+  Bearing drag and generator damping set the final speed. Compare recovered
+  electrical power and waste heat. The thermal resistance gives steady
+  generator temperature rise. This operating point does not predict
+  vehicle stopping distance.
+* **Wireless charging coupler.** Vary the gap between coaxial coils and
+  compare delivered power with winding loss. The receiver circuit uses
+  an approximate gap-dependent mutual inductance. Set residual reactance
+  to zero to cancel mean axial force while power transfer continues.
+* **Adaptive telescope mirror.** A linear stack drives the central pad
+  against the elastic stiffness of the mirror. At normal incidence the
+  reflected wavefront range equals twice the axial displacement range
+  on the polished face. Change the probe wavelength to express the same
+  optical path change in waves.
+
+For the cone and tower, **Motion → Play response** shows one slowed
+harmonic cycle. Peak field colors remain fixed. The gear and brake
+start from rest under drive torque. The charging plate and mirror are
+static. Their moving gallery previews orbit the camera.
+
 Compose a visualization
 -----------------------
 
 Open **Results → Plot → Visualization studio** on a solved 3D field.
 Start with **Scientific** for the original display. **Cinematic** adds
-smoke, a translucent casing and studio lighting to the gas-driven rotor.
+lighting and flow styling where solved paths are available.
 **Flow** emphasizes particles, **X-ray** fades the primary field and
 **Performance** reduces the particle count. **Save look** and **Recall**
 keep a snapshot while the panel is mounted. These display changes do not
@@ -1644,17 +1788,14 @@ The 18 stationary guide vanes turn the flow before it reaches the
 24 moving blades. The rotor extracts torque as the gas loses angular
 momentum.
 
-.. figure:: _static/jet-turbine.gif
-   :alt: Orange inlet traces pass through fixed guide vanes toward a spinning rotor. Cyan traces spiral downstream.
-
-   The blade colors show displacement magnitude. The default view
-   magnifies displacement 12 times and slows rotation by a factor of 2,000.
+The blade colors show displacement magnitude. Animation speed and
+displacement magnification affect the display only.
 
 #. With Studio running, open `Jet turbine rotor <http://127.0.0.1:8050/?volume&example=Jet%20turbine%20rotor>`__
    or find it in the gallery. Choose **Solve**.
 #. In **Results → Plot**, select **Deformation** and **Stage**.
-   Enable **Turbine room** and **Airflow**, clear **Mesh overlay**,
-   then choose **Motion → Play rotor startup** to reproduce the animation.
+   Enable **Stator streamlines**, clear **Mesh overlay**,
+   then choose **Motion → Play rotor startup**.
 #. Select **Stator** to isolate the fixed vanes. Follow the orange
    traces as they turn. Select **Rotor** to inspect the blade tips,
    where displacement is greatest. **Results → Measure** lists the
@@ -1691,9 +1832,8 @@ this load.
 **What the animation represents.** Studio solves steady potential flow
 in one stator passage and repeats it around the shaft. A momentum balance
 and shaft drag determine the equilibrium speed. The elastic solve includes
-gas and centrifugal loads. The test cell, extended inlet and cyan exhaust
-paths are illustrative. The gap in the traces marks the moving blade
-passages, where the model leaves the flow unresolved.
+gas and centrifugal loads. Streamlines stop at the stator outlet. The model
+leaves the rotor passage and exhaust flow unresolved.
 
 AC heating under pressure
 -------------------------

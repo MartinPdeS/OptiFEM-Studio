@@ -1,11 +1,20 @@
+import { bodySurfaces, computedField } from "./bodyViews";
 import * as T from "three";
 import { computeConvolution, lineConvolution, velocityInvariants, type Layer } from "../vendor/scientific-renderer";
 import { displayField, locate, meshFaces } from "./tetra";
+import { palettes } from "./fieldScale";
 import { volumeFigure } from "./volumeView";
 import type { Scalar, Vec, Volume, VolumeResult } from "./solid";
 import type { Overlay } from "./Visualization";
 
 export const coreSegments = new WeakMap<VolumeResult, number[]>();
+export const velocityNames = [
+  "Q criterion",
+  "Vorticity magnitude",
+  "Strain rate",
+  "Divergence",
+  "Helicity density",
+];
 const gradients = new WeakMap<VolumeResult, Scalar[]>();
 
 // Reconstruct each linear tetrahedron from the three nodal SI velocities.
@@ -20,9 +29,9 @@ export function velocityFields(result: VolumeResult) {
   const count = result.points.length;
   const cores: number[] = [];
   const weights = new Float64Array(count);
-  const fields: Scalar[] = ["Q criterion", "Vorticity magnitude"].map((name, i) => ({
+  const fields: Scalar[] = velocityNames.map((name, i) => ({
     name,
-    unit: i ? "s⁻¹" : "s⁻²",
+    unit: i === 4 ? "m/s²" : i ? "s⁻¹" : "s⁻²",
     values: Array(count).fill(0),
   }));
   const edges = new T.Matrix3(),
@@ -43,12 +52,21 @@ export function velocityFields(result: VolumeResult) {
           .multiplyScalar(1e6)
           .toArray(g, 3 * i);
     });
-    const { q, vorticity } = velocityInvariants(g);
+    const { q, vorticity, curl } = velocityInvariants(g);
+    const divergence = g[0] + g[4] + g[8];
+    // sqrt(2 S:S), with S the symmetric part of the velocity gradient.
+    const strain = Math.sqrt(
+      2 * (g[0] ** 2 + g[4] ** 2 + g[8] ** 2) + (g[1] + g[3]) ** 2 + (g[2] + g[6]) ** 2 + (g[5] + g[7]) ** 2,
+    );
     const volume = result.volumes[cell];
     for (const node of [a, b, c, d]) {
       weights[node] += volume;
       fields[0].values[node] += volume * q;
       fields[1].values[node] += volume * vorticity;
+      fields[2].values[node] += volume * strain;
+      fields[3].values[node] += volume * divergence;
+      fields[4].values[node] +=
+        volume * (components[0]![node] * curl[0] + components[1]![node] * curl[1] + components[2]![node] * curl[2]);
     }
 
     // Sujudi-Haimes construction. For one real eigenvalue and a complex
@@ -108,14 +126,50 @@ export function velocityFields(result: VolumeResult) {
   return fields;
 }
 
+export function layerField(result: VolumeResult, item: Overlay) {
+  if (item.formula) return computedField(result, item.formula);
+  const index = result.fields.findIndex((f) => f.name === item.field);
+  if (index < 0) return velocityFields(result).find((f) => f.name === item.field);
+  const field = result.fields[index];
+  if (item.frame === undefined) return field;
+  const values = result.timeline?.samples[index]?.[item.frame];
+  if (values?.length === result.points.length) return { name: field.name, unit: field.unit, values };
+}
+
 export function fieldOverlays(model: Volume, result: VolumeResult, overlays: Overlay[]) {
   const layers: { layer: Layer; fade: string; clip: string; extent: number }[] = [];
   for (const item of overlays) {
     if (!item.visible || !item.alpha) continue;
-    const field =
-      result.fields.find((f) => f.name === item.field) ?? velocityFields(result).find((f) => f.name === item.field);
+    let field: Scalar | undefined;
+    try {
+      field = layerField(result, item);
+    } catch {
+      continue;
+    } // The layer editor reports invalid samples for this frame.
     if (!field) continue;
     const scalar = displayField(result, field, "nodal");
+    if (item.kind === "Surface" && item.region !== undefined) {
+      const colors = palettes[item.palette as keyof typeof palettes];
+      const selected = item.region;
+      const surfaces = bodySurfaces(
+        result,
+        scalar,
+        {
+          min: scalar.limits[0],
+          max: scalar.limits[1],
+          unit: scalar.unit,
+          log: false,
+          stops: colors.map((c, i) => [i / (colors.length - 1), c]),
+        },
+        Array.from(new Set(result.labels), (label) => ({
+          label,
+          style: label === selected ? "Field" : "Hidden",
+          alpha: item.alpha,
+        })),
+      );
+      for (const layer of surfaces) layers.push({ layer, clip: item.clip, extent: item.extent, fade: item.fade });
+      continue;
+    }
     const fig = volumeFigure(
       model,
       result,
@@ -147,7 +201,7 @@ export function fieldOverlays(model: Volume, result: VolumeResult, overlays: Ove
     for (const layer of fig.data) {
       if (layer.type === "surface" && layer.intensity)
         layers.push({
-          layer: { ...layer, opacity: item.alpha, indexed: true },
+          layer: { ...layer, opacity: item.alpha, indexed: true, staticMesh: true },
           clip: item.clip,
           extent: item.extent,
           fade: item.fade,

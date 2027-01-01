@@ -20,7 +20,6 @@
 .viewport:has(.first-region) {position:relative}
 .home .example-search input[type="search"]{max-width:none;min-width:0;flex:1}
 .home .dimension-filter{flex-wrap:wrap}
-.home .dimension-filter .first-filter {color:var(--blue)}
 .home .lesson-hint{margin:-4px 0 16px}
 @media(max-width:970px){
  .home .home-create {height:137px}

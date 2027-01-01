@@ -6,7 +6,8 @@ const runs = [
     "detail": "Inspect the shortening of a tapered tower under an axial mast load. Scaled extruded section.",
     "axis": "Traction",
     "field": "Displacement",
-    "motion": "deformation",
+    "motion": "orbit",
+    "samples": 8,
     "quantity": "Peak displacement (nm)",
     "levels": [
       {
@@ -45,7 +46,8 @@ const runs = [
     "detail": "Trace a deck load into two pylons and elastic hangers. The members can carry compression. Scaled extruded section.",
     "axis": "Traction",
     "field": "Displacement",
-    "motion": "deformation",
+    "motion": "orbit",
+    "samples": 8,
     "quantity": "Peak displacement (nm)",
     "levels": [
       {
@@ -84,7 +86,8 @@ const runs = [
     "detail": "Pull a tapered blade with a fir-tree root under an equivalent tip traction. Scaled extruded section.",
     "axis": "Traction",
     "field": "Displacement",
-    "motion": "deformation",
+    "motion": "orbit",
+    "samples": 8,
     "quantity": "Peak displacement (nm)",
     "levels": [
       {
@@ -123,7 +126,8 @@ const runs = [
     "detail": "Follow the axial load path through two tapered arms to the upright. Scaled extruded section.",
     "axis": "Traction",
     "field": "Displacement",
-    "motion": "deformation",
+    "motion": "orbit",
+    "samples": 8,
     "quantity": "Peak displacement (nm)",
     "levels": [
       {
@@ -162,7 +166,8 @@ const runs = [
     "detail": "Compare the seat stays and down tube under an idealized fork-end load. Scaled extruded section.",
     "axis": "Traction",
     "field": "Displacement",
-    "motion": "deformation",
+    "motion": "orbit",
+    "samples": 8,
     "quantity": "Peak displacement (nm)",
     "levels": [
       {
@@ -201,7 +206,8 @@ const runs = [
     "detail": "Inspect the braced legs under platform compression. Scaled extruded section.",
     "axis": "Traction",
     "field": "Displacement",
-    "motion": "deformation",
+    "motion": "orbit",
+    "samples": 8,
     "quantity": "Peak displacement (nm)",
     "levels": [
       {
@@ -240,7 +246,8 @@ const runs = [
     "detail": "Compress a compliant jaw through its tip pads and inspect the flexures. Scaled extruded section.",
     "axis": "Traction",
     "field": "Displacement",
-    "motion": "deformation",
+    "motion": "orbit",
+    "samples": 8,
     "quantity": "Peak displacement (nm)",
     "levels": [
       {
@@ -279,7 +286,8 @@ const runs = [
     "detail": "Compare edge rails and diagonal stiffeners under an equivalent deployment load. Scaled extruded section.",
     "axis": "Traction",
     "field": "Displacement",
-    "motion": "deformation",
+    "motion": "orbit",
+    "samples": 8,
     "quantity": "Peak displacement (nm)",
     "levels": [
       {
@@ -318,7 +326,8 @@ const runs = [
     "detail": "Load opposite flats of a ten-spoke wheel in diametral compression. Scaled extruded section.",
     "axis": "Traction",
     "field": "Displacement",
-    "motion": "deformation",
+    "motion": "orbit",
+    "samples": 8,
     "quantity": "Peak displacement (nm)",
     "levels": [
       {
@@ -357,7 +366,8 @@ const runs = [
     "detail": "Inspect the ligaments between five cabin windows under equivalent hoop tension. Scaled extruded section.",
     "axis": "Traction",
     "field": "Displacement",
-    "motion": "deformation",
+    "motion": "orbit",
+    "samples": 8,
     "quantity": "Peak displacement (nm)",
     "levels": [
       {
@@ -397,6 +407,7 @@ const runs = [
     "axis": "1 · Source · Heat source",
     "field": "Temperature",
     "motion": "timeline",
+    "samples": 8,
     "quantity": "Peak over time (K)",
     "levels": [
       {
@@ -436,6 +447,7 @@ const runs = [
     "axis": "1 · Source · Heat source",
     "field": "Temperature",
     "motion": "timeline",
+    "samples": 8,
     "quantity": "Peak over time (K)",
     "levels": [
       {
@@ -475,6 +487,7 @@ const runs = [
     "axis": "1 · Source · Heat source",
     "field": "Temperature",
     "motion": "timeline",
+    "samples": 8,
     "quantity": "Peak over time (K)",
     "levels": [
       {
@@ -514,6 +527,7 @@ const runs = [
     "axis": "1 · Source · Heat source",
     "field": "Temperature",
     "motion": "timeline",
+    "samples": 8,
     "quantity": "Peak over time (K)",
     "levels": [
       {
@@ -553,6 +567,7 @@ const runs = [
     "axis": "1 · Source · Heat source",
     "field": "Temperature",
     "motion": "timeline",
+    "samples": 8,
     "quantity": "Peak over time (K)",
     "levels": [
       {
@@ -592,6 +607,7 @@ const runs = [
     "axis": "1 · Source · Heat source",
     "field": "Temperature",
     "motion": "timeline",
+    "samples": 8,
     "quantity": "Peak over time (K)",
     "levels": [
       {
@@ -631,6 +647,7 @@ const runs = [
     "axis": "1 · Source · Heat source",
     "field": "Temperature",
     "motion": "timeline",
+    "samples": 8,
     "quantity": "Peak over time (K)",
     "levels": [
       {
@@ -670,6 +687,7 @@ const runs = [
     "axis": "1 · Source · Heat source",
     "field": "Temperature",
     "motion": "timeline",
+    "samples": 8,
     "quantity": "Peak over time (K)",
     "levels": [
       {
@@ -709,6 +727,7 @@ const runs = [
     "axis": "1 · Source · Heat source",
     "field": "Temperature",
     "motion": "timeline",
+    "samples": 8,
     "quantity": "Peak over time (K)",
     "levels": [
       {
@@ -748,6 +767,7 @@ const runs = [
     "axis": "1 · Source · Heat source",
     "field": "Temperature",
     "motion": "timeline",
+    "samples": 8,
     "quantity": "Peak over time (K)",
     "levels": [
       {
@@ -786,7 +806,8 @@ const runs = [
     "detail": "Inspect broadside scattering from a scaled flying-wing silhouette with a lossy dielectric skin model. No radar signature claim.",
     "axis": "wavelength",
     "field": "|E scattered|",
-    "motion": null,
+    "motion": "orbit",
+    "samples": 8,
     "quantity": "Scattering (µm²)",
     "levels": [
       {
@@ -824,8 +845,9 @@ const runs = [
     "slug": "lab-parabolic-dish-facets",
     "detail": "Inspect interference near a stepped dielectric reflector. Matched guide test, without free-space radiation.",
     "axis": "wavelength",
-    "field": "|E|",
-    "motion": null,
+    "field": "Wave propagation",
+    "motion": "wavefield",
+    "samples": 8,
     "quantity": "Transmission",
     "levels": [
       {
@@ -863,8 +885,9 @@ const runs = [
     "slug": "lab-microwave-oven-cavity-insert",
     "detail": "Inspect the standing wave between two partial reflectors around a dielectric load. Matched guide test, without free-space radiation.",
     "axis": "wavelength",
-    "field": "|E|",
-    "motion": null,
+    "field": "Wave propagation",
+    "motion": "wavefield",
+    "samples": 8,
     "quantity": "Transmission",
     "levels": [
       {
@@ -902,8 +925,9 @@ const runs = [
     "slug": "lab-aircraft-radome-laminate",
     "detail": "Compare the transmission of a stepped sandwich arch. Matched guide test, without free-space radiation.",
     "axis": "wavelength",
-    "field": "|E|",
-    "motion": null,
+    "field": "Wave propagation",
+    "motion": "wavefield",
+    "samples": 8,
     "quantity": "Transmission",
     "levels": [
       {
@@ -941,8 +965,9 @@ const runs = [
     "slug": "lab-radar-corner-insert",
     "detail": "Inspect paired dielectric facets forming a right angle. Matched guide test, without free-space radiation.",
     "axis": "wavelength",
-    "field": "|E|",
-    "motion": null,
+    "field": "Wave propagation",
+    "motion": "wavefield",
+    "samples": 8,
     "quantity": "Transmission",
     "levels": [
       {
@@ -980,8 +1005,9 @@ const runs = [
     "slug": "lab-photonic-crystal-lens",
     "detail": "Follow the field across three rows of index-graded posts. Matched guide test, without free-space radiation.",
     "axis": "wavelength",
-    "field": "|E|",
-    "motion": null,
+    "field": "Wave propagation",
+    "motion": "wavefield",
+    "samples": 8,
     "quantity": "Transmission",
     "levels": [
       {
@@ -1019,8 +1045,9 @@ const runs = [
     "slug": "lab-horn-antenna-transition",
     "detail": "Inspect a stepped dielectric flare feeding a wider channel. Matched guide test, without free-space radiation.",
     "axis": "wavelength",
-    "field": "|E|",
-    "motion": null,
+    "field": "Wave propagation",
+    "motion": "wavefield",
+    "samples": 8,
     "quantity": "Transmission",
     "levels": [
       {
@@ -1058,36 +1085,37 @@ const runs = [
     "slug": "lab-frequency-selective-screen",
     "detail": "Measure reflection from a pair of offset patterned layers. Matched guide test, without free-space radiation.",
     "axis": "wavelength",
-    "field": "|E|",
-    "motion": null,
+    "field": "Wave propagation",
+    "motion": "wavefield",
+    "samples": 8,
     "quantity": "Transmission",
     "levels": [
       {
         "grid": [
           10,
           2,
-          18
+          21
         ],
-        "cells": 5544,
-        "value": 0.4753486081548699
+        "cells": 6048,
+        "value": 0.4854272502790529
       },
       {
         "grid": [
           14,
           3,
-          24
+          28
         ],
-        "cells": 12636,
-        "value": 0.48391542133972243
+        "cells": 14508,
+        "value": 0.4895767895075969
       },
       {
         "grid": [
           16,
           3,
-          28
+          32
         ],
-        "cells": 14040,
-        "value": 0.485116616735776
+        "cells": 15912,
+        "value": 0.4902592458084398
       }
     ]
   },
@@ -1097,8 +1125,9 @@ const runs = [
     "slug": "lab-dielectric-lens-antenna",
     "detail": "Inspect the phase delay through unequal dielectric thicknesses. Matched guide test, without free-space radiation.",
     "axis": "wavelength",
-    "field": "|E|",
-    "motion": null,
+    "field": "Wave propagation",
+    "motion": "wavefield",
+    "samples": 8,
     "quantity": "Transmission",
     "levels": [
       {
@@ -1136,8 +1165,9 @@ const runs = [
     "slug": "lab-shielded-enclosure-vents",
     "detail": "Compare leakage through staggered openings in two lossy dielectric screens. Matched guide test, without free-space radiation.",
     "axis": "wavelength",
-    "field": "|E|",
-    "motion": null,
+    "field": "Wave propagation",
+    "motion": "wavefield",
+    "samples": 8,
     "quantity": "Transmission",
     "levels": [
       {
@@ -1176,7 +1206,8 @@ const runs = [
     "detail": "Compare fields across porcelain skirts between a crossarm and live end fitting.",
     "axis": "voltage",
     "field": "Potential",
-    "motion": null,
+    "motion": "orbit",
+    "samples": 8,
     "quantity": "Stored energy (J)",
     "levels": [
       {
@@ -1215,7 +1246,8 @@ const runs = [
     "detail": "Inspect field concentration between the center electrode and the return strap before discharge.",
     "axis": "voltage",
     "field": "Potential",
-    "motion": null,
+    "motion": "orbit",
+    "samples": 8,
     "quantity": "Stored energy (J)",
     "levels": [
       {
@@ -1254,7 +1286,8 @@ const runs = [
     "detail": "Inspect the gap between a stepped collector and a biased plate before breakdown.",
     "axis": "voltage",
     "field": "Potential",
-    "motion": null,
+    "motion": "orbit",
+    "samples": 8,
     "quantity": "Stored energy (J)",
     "levels": [
       {
@@ -1293,7 +1326,8 @@ const runs = [
     "detail": "Energize two conductors around a passive third inclusion in a common jacket. Static snapshot only.",
     "axis": "voltage",
     "field": "Potential",
-    "motion": null,
+    "motion": "orbit",
+    "samples": 8,
     "quantity": "Stored energy (J)",
     "levels": [
       {
@@ -1332,7 +1366,8 @@ const runs = [
     "detail": "Compare conduction through bottlenecks between offset copper lands.",
     "axis": "voltage",
     "field": "Current density",
-    "motion": null,
+    "motion": "orbit",
+    "samples": 8,
     "quantity": "Terminal current (A)",
     "levels": [
       {
@@ -1371,7 +1406,8 @@ const runs = [
     "detail": "Trace current across the spring fingers of an ideal bonded connector.",
     "axis": "voltage",
     "field": "Current density",
-    "motion": null,
+    "motion": "orbit",
+    "samples": 8,
     "quantity": "Terminal current (A)",
     "levels": [
       {
@@ -1410,7 +1446,8 @@ const runs = [
     "detail": "Inspect dielectric field redistribution in an oxide trench stack without mobile charge.",
     "axis": "voltage",
     "field": "Potential",
-    "motion": null,
+    "motion": "orbit",
+    "samples": 8,
     "quantity": "Stored energy (J)",
     "levels": [
       {
@@ -1449,7 +1486,8 @@ const runs = [
     "detail": "Compare interleaved electrode fingers under a patterned dielectric surface.",
     "axis": "voltage",
     "field": "Potential",
-    "motion": null,
+    "motion": "orbit",
+    "samples": 8,
     "quantity": "Stored energy (J)",
     "levels": [
       {
@@ -1488,7 +1526,8 @@ const runs = [
     "detail": "Inspect axial fields at a flared center pin and an annular return.",
     "axis": "voltage",
     "field": "Potential",
-    "motion": null,
+    "motion": "orbit",
+    "samples": 8,
     "quantity": "Stored energy (J)",
     "levels": [
       {
@@ -1527,7 +1566,8 @@ const runs = [
     "detail": "Inspect a graded dielectric stack around a terminal and a grounded flange.",
     "axis": "voltage",
     "field": "Potential",
-    "motion": null,
+    "motion": "orbit",
+    "samples": 8,
     "quantity": "Stored energy (J)",
     "levels": [
       {
@@ -1567,6 +1607,7 @@ const runs = [
     "axis": "Wavelength",
     "field": "Mode 1 · |E|²",
     "motion": "surface",
+    "samples": 8,
     "quantity": "Mode 1 Re(neff)",
     "levels": [
       {
@@ -1600,6 +1641,7 @@ const runs = [
     "axis": "Wavelength",
     "field": "Mode 1 · |E|²",
     "motion": "surface",
+    "samples": 8,
     "quantity": "Mode 1 Re(neff)",
     "levels": [
       {
@@ -1633,6 +1675,7 @@ const runs = [
     "axis": "Wavelength",
     "field": "Mode 1 · |E|²",
     "motion": "surface",
+    "samples": 8,
     "quantity": "Mode 1 Re(neff)",
     "levels": [
       {
@@ -1666,6 +1709,7 @@ const runs = [
     "axis": "Wavelength",
     "field": "Mode 1 · |E|²",
     "motion": "surface",
+    "samples": 8,
     "quantity": "Mode 1 Re(neff)",
     "levels": [
       {
@@ -1699,6 +1743,7 @@ const runs = [
     "axis": "Wavelength",
     "field": "Mode 1 · |E|²",
     "motion": "surface",
+    "samples": 8,
     "quantity": "Mode 1 Re(neff)",
     "levels": [
       {
@@ -1732,6 +1777,7 @@ const runs = [
     "axis": "Wavelength",
     "field": "Mode 1 · |E|²",
     "motion": "surface",
+    "samples": 8,
     "quantity": "Mode 1 Re(neff)",
     "levels": [
       {
@@ -1765,6 +1811,7 @@ const runs = [
     "axis": "Wavelength",
     "field": "Mode 1 · |E|²",
     "motion": "surface",
+    "samples": 8,
     "quantity": "Mode 1 Re(neff)",
     "levels": [
       {
@@ -1796,8 +1843,9 @@ const runs = [
     "slug": "lab-plasmonic-nanostar",
     "detail": "Inspect scattering by a gold star with optical constants frozen at the center wavelength.",
     "axis": "wavelength",
-    "field": "|E scattered|",
-    "motion": null,
+    "field": "Scattered E · wave propagation",
+    "motion": "wavefield",
+    "samples": 8,
     "quantity": "Scattering (µm²)",
     "levels": [
       {
@@ -1835,8 +1883,9 @@ const runs = [
     "slug": "lab-stepped-metalens-cell",
     "detail": "Compare transmission across seven unequal dielectric posts. No focal efficiency estimate. Matched guide test, without free-space radiation.",
     "axis": "wavelength",
-    "field": "|E|",
-    "motion": null,
+    "field": "Wave propagation",
+    "motion": "wavefield",
+    "samples": 8,
     "quantity": "Transmission",
     "levels": [
       {
@@ -1876,6 +1925,7 @@ const runs = [
     "axis": "Wavelength",
     "field": "Mode 1 · |E|²",
     "motion": "surface",
+    "samples": 8,
     "quantity": "Mode 1 Re(neff)",
     "levels": [
       {
@@ -1909,6 +1959,7 @@ const runs = [
     "axis": "Integration duration",
     "field": "Tracer",
     "motion": "timeline",
+    "samples": 8,
     "quantity": "Mean Tracer (1)",
     "levels": [
       {
@@ -1948,6 +1999,7 @@ const runs = [
     "axis": "Integration duration",
     "field": "Tracer",
     "motion": "timeline",
+    "samples": 8,
     "quantity": "Mean Tracer (1)",
     "levels": [
       {
@@ -1987,6 +2039,7 @@ const runs = [
     "axis": "Integration duration",
     "field": "Tracer",
     "motion": "timeline",
+    "samples": 8,
     "quantity": "Mean Tracer (1)",
     "levels": [
       {
@@ -2026,6 +2079,7 @@ const runs = [
     "axis": "Integration duration",
     "field": "Tracer",
     "motion": "timeline",
+    "samples": 8,
     "quantity": "Mean Tracer (1)",
     "levels": [
       {
@@ -2065,6 +2119,7 @@ const runs = [
     "axis": "Integration duration",
     "field": "Tracer",
     "motion": "timeline",
+    "samples": 8,
     "quantity": "Mean Tracer (1)",
     "levels": [
       {
@@ -2104,6 +2159,7 @@ const runs = [
     "axis": "Integration duration",
     "field": "Tracer",
     "motion": "timeline",
+    "samples": 8,
     "quantity": "Mean Tracer (1)",
     "levels": [
       {
@@ -2143,6 +2199,7 @@ const runs = [
     "axis": "Integration duration",
     "field": "Tracer",
     "motion": "timeline",
+    "samples": 8,
     "quantity": "Mean Tracer (1)",
     "levels": [
       {
@@ -2182,6 +2239,7 @@ const runs = [
     "axis": "Integration duration",
     "field": "Tracer",
     "motion": "timeline",
+    "samples": 8,
     "quantity": "Mean Tracer (1)",
     "levels": [
       {
@@ -2221,6 +2279,7 @@ const runs = [
     "axis": "Integration duration",
     "field": "Tracer",
     "motion": "timeline",
+    "samples": 8,
     "quantity": "Mean Tracer (1)",
     "levels": [
       {
@@ -2260,6 +2319,7 @@ const runs = [
     "axis": "Integration duration",
     "field": "Tracer",
     "motion": "timeline",
+    "samples": 8,
     "quantity": "Mean Tracer (1)",
     "levels": [
       {
@@ -2298,7 +2358,8 @@ const runs = [
     "detail": "Compare Joule heating and thermal expansion at a pair of tab necks on a bonded board.",
     "axis": "voltage",
     "field": "Temperature",
-    "motion": "deformation",
+    "motion": "orbit",
+    "samples": 8,
     "quantity": "Peak displacement (nm)",
     "levels": [
       {
@@ -2337,7 +2398,8 @@ const runs = [
     "detail": "Inspect thermal bow of an electrothermal mirror laminate with paired resistive tracks.",
     "axis": "voltage",
     "field": "Temperature",
-    "motion": "deformation",
+    "motion": "orbit",
+    "samples": 8,
     "quantity": "Peak displacement (nm)",
     "levels": [
       {
@@ -2376,7 +2438,8 @@ const runs = [
     "detail": "Inspect Joule-induced thermal shifts of a silicon guide array.",
     "axis": "Left voltage",
     "field": "Temperature",
-    "motion": null,
+    "motion": "surface",
+    "samples": 8,
     "quantity": "Peak temperature (K)",
     "levels": [
       {
@@ -2409,7 +2472,8 @@ const runs = [
     "detail": "Compare thermal distortion of a mirror backing under a prescribed striped absorption pattern.",
     "axis": "1 · Coating · Heat source",
     "field": "Displacement",
-    "motion": "deformation",
+    "motion": "orbit",
+    "samples": 8,
     "quantity": "Peak displacement (nm)",
     "levels": [
       {
@@ -2448,7 +2512,8 @@ const runs = [
     "detail": "Inspect current and temperature in an unwrapped folded heating foil.",
     "axis": "voltage",
     "field": "Temperature",
-    "motion": null,
+    "motion": "orbit",
+    "samples": 8,
     "quantity": "Peak temperature (K)",
     "levels": [
       {
@@ -2488,6 +2553,7 @@ const runs = [
     "axis": "Inlet speed",
     "field": "Temperature",
     "motion": "timeline",
+    "samples": 8,
     "quantity": "Pressure drop (Pa)",
     "levels": [
       {
@@ -2520,7 +2586,8 @@ const runs = [
     "detail": "Inspect differential thermal expansion of two bonded actuator strips before jaw contact.",
     "axis": "voltage",
     "field": "Temperature",
-    "motion": "deformation",
+    "motion": "orbit",
+    "samples": 8,
     "quantity": "Peak displacement (nm)",
     "levels": [
       {
@@ -2559,7 +2626,8 @@ const runs = [
     "detail": "Inspect Joule heating and expansion around a die pad and parallel leads.",
     "axis": "voltage",
     "field": "Temperature",
-    "motion": "deformation",
+    "motion": "orbit",
+    "samples": 8,
     "quantity": "Peak displacement (nm)",
     "levels": [
       {
@@ -2598,7 +2666,8 @@ const runs = [
     "detail": "Inspect the modal shift of a core inside two segmented heater rings.",
     "axis": "1 · Heater · Heat source",
     "field": "Temperature",
-    "motion": null,
+    "motion": "surface",
+    "samples": 8,
     "quantity": "Mode 1 Re(neff)",
     "levels": [
       {
@@ -2632,6 +2701,7 @@ const runs = [
     "axis": "Inlet speed",
     "field": "Temperature",
     "motion": "timeline",
+    "samples": 8,
     "quantity": "Pressure drop (Pa)",
     "levels": [
       {
@@ -2654,6 +2724,252 @@ const runs = [
         ],
         "cells": 4640,
         "value": 36.981222076792925
+      }
+    ]
+  },
+  {
+    "name": "Electromagnetic loudspeaker",
+    "group": "Acoustics",
+    "slug": "voicecoil",
+    "cad": "voicecoil.step",
+    "detail": "How does drive frequency change sound pressure? A force factor drives the fitted cone through a single mechanical mode. Pressure is a compact baffled piston estimate, valid at low frequency.",
+    "axis": "Drive frequency",
+    "field": "Displacement",
+    "motion": "deformation",
+    "samples": 13,
+    "quantity": "Coil stroke (µm)",
+    "levels": [
+      {
+        "grid": [
+          8,
+          8,
+          8
+        ],
+        "cells": 2535,
+        "value": 109.64704996178072
+      },
+      {
+        "grid": [
+          10,
+          10,
+          10
+        ],
+        "cells": 4164,
+        "value": 126.7133811515874
+      },
+      {
+        "grid": [
+          13,
+          13,
+          13
+        ],
+        "cells": 5922,
+        "value": 137.42410994737628
+      }
+    ]
+  },
+  {
+    "name": "Coaxial magnetic gear",
+    "group": "Magnetics",
+    "slug": "fluxgear",
+    "cad": "fluxgear.step",
+    "detail": "What does magnetic phase offset do to torque? An ideal synchronous 4:16 pole-pair gear drives the fitted output rotor against drag. Sinusoidal coupling assumes no slip or magnetic losses.",
+    "axis": "Load angle",
+    "field": "Displacement",
+    "motion": "deformation",
+    "samples": 13,
+    "quantity": "Peak displacement (nm)",
+    "levels": [
+      {
+        "grid": [
+          8,
+          8,
+          8
+        ],
+        "cells": 5374,
+        "value": 207.61106594014308
+      },
+      {
+        "grid": [
+          10,
+          10,
+          10
+        ],
+        "cells": 8396,
+        "value": 214.3825894708544
+      },
+      {
+        "grid": [
+          13,
+          13,
+          13
+        ],
+        "cells": 13215,
+        "value": 223.81087502049866
+      }
+    ]
+  },
+  {
+    "name": "Regenerative brake dynamometer",
+    "group": "Multiphysics",
+    "slug": "recuperator",
+    "cad": "recuperator.step",
+    "detail": "How much power can the generator recover? A dynamometer drives a perforated disc against electromagnetic drag. The elastic field uses equilibrium speed. A lumped thermal resistance converts generator losses into temperature rise.",
+    "axis": "Drive torque",
+    "field": "Displacement",
+    "motion": "deformation",
+    "samples": 13,
+    "quantity": "Peak displacement (nm)",
+    "levels": [
+      {
+        "grid": [
+          8,
+          8,
+          8
+        ],
+        "cells": 8038,
+        "value": 637.6560095408262
+      },
+      {
+        "grid": [
+          10,
+          10,
+          10
+        ],
+        "cells": 9272,
+        "value": 641.9034460342292
+      },
+      {
+        "grid": [
+          13,
+          13,
+          13
+        ],
+        "cells": 13256,
+        "value": 644.783558682575
+      }
+    ]
+  },
+  {
+    "name": "Wireless charging coupler",
+    "group": "Electrical",
+    "slug": "chargepad",
+    "cad": "chargepad.step",
+    "detail": "How does coil separation affect power transfer? A two-coil circuit with an approximate axial mutual inductance drives the receiver plate through mean magnetic force. Losses include winding resistance only.",
+    "axis": "Coil gap",
+    "field": "Displacement",
+    "motion": "orbit",
+    "samples": 13,
+    "quantity": "Peak displacement (nm)",
+    "levels": [
+      {
+        "grid": [
+          8,
+          8,
+          8
+        ],
+        "cells": 4829,
+        "value": 0.03113437703432024
+      },
+      {
+        "grid": [
+          10,
+          10,
+          10
+        ],
+        "cells": 6435,
+        "value": 0.03228408068390413
+      },
+      {
+        "grid": [
+          13,
+          13,
+          13
+        ],
+        "cells": 8022,
+        "value": 0.03414080564124862
+      }
+    ]
+  },
+  {
+    "name": "Taipei-inspired tuned mass tower",
+    "group": "Mechanics",
+    "slug": "tunedtower",
+    "cad": "tunedtower.step",
+    "detail": "Can a tuned mass reduce roof motion? This original 1.2 m tabletop tower uses a fitted static sway shape, 2% primary damping and a two-mass harmonic base response. It is not a reconstruction of Taipei 101.",
+    "axis": "Drive frequency",
+    "field": "Displacement",
+    "motion": "deformation",
+    "samples": 13,
+    "quantity": "Roof amplitude (mm)",
+    "levels": [
+      {
+        "grid": [
+          8,
+          8,
+          8
+        ],
+        "cells": 2808,
+        "value": 0.4219384152034412
+      },
+      {
+        "grid": [
+          10,
+          10,
+          10
+        ],
+        "cells": 3346,
+        "value": 0.43501680167169526
+      },
+      {
+        "grid": [
+          13,
+          13,
+          13
+        ],
+        "cells": 5540,
+        "value": 0.47035450064781
+      }
+    ]
+  },
+  {
+    "name": "Adaptive telescope mirror",
+    "group": "Photonics and fibers",
+    "slug": "facemirror",
+    "cad": "facemirror.step",
+    "detail": "How much wavefront correction can one actuator provide? A linear piezo stack bends a pocketed mirror. Reflected peak-to-valley optical path change assumes normal incidence and excludes diffraction.",
+    "axis": "Stack voltage",
+    "field": "Displacement",
+    "motion": "orbit",
+    "samples": 13,
+    "quantity": "Reflected wavefront PV (nm)",
+    "levels": [
+      {
+        "grid": [
+          8,
+          8,
+          8
+        ],
+        "cells": 9991,
+        "value": 367.2278800459358
+      },
+      {
+        "grid": [
+          10,
+          10,
+          10
+        ],
+        "cells": 11285,
+        "value": 393.95581325502957
+      },
+      {
+        "grid": [
+          13,
+          13,
+          13
+        ],
+        "cells": 13733,
+        "value": 437.9313190114686
       }
     ]
   }

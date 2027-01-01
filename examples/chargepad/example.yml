@@ -1,0 +1,141 @@
+name: Wireless charging coupler
+schema_version: 2
+catalog_order: 606
+new: false
+category: Electrical
+description: How does coil separation affect power transfer? A two-coil circuit with an approximate axial mutual
+  inductance drives the receiver plate through mean magnetic force. Losses include winding resistance only.
+kind: volume
+thumbnail: thumbnail.webp
+thumbnail_caption: Displacement
+visualization:
+  default: solution
+  plots:
+    solution:
+      field: Displacement
+      palette: Marine
+      display: Deformation
+      axis: 1
+      position: 0.5
+      direction:
+      - 0.72
+      - -1.7
+      - -1.32
+      up: z
+      zoom: 1.16
+      deformation_scale: 1000000
+      mesh: false
+validation:
+  finite_fields: true
+  required_fields:
+  - Displacement
+  metrics:
+  - name: Delivered power (W)
+    expected: 172.92280032426712
+    tolerance: 0.17292280032426713
+  - name: Peak displacement (nm)
+    expected: 0.03228408068390413
+    tolerance: 3.228408068390413e-05
+model:
+  project_format_version: 3
+  name: Wireless charging coupler
+  size_micrometers:
+  - 160000
+  - 160000
+  - 8000
+  grid:
+  - 10
+  - 10
+  - 10
+  physics: solid
+  background_material:
+    refractive_index: 1
+    loss: 0
+    thermal_conductivity: 1.4
+    volumetric_heat_source: 0
+    electrical_conductivity: 1
+    relative_permittivity: 1
+  items: []
+  voltage: 2
+  electrodes: x
+  sink: z_min
+  temperature: 293.15
+  absorbing_layer: 0
+  wavelength_micrometers: 1
+  solid:
+    young: 18
+    poisson: 0.29
+    contrast: 1
+    clamp: y_min
+    face: z_min
+    traction: 0
+    stop: null
+    gap: 0.3
+    penalty: 50
+    steps: 2
+  analysis:
+    kind: chargepad
+    options:
+      pad_gap: 12
+      mutual_micro: 14
+      primary_amps: 6
+      carrier_k_hz: 85
+      load_ohm: 8
+      winding_ohm: 0.24
+      reactance_ohm: 2
+  hardware_design: chargepad
+studies:
+- id: chargepad
+  hint: How does coil separation affect power transfer?
+  plan:
+    version: 1
+    title: Power transfer across the air gap
+    method: Sweep
+    axes:
+    - key: Coil gap
+      low: 3
+      high: 60
+      count: 13
+      spacing: Linear
+    metric: Delivered power (W)
+    monitors:
+    - Link efficiency (%)
+    - Peak displacement (nm)
+    goal: Maximize
+    target: 0
+    constraint: ''
+    direction: ≤
+    limit: 35000
+    seed: 42
+    draws: 12
+    plots:
+    - kind: Line
+      x: Coil gap
+      y: Delivered power (W)
+    - kind: Line
+      x: Coil gap
+      y: Link efficiency (%)
+    layout: Grid
+  order: 607
+thumbnail_motion: rotate
+refinement:
+  quantity: Peak displacement (nm)
+  levels:
+  - grid:
+    - 8
+    - 8
+    - 8
+    cells: 4829
+    value: 0.03113437703432024
+  - grid:
+    - 10
+    - 10
+    - 10
+    cells: 6435
+    value: 0.03228408068390413
+  - grid:
+    - 13
+    - 13
+    - 13
+    cells: 8022
+    value: 0.03414080564124862

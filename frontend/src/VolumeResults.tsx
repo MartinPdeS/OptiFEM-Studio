@@ -119,7 +119,7 @@ export function VolumeResults({ state }: { state: Props }) {
                     const baseline = reference?.data.metrics.find(([name]) => name === key)?.[1];
                     const unit = key.match(/\(([^)]+)\)$/)?.[1] ?? "";
                     const change = baseline === undefined ? undefined : value - baseline;
-                    return {key,label:key.replace(/ \([^)]+\)$/, ""),display:formatQuantity(value,unit,6),baseline,change,
+                    return {key,source:result.metricSources?.[key],label:key.replace(/ \([^)]+\)$/, ""),display:formatQuantity(value,unit,6),baseline,change,
                       difference:change===undefined?undefined:formatQuantity(change,unit,5)};
                   })}>
             {run.data.spectrumReading && <div className="reading" data-help="Apparent Q uses the sampled center wavelength divided by the interpolated half-depth width relative to the endpoint average. Repeat with finer spacing.">

@@ -12,6 +12,13 @@ from optifem_studio.physics import manifest, settings, registered_adapter
 def test_registry():
     for kind, spec in manifest["models"].items():
         assert callable(registered_adapter(kind))
+        if "steps" in spec:
+            assert set(spec["steps"]) <= manifest["components"].keys()
+            assert set(spec["sources"]) == set(spec["metrics"])
+        if "loadInput" in spec:
+            assert spec["surfaceLoad"]
+            assert spec["loadInput"] in spec["loadControls"]
+            assert set(spec["loadControls"]) <= set(spec["controls"])
         model = dict(format=spec["dimension"], analysis=dict(kind=kind))
         _, defaults = settings(model)
         assert set(defaults) == set(spec["controls"])
@@ -20,7 +27,7 @@ def test_registry():
             settings(model)
 
 
-@pytest.mark.parametrize("kind", ["modes", "harmonic", "impact", "buckling", "rotation", "swirlDrive"])
+@pytest.mark.parametrize("kind", ["modes", "harmonic", "impact", "buckling", "rotation", "swirlDrive", "pmDrive", "windDrive", "recuperator", "fluxgear"])
 def test_solid_studies(kind):
     model = dict(
         format=3,
@@ -37,6 +44,10 @@ def test_solid_studies(kind):
     data = calculate(project=model, solve=True)
     assert data["metrics"][0][1] > 0
     assert np.isfinite(data["displacementNm"]).all()
+    if "sources" in manifest["models"][kind]:
+        assert set(data["metricSources"]) == dict(data["metrics"]).keys()
+        if manifest["models"][kind]["adapter"] in ("machine", "rotating"):
+            assert data["metricSources"]["Peak displacement (nm)"] == "Structural FEM"
     if kind == "rotation":
         assert "torque" not in data["rotor"]
         model["analysis"]["options"]["rpm"] = 2 * data["rotor"]["rpm"]

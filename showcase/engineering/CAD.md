@@ -6,6 +6,12 @@ These designs are simplified engineering demonstrations. Dimensions in the sourc
 
 | Source | Study | Boundary assumptions |
 | --- | --- | --- |
+| voicecoil.step | Electromagnetic loudspeaker | Clamped cone rim and sinusoidal force at the coil seat |
+| fluxgear.step | Coaxial magnetic gear | Output rotor fixed at the bore in its rotating frame, magnetic torque at the rim |
+| recuperator.step | Regenerative brake dynamometer | Hub drive and electromagnetic braking torque on the outer track |
+| chargepad.step | Wireless charging coupler | Clamped receiver plate and mean axial force under the coil |
+| tunedtower.step | Taipei-inspired tuned mass tower | Fixed foundation in relative coordinates, harmonic base acceleration and a roof absorber |
+| facemirror.step | Adaptive telescope mirror | Clamped perimeter and a central piezo stack acting on the pocketed plate |
 | reflector.step | Parabolic reflector and feed | Fixed flange and axial traction on the dish |
 | ventrotor.step | Ventilated racing brake rotor | Heated friction tracks and cooled mounting face |
 | c3x.step | C3X cooled turbine vane | NASA profile, idealized heating and ten isothermal passages |
@@ -25,9 +31,11 @@ These designs are simplified engineering demonstrations. Dimensions in the sourc
 
 The [geometry notes](../../tools/cad/README.md) identify the NASA profile and BIRDS-X assembly. The [BIRDS-X MIT notice](BIRDS-X-LICENSE.txt) accompanies the adapted frame.
 
-Loads, material values and the degree of geometric simplification are illustrative. Prescribed thermal sources and mechanical loads replace detailed fluid, rotational and electromagnetic calculations. The structural animations show magnified static displacement. The reference metrics check numerical reproducibility and have no experimental calibration.
+Loads, material values and the degree of geometric simplification are illustrative. Prescribed thermal sources and mechanical loads replace detailed fluid, rotational and electromagnetic calculations. The colored part is the solved solid. Fixtures, magnets and windings provide visual context. The tower and cone show harmonic motion. Gear and brake playback integrates shaft torque while the elastic fields show equilibrium. The reference metrics check numerical reproducibility and have no experimental calibration.
 
 ## Rebuilding the geometry
+
+Run `python tools/assembly_cad.py` to regenerate the first six original designs, their STEP solids, medium surfaces and fitted meshes. Gmsh meshes the first three levels independently. The final two levels refine the fine mesh with inherited boundary patches. Each STEP contains the load-bearing solid. Studio draws the surrounding hardware separately.
 
 From a Studio checkout with OptiFEM, Gmsh 4.15, NumPy, SciPy and PyVista, run these commands for a single design. The second command writes the packaged mesh and surface assets.
 

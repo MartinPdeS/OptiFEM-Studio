@@ -50,7 +50,9 @@ type History={past:string[],future:string[]};
 const histories=new WeakMap<object,History>();
 
 // Scope navigation to the active editor. Model undo never consumes camera changes.
-export function bindView<P,S>(stage:HTMLElement,get:()=>Adapter<P,S>,host?:HTMLElement) {
+export type ViewExportAction={label:string,run:()=>void,title?:string};
+export function bindView<P,S>(stage:HTMLElement,get:()=>Adapter<P,S>,host?:HTMLElement,
+  onExports?:(actions:ViewExportAction[])=>void) {
   const root=stage.closest<HTMLElement>(".scientific-viewport")??stage;
   const eventHost=host??root;
   const controller=new AbortController();
@@ -100,7 +102,7 @@ export function bindView<P,S>(stage:HTMLElement,get:()=>Adapter<P,S>,host?:HTMLE
     }
     if(id===group){armed="";pending.length=0;delete stage.dataset.picking}
     selectPin();
-    if(!pins.size)cancelAnimationFrame(raf);
+    if(!pins.size){cancelAnimationFrame(raf);updateExports()}
   }
   function stopPicking(){
     if(armed)removeGroup(group);
@@ -110,7 +112,7 @@ export function bindView<P,S>(stage:HTMLElement,get:()=>Adapter<P,S>,host?:HTMLE
     armed="";pending.length=0;
     delete stage.dataset.picking;
     for(const pin of pins)pin.tag.remove();
-    pins.clear();selected=undefined;
+    pins.clear();selected=undefined;updateExports();
     cancelAnimationFrame(raf);
   }
   function drawPins(){
@@ -122,7 +124,7 @@ export function bindView<P,S>(stage:HTMLElement,get:()=>Adapter<P,S>,host?:HTMLE
       const pointerEvents=armed?"none":"";
       if(tag.style.pointerEvents!==pointerEvents)tag.style.pointerEvents=pointerEvents;
       const picker=pickers.get(canvas);
-      if(!root.contains(canvas)||!picker){tag.remove();pins.delete(pin);continue}
+      if(!root.contains(canvas)||!picker){tag.remove();pins.delete(pin);if(!pins.size)updateExports();continue}
       const [x,y]=picker.project(point);
       const box=canvas.getBoundingClientRect();
       tag.hidden=!(x>=0&&y>=0&&x<box.width&&y<box.height);
@@ -215,7 +217,7 @@ export function bindView<P,S>(stage:HTMLElement,get:()=>Adapter<P,S>,host?:HTMLE
       pinnedOwner=get().owner;pinnedScope=get().scope;
       root.append(tag);
       pins.add({canvas,point:hit.point,tag,tool:armed,unit:picker.unit,group:id});
-      if(pins.size===1)drawPins();
+      if(pins.size===1){updateExports();drawPins()}
       if((armed==="Distance"&&!pending.length)||(armed==="Angle"&&pending.length<2)){
         pending.push(hit);
         stage.dataset.picking=armed==="Distance"?"Distance endpoint":pending.length===1?"Angle vertex B":"Angle endpoint C";
@@ -281,7 +283,7 @@ export function bindView<P,S>(stage:HTMLElement,get:()=>Adapter<P,S>,host?:HTMLE
       recorder=recording;
       const chunks:Blob[]=[];
       recording.ondataavailable=e=>chunks.push(e.data);
-      recording.start();root.append(status);
+      recording.start();root.append(status);updateExports();
       const loop=setInterval(()=>{
         if(!stage.clientWidth||get().owner!==initial.owner||get().scope!==initial.scope){
           if(recording.state==="recording")recording.stop();
@@ -293,7 +295,7 @@ export function bindView<P,S>(stage:HTMLElement,get:()=>Adapter<P,S>,host?:HTMLE
       recording.onstop=()=>{
         clearInterval(loop);clearTimeout(stop);
         stream.getTracks().forEach(track=>track.stop());
-        recorder=undefined;status.remove();
+        recorder=undefined;status.remove();updateExports();
         save(new Blob(chunks,{type:recording.mimeType}),recording.mimeType.includes("mp4")?"mp4":"webm");
       };
     }else if(format==="svg"){
@@ -301,6 +303,29 @@ export function bindView<P,S>(stage:HTMLElement,get:()=>Adapter<P,S>,host?:HTMLE
       save(new Blob(['<svg xmlns="http://www.w3.org/2000/svg"'+dims+'><image'+dims+' href="'+out.toDataURL()+'"/><g fill="white" stroke="#151515" stroke-width="3" paint-order="stroke" font-family="sans-serif" font-size="14">',...labels,'</g></svg>'],{type:"image/svg+xml"}),"svg");
     }else out.toBlob(blob=>{if(blob)save(blob,"png")});
   }
+  function exportActions(){
+    const actions:ViewExportAction[]=[];
+    if(pins.size)actions.push({label:"Export probe coordinates",run:()=>{
+      const rows=["Tool,X,Y,Z,Unit,Label"];
+      for(const pin of pins){
+        const [x,y,z]=pin.point;
+        const label=(pin.tag.textContent??"").replaceAll('"','""').replace(/^(?=[=+@-])/,"'");
+        rows.push([pin.tool,x,y,z??"",pin.unit,'"'+label+'"'].join(","));
+      }
+      save(new Blob([rows.join("\r\n")],{type:"text/csv"}),"csv");
+    }});
+    actions.push({label:"Export PNG",run:()=>output("png")},
+      {label:"Export SVG",run:()=>output("svg"),title:"Rendered image with vector annotations"});
+    if(typeof MediaRecorder!=="undefined")actions.push({
+      label:recorder?"Stop and save video":"Record up to 60 s",
+      run:()=>recorder?recorder.stop():output("video")
+    });
+    return actions;
+  }
+  function updateExports(){
+    if(!signal.aborted)onExports?.(exportActions());
+  }
+  updateExports();
   function open(){
     if(menu.matches(":popover-open")){menu.hidePopover();return}
     finish();
@@ -444,20 +469,13 @@ export function bindView<P,S>(stage:HTMLElement,get:()=>Adapter<P,S>,host?:HTMLE
       }
     }
     if(pins.size||armed)action("Clear annotations",clear);
-    heading("Export");
-    if(pins.size)action("Export probe coordinates",()=>{
-      const rows=["Tool,X,Y,Z,Unit,Label"];
-      for(const pin of pins){
-        const [x,y,z]=pin.point;
-        const label=(pin.tag.textContent??"").replaceAll('"','""').replace(/^(?=[=+@-])/,"'");
-        rows.push([pin.tool,x,y,z??"",pin.unit,'"'+label+'"'].join(","));
+    if(!onExports){
+      heading("Export");
+      for(const item of exportActions()){
+        action(item.label,item.run);
+        if(item.title)(menu.lastElementChild as HTMLElement).title=item.title;
       }
-      save(new Blob([rows.join("\r\n")],{type:"text/csv"}),"csv");
-    });
-    action("Export PNG",()=>output("png"));
-    action("Export SVG",()=>output("svg"));
-    (menu.lastElementChild as HTMLElement).title="Rendered image with vector annotations";
-    if(typeof MediaRecorder!=="undefined")action(recorder?"Stop and save video":"Record up to 60 s",()=>recorder?recorder.stop():output("video"));
+    }
     const rect=root.getBoundingClientRect();
     menu.style.top="0px";
     menu.style.left=Math.max(0,Math.min(innerWidth-300,rect.left+12))+"px";

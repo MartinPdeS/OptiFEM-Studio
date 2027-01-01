@@ -1,0 +1,142 @@
+name: Regenerative brake dynamometer
+schema_version: 2
+catalog_order: 604
+new: false
+category: Multiphysics
+description: How much power can the generator recover? A dynamometer drives a perforated disc against electromagnetic
+  drag. The elastic field uses equilibrium speed. A lumped thermal resistance converts generator losses into temperature
+  rise.
+kind: volume
+thumbnail: thumbnail.webp
+thumbnail_caption: Displacement
+visualization:
+  default: solution
+  plots:
+    solution:
+      field: Displacement
+      palette: Marine
+      display: Deformation
+      axis: 1
+      position: 0.5
+      direction:
+      - 1
+      - -1.45
+      - 1.42
+      up: z
+      zoom: 1.16
+      deformation_scale: 500
+      mesh: true
+      mesh_opacity: 0.16
+validation:
+  finite_fields: true
+  required_fields:
+  - Displacement
+  metrics:
+  - name: Recovered power (W)
+    expected: 3577.224952741022
+    tolerance: 3.5772249527410223
+  - name: Peak displacement (nm)
+    expected: 641.9034460342292
+    tolerance: 0.6419034460342292
+model:
+  project_format_version: 3
+  name: Regenerative brake dynamometer
+  size_micrometers:
+  - 310000
+  - 310000
+  - 18000
+  grid:
+  - 10
+  - 10
+  - 10
+  physics: solid
+  background_material:
+    refractive_index: 1
+    loss: 0
+    thermal_conductivity: 1.4
+    volumetric_heat_source: 0
+    electrical_conductivity: 1
+    relative_permittivity: 1
+  items: []
+  voltage: 2
+  electrodes: x
+  sink: z_min
+  temperature: 293.15
+  absorbing_layer: 0
+  wavelength_micrometers: 1
+  solid:
+    young: 190
+    poisson: 0.29
+    contrast: 1
+    clamp: y_min
+    face: z_min
+    traction: 0
+    stop: null
+    gap: 0.3
+    penalty: 50
+    steps: 2
+  analysis:
+    kind: recuperator
+    options:
+      bench_torque: 32
+      regen_drag: 0.21
+      bearing_drag: 0.02
+      conversion: 88
+      thermal_path: 0.07
+      rotor_density: 8190
+  hardware_design: recuperator
+studies:
+- id: recuperator
+  hint: How much power can the generator recover?
+  plan:
+    version: 1
+    title: Brake recovery and heating
+    method: Sweep
+    axes:
+    - key: Drive torque
+      low: 5
+      high: 55
+      count: 13
+      spacing: Linear
+    metric: Recovered power (W)
+    monitors:
+    - Steady temperature rise (K)
+    - Peak displacement (nm)
+    goal: Maximize
+    target: 0
+    constraint: ''
+    direction: ≤
+    limit: 35000
+    seed: 42
+    draws: 12
+    plots:
+    - kind: Line
+      x: Drive torque
+      y: Recovered power (W)
+    - kind: Line
+      x: Drive torque
+      y: Steady temperature rise (K)
+    layout: Grid
+  order: 605
+thumbnail_motion: rotate
+refinement:
+  quantity: Peak displacement (nm)
+  levels:
+  - grid:
+    - 8
+    - 8
+    - 8
+    cells: 8038
+    value: 637.6560095408262
+  - grid:
+    - 10
+    - 10
+    - 10
+    cells: 9272
+    value: 641.9034460342292
+  - grid:
+    - 13
+    - 13
+    - 13
+    cells: 13256
+    value: 644.783558682575

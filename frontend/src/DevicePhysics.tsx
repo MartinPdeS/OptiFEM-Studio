@@ -1,4 +1,4 @@
-import { machineModel, isRotating } from "./physicsRegistry";
+import { analyses, controls, machineModel, isRotating } from "./physicsRegistry";
 import { Choice, Group, NumberBox, Check } from "./controls";
 import { fittedDomain, closures, planes, type Volume } from "./solid";
 
@@ -421,6 +421,18 @@ export function DevicePhysics({ p, edit }: Editor) {
 export function DeviceMaterials({ p, edit }: Editor) {
   const f = p.fluid,
     s = p.solid;
+  if (p.physics === "fluid" && p.analysis && analyses[p.analysis.kind].adapter==="wall_flow") {
+    const analysis=p.analysis;
+    return <Group name="Incompressible fluid">
+      {["fluidDensity","viscosity"].map(key=>{
+        const [label,unit,initial,min,max]=controls[key];
+        return <NumberBox key={key} label={label} unit={unit} min={min} max={max}
+          value={analysis.options[key]??initial}
+          help="Uses the same fluid property as the coupled wall model in Physics."
+          onChange={value=>edit(d=>{d.analysis!.options[key]=value})}/>;
+      })}
+    </Group>;
+  }
   if (p.physics === "fluid" && f)
     return (
       <Group name="Incompressible fluid">
@@ -466,13 +478,16 @@ export function DeviceMaterials({ p, edit }: Editor) {
       </Group>
     );
   if (!s) return null;
+  const adapter = p.analysis && analyses[p.analysis.kind].adapter;
+  const structuralStudy = adapter === "dynamics" || adapter === "structural";
   return (
-    <Group name={s.freestanding || s.modalDensity || machineModel(p.analysis) || isRotating(p.analysis) || p.analysis?.kind === "modes" || (p.topology || p.complianceLoad) ? "Linear elastic solid" : "Compressible neo-Hookean solid"}>
+    <Group name={p.analysis?.kind==="plastic" ? "Elastoplastic solid" : s.freestanding || s.modalDensity || machineModel(p.analysis) || isRotating(p.analysis) || structuralStudy || (p.topology || p.complianceLoad) ? "Linear elastic solid" : "Compressible neo-Hookean solid"}>
       <NumberBox
-        label="Young modulus"
+        label="Young modulus" max={structuralStudy ? 1e5 : 1e6}
+        help="Elastic stiffness. Under the same force, a stiffer solid generally deforms less. This value does not set the yield strength."
         unit="GPa"
         value={s.young}
-        min={1e-9}
+        min={structuralStudy ? 1e-6 : 1e-9}
         onChange={(v) =>
           edit((d) => {
             d.solid!.young = v;
@@ -480,7 +495,7 @@ export function DeviceMaterials({ p, edit }: Editor) {
         }
       />
       <NumberBox
-        label="Poisson ratio"
+        label="Poisson ratio" help="Controls lateral strain when stretched. Values close to 0.5 approach incompressibility and can make low-order elements artificially stiff."
         value={s.poisson}
         min={-0.99}
         max={0.49}
@@ -492,9 +507,9 @@ export function DeviceMaterials({ p, edit }: Editor) {
       />
       {s.freestanding && !p.hardware ? <p className="reading">One elastic material fills the drawn parts. Leave gaps for free travel. Each part must connect to the clamp through bonded faces.</p> : !!p.items.length && <>
       <NumberBox
-        label="Region stiffness ratio"
+        label="Region stiffness ratio" max={structuralStudy ? 1e9 : 1e6} help="Multiplies the base modulus inside bonded regions. Use one for equal stiffness, below one for softer inclusions."
         value={s.contrast}
-        min={1e-6}
+        min={structuralStudy ? 1e-9 : 1e-6}
         onChange={(v) =>
           edit((d) => {
             d.solid!.contrast = v;

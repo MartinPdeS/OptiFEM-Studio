@@ -1,8 +1,7 @@
+import {AssemblyScene, hasAssemblyScene} from "./AssemblyScene";
+import type {Analysis} from "./physicsRegistry";
 import {captureListener,compose,type Composition} from "./sceneLayers";
-import { MachineScene } from "./MachineScene";
-import type { Analysis } from "./physicsRegistry";
-import { clipSeconds, rotorState, type MotionClock } from "./motion";
-import { TurbineRoom } from "./TurbineRoom";
+import { clipSeconds, deformationFraction, rotorState, type MotionClock } from "./motion";
 import { Stator } from "./Stator";
 import { ramp } from "../vendor/scientific-renderer/layers";
 import { GeometryShell, type Shell } from "./geometryShell";
@@ -54,7 +53,7 @@ export function SceneView({
   comparison?: boolean;
   meshAnchor?:Vec;
   composition?:Composition;
-  deformation?: {vectors:Vec[]; factor:number; assembly?:Analysis; tilt?:number; shaft?:VolumeResult["rotor"]; modal?:boolean; heldAngle?:number; clock?:MotionClock; gas?:Record<string,number>; airflow?:boolean; room?:boolean; stator?:NonNullable<VolumeResult["rotor"]>["stator"]; rows?:string; light?:boolean};
+  deformation?: {vectors:Vec[]; factor:number; assembly?:Analysis; response?:number[]; shaft?:VolumeResult["rotor"]; modal?:boolean; heldAngle?:number; clock?:MotionClock; shapeClock?:MotionClock; gas?:Record<string,number>; airflow?:boolean; stator?:NonNullable<VolumeResult["rotor"]>["stator"]; rows?:string; light?:boolean};
   interaction?: {
     region?:(point:Vec)=>string;
     draw?: (a: Vec, b: Vec, done: boolean) => void;
@@ -78,9 +77,8 @@ export function SceneView({
   const size = Math.max(...fig.domain);
   useLayoutEffect(() => {
     const root = host.current!;
-    let machine:MachineScene|undefined;
+    let fixture:AssemblyScene|undefined;
     let stator:Stator|undefined;
-    let room:TurbineRoom|undefined;
     let airflow:RotorFlow|undefined;
     const tags: { at: T.Vector3; node: HTMLElement }[] = [];
     const guides = [0x132339, 0xffd273].map((color, index) => {
@@ -302,12 +300,10 @@ export function SceneView({
       releaseComposition?.();releaseComposition=undefined;
       previous = next;
       releaseShells?.();releaseShells=undefined;
-      machine?.dispose();
-      machine=undefined;
+      fixture?.dispose();
+      fixture=undefined;
       stator?.dispose();
       stator=undefined;
-      room?.dispose();
-      room=undefined;
       airflow?.dispose();
       airflow=undefined;
       activeMotion=motion.current;
@@ -326,7 +322,7 @@ export function SceneView({
       }
       for (const [index,layer] of layers.entries()) {
         const indexed = layer.type==="surface" && layer.scale && !layer.perCell && !next.meshEdges && !motion.current;
-        const object = viewport.add(indexed ? {...layer,indexed:true} : layer, next.domain);
+        const object = viewport.add(indexed ? {...layer,indexed:true,staticMesh:true} : layer, next.domain);
         if(layer.type==="volume" && next.opacityKnots)opacityCurve(object.material as T.ShaderMaterial,next.opacityKnots);
         if(foreground && next.foregroundMesh?.includes(index)){
           foreground.add(object);
@@ -353,7 +349,7 @@ export function SceneView({
         meshEdges(material,!layer.scale && !poor);
       }
       blendLevels();
-      if (next.grid && !motion.current?.room) {
+      if (next.grid) {
         const light = document.documentElement.classList.contains("light");
         for (const layer of floorGridLayers(Math.max(...next.domain), next.domain[2], light)) {
           const lines = viewport.add(layer, next.domain);
@@ -389,61 +385,61 @@ export function SceneView({
             buffers.push(displacement(objects[layer], offsets));
           }
           if(motion.current.gas && motion.current.shaft){
-            const {gas,shaft:{rpm},rows,stator:passage}=motion.current;
-            if(motion.current.room){
-              room=new TurbineRoom(next.domain[0]);
-              scene.add(room);
-            }
+            const {gas,rows,stator:passage}=motion.current;
             if(passage && gas.vaneAngle!==undefined){
               if(rows!=="rotor"){
                 stator=new Stator(next.domain,gas.vaneAngle);
                 const sun=new T.DirectionalLight(0xfff4e1,2.1);
                 sun.position.set(1,-2,3);
                 scene.add(stator);
-                if(!room)scene.add(sun,new T.HemisphereLight(0xf1f8ff,0x849ab4,1.5));
+                scene.add(sun,new T.HemisphereLight(0xf1f8ff,0x849ab4,1.5));
               }
               objects[index].visible=rows!=="stator";
               if(next.deformationMesh) objects[next.deformationMesh.layer].visible=rows!=="stator";
             }
             const visual=config?.visual;
-            if(motion.current.airflow && !visual?.spread){
-              airflow=new RotorFlow(next.domain,gas,rpm,!!motion.current.light,passage,!!room,visual?.style,visual?.density,visual?.flowOpacity,visual?.side,visual?.band);
+            if(passage?.traces.length && rows!=="rotor" && motion.current.airflow && !visual?.spread){
+              airflow=new RotorFlow(next.domain,!!motion.current.light,passage,visual?.style,visual?.density,visual?.flowOpacity,visual?.band);
               scene.add(airflow);
             }
           }
           // Physical coordinates and solver samples remain unchanged for export.
-          const {clock,shaft,modal,factor,assembly,tilt,heldAngle}=motion.current;
-          if(assembly){
-            machine=new MachineScene(assembly,next.domain[0],tilt);
-            machine.guides.visible=!!motion.current.airflow;
+          const {clock,shapeClock,shaft,modal,factor,heldAngle}=motion.current;
+          const {assembly,response}=motion.current;
+          if(hasAssemblyScene(assembly)){
+            fixture=new AssemblyScene(assembly,next.domain[0],response);
             const key=new T.DirectionalLight(0xfff0da,2.4);
             key.position.set(1,-1,3);
-            scene.add(machine,key,new T.HemisphereLight(0xebf5ff,0x71879f,1.65));
+            scene.add(fixture,key,new T.HemisphereLight(0xebf5ff,0x71879f,1.65));
           }
-          if(clock && shaft){
-            for(const buffer of buffers) buffer.gain.value=factor*0.001;
-            releaseClock=clock.subscribe(elapsed=>{
-              const seconds=elapsed/(shaft.slowdown??2000);
-              const phase=rotorState(elapsed,shaft).angle;
-              const angle=heldAngle ?? phase;
-              machine?.advance(angle,factor,assembly?.kind==="windDrive" ? phase : angle);
-              airflow?.advance(seconds);
-              objects[index].rotation.z=angle;
-              if(next.deformationMesh)objects[next.deformationMesh.layer].rotation.z=angle;
-              draw();
-            });
-          }else if(clock && modal){
+          if(clock && modal){
             releaseClock=clock.subscribe(seconds=>{
               const gain=factor*Math.cos(2*Math.PI*seconds/clipSeconds);
-              machine?.advance(0,gain);
+              fixture?.advance(0,gain,factor*Math.sin(2*Math.PI*seconds/clipSeconds));
               const scale=gain*.001;
               for(const buffer of buffers) buffer.gain.value=scale;
               draw();
             });
           }else{
-            machine?.advance(0,factor);
-            for(const buffer of buffers) buffer.gain.value=factor*.001;
-            draw();
+            let angle=0;
+            let gain=factor;
+            const updateShape=(seconds:number)=>{
+              gain=factor*deformationFraction(seconds);
+              for(const buffer of buffers) buffer.gain.value=gain*.001;
+              fixture?.advance(angle,gain);
+              draw();
+            };
+            const stopShape=shapeClock?.subscribe(updateShape);
+            if(!shapeClock)updateShape(0);
+            const stopShaft=shaft && clock?.subscribe(elapsed=>{
+              angle=heldAngle ?? rotorState(elapsed,shaft).angle;
+              fixture?.advance(angle,gain);
+              airflow?.advance(elapsed/(shaft.slowdown??2000));
+              objects[index].rotation.z=angle;
+              if(next.deformationMesh)objects[next.deformationMesh.layer].rotation.z=angle;
+              draw();
+            });
+            releaseClock=()=>{stopShape?.();stopShaft?.()};
           }
         }
       }
@@ -704,12 +700,10 @@ export function SceneView({
       shell?.dispose();
       window.removeEventListener("studio-render",reblend);
       releaseShells?.();
-      machine?.dispose();
-      machine=undefined;
+      fixture?.dispose();
+      fixture=undefined;
       stator?.dispose();
       stator=undefined;
-      room?.dispose();
-      room=undefined;
       airflow?.dispose();
       viewport.dispose();
       clearTags();
@@ -725,7 +719,7 @@ export function SceneView({
       canvas.onpointerdown = canvas.onclick = canvas.onpointermove = canvas.onpointerleave = null;
     };
   }, [rig, size, comparison, perspective, fig.meshView]);
-  useLayoutEffect(() => update.current(fig), [rig, size, fig, comparison, perspective, composition, interaction?.outline, deformation?.factor, deformation?.clock, deformation?.assembly, deformation?.tilt, deformation?.shaft, deformation?.modal, deformation?.heldAngle, deformation?.gas, deformation?.light, deformation?.airflow, deformation?.room, deformation?.rows, deformation?.stator]);
+  useLayoutEffect(() => update.current(fig), [rig, size, fig, comparison, perspective, composition, interaction?.outline, deformation?.factor, deformation?.clock, deformation?.shapeClock, deformation?.assembly, deformation?.response, deformation?.shaft, deformation?.modal, deformation?.heldAngle, deformation?.gas, deformation?.light, deformation?.airflow, deformation?.rows, deformation?.stator]);
   const scale = fig.data.find((l) => l.type !== "lines" && l.scale)?.scale;
   const ticks=scale && displayRange(scale.min,scale.max,scale.unit);
   return (

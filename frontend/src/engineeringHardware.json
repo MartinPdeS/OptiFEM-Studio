@@ -1,4 +1,10 @@
 {
+  "chargepad": {"title": "Wireless charging coupler", "faces": {"y_min": "Outer rim", "z_min": "Receiver winding"}, "cells": [4829, 6435, 8022, 27124, 84331], "eye": [1, -1.45, 1.42], "up": "z"},
+  "facemirror": {"title": "Adaptive telescope mirror", "faces": {"y_min": "Rim", "z_min": "Central actuator"}, "cells": [9991, 11285, 13733, 47063, 141549], "eye": [1, -1.45, 1.42], "up": "z"},
+  "tunedtower": {"title": "Taipei-inspired tuned mass tower", "faces": {"y_min": "Foundation", "z_min": "Roof"}, "cells": [2808, 3346, 5540, 17010, 50080], "eye": [1, -1.65, 0.45], "up": "z"},
+  "recuperator": {"title": "Regenerative brake dynamometer", "faces": {"y_min": "Hub", "z_min": "Generator ring"}, "cells": [8038, 9272, 13256, 53311, 172236], "eye": [1, -1.45, 1.42], "up": "z"},
+  "fluxgear": {"title": "Coaxial magnetic gear", "faces": {"y_min": "Output hub", "z_min": "Magnet ring"}, "cells": [5374, 8396, 13215, 47807, 145539], "eye": [1, -1.45, 1.42], "up": "z"},
+  "voicecoil": {"title": "Electromagnetic loudspeaker", "faces": {"y_min": "Rim", "z_min": "Voice coil"}, "cells": [2535, 4164, 5922, 17546, 51825], "eye": [1, -1.45, 1.42], "up": "z"},
   "birdsx": {"title": "BIRDS-X CubeSat frame", "faces": {"y_min": "Lower rail ends", "z_min": "Upper frame"}, "cells": [46175, 58445, 69503, 80248, 93191], "eye": [1.2, -1.55, 0.75], "up": "z"},
   "ignition": {"title": "Spark plug electrodes", "faces": {"x_min": "Center electrode", "x_max": "Return strap"}, "cells": [24435, 37447, 53188, 71247, 90611], "eye": [0.3, -1.85, 0.35], "up": "z"},
   "waterblock": {"title": "GPU copper water block", "faces": {"z_max": "Wetted channel walls"}, "cells": [8397, 13684, 20937, 31666, 42298], "eye": [0.9, -1.55, 1.28], "up": "z", "cooling": {"source": "GPU footprint", "layers": [[6390, 13074001], [980, 15050101]]}},

@@ -20,7 +20,7 @@ def preview_motion(item):
             or (equations and item["kind"] == "volume" and equations[0].get("evolution"))):
         return "timeline"
     if item["kind"] == "volume" and (model.get("analysis") or {}).get("kind") in (
-        "modes", "rotation", "swirlDrive", "axialStage", "pmDrive", "windDrive"
+        "modes", "rotation", "swirlDrive", "axialStage", "pmDrive", "windDrive", "voicecoil", "tunedtower", "fluxgear", "recuperator"
     ):
         return "deformation"
     if item.get("thumbnail_motion") == "rotate":

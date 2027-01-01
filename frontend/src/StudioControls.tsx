@@ -48,8 +48,8 @@ export function QuantityInput({
   binding,
   fixedUnit = false,
   scaleWith,
-  min = -1e18,
-  max = 1e18,
+  min: lower,
+  max: upper,
   integer = false,
   help,
 }: {
@@ -71,11 +71,22 @@ export function QuantityInput({
   // Hide arithmetic roundoff while retaining the stored value on an unchanged blur.
   const readable = integer ? shown.value : Number(shown.value.toPrecision(14));
   const text = !integer && Math.abs(readable) >= 1e9 ? readable.toExponential() : String(readable);
+  const min = lower ?? -1e18;
+  const max = upper ?? 1e18;
+  // Convert the limits with the same prefix as the editable value, even at zero.
+  const scale = shown.unit === unit ? 1 : parseQuantity("1", unit, shown.unit);
+  const bounds = [lower, upper].map(bound => bound == null || !Number.isFinite(bound)
+    ? undefined : Number((bound * scale).toPrecision(14)));
+  const [low, high] = bounds;
+  const range = low != null && high != null ? low + " to " + high :
+    low != null ? "at least " + low : high != null ? "at most " + high : "";
   const hint = [
     help,
+    range ? (integer ? "Whole numbers " : "Allowed range ") + range + (shown.unit ? " " + shown.unit : "") + "." :
+      integer ? "Whole numbers only." : undefined,
     binding?.parameters.trim() ? "Enter a length or use a named parameter, e.g. pitch / 2." :
     unit === "µm" ? "Enter a length in the displayed unit, 500 nm, or an expression like 1 µm / 2." :
-      shown.unit !== unit ? `Enter a value in ${shown.unit} or include the unit, e.g. 1e3 ${unit}.` : integer ? undefined : "Arithmetic is supported, e.g. (2 + 3) / 4.",
+      shown.unit !== unit ? `Enter a value in ${shown.unit} or include the unit, e.g. 1e3 ${unit}.` : integer || help ? undefined : "Arithmetic is supported, e.g. (2 + 3) / 4.",
   ].filter(Boolean).join(" ") || undefined;
   useEffect(() => {
     if (ref.current) ref.current.value = text;

@@ -119,6 +119,9 @@ with sync_playwright() as pw:
                         plot = item["visualization"]
                         if actual != plot["plots"][plot["default"]]["field"]:
                             raise ValueError(f"Unexpected result field {actual}")
+                        assembly = page.get_by_role("checkbox", name="Show surrounding assembly", exact=True)
+                        if assembly.is_visible():
+                            assembly.check()
                         if motion == "redistribution":
                             page.locator(".wave-controls").get_by_role("button", name="Scattering", exact=True).click()
                             width = plot["plots"][plot["default"]].get("line_width", 100)
@@ -225,7 +228,7 @@ with sync_playwright() as pw:
                     elif motion == "deformation":
                         # Sample the solved shaft response or normalized vibration mode.
                         page.get_by_role("tab", name="Motion", exact=True).click()
-                        page.get_by_role("button", name=re.compile(r"^Play (mode|rotor( startup)?)$")).click()
+                        page.get_by_role("button", name=re.compile(r"^Play (mode|response|rotor( startup)?)$")).click()
                         durations = [100] * 30
                     elif motion == "directions":
                         # Planar direction markers traverse each path in 4.2 seconds.

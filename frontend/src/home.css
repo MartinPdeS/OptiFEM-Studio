@@ -580,3 +580,56 @@
 }
 .mesh-inspector footer button:first-child, .mesh-inspector button:hover { color: var(--blue); border-color: currentColor; }
 .mesh-inspector [role=alert] { color: var(--blue); }
+
+.collections {
+  display:flex;
+  flex-wrap:wrap;
+  gap:4px;
+  margin-top:20px;
+  border-bottom:1px solid var(--line);
+}
+.collections button {
+  padding:10px 12px;
+  color:var(--mute);
+  border-radius:0;
+  border-bottom:2px solid transparent;
+}
+.collections button[aria-pressed=true] {
+  color:var(--blue);
+  border-bottom-color:currentColor;
+}
+.discover .home-tools { margin-top:0; }
+.home-grid .example-entry {grid-template-columns:minmax(0,1fr);grid-template-rows:1fr;align-content:start}
+@media (min-width:1101px) {
+  .home-grid[data-collection="Highlights"][data-list=false] {
+    grid-template-columns:repeat(auto-fit,minmax(245px,1fr));
+  }
+}
+.model-entry .model :is(strong,.card-monitor) {align-self:stretch}
+.model-entry .preview-check {white-space:nowrap;display:inline-block}
+.preview-badge {
+  position:absolute;right:9px;top:10px;border-radius:5px;padding:4px 7px;
+  background:#101923da;color:#e4edf4;font-size:11px;font-style:normal;
+}
+.model-entry:has(.benchmark-link) .preview-badge,
+[data-list=true] .preview-badge {display:none}
+.home-grid[data-list=false] .model-entry {
+  border-radius:12px;
+  background:var(--panel);
+  border:1px solid var(--line);
+  padding-bottom:10px;
+}
+.home-grid[data-list=false] .model-entry .model {border:0;padding-bottom:4px}
+.home-grid[data-list=false] .model-entry:has(.model:hover) {border-color:var(--blue)}
+.home-grid[data-list=false] .model-entry :is(.model-family,.attached-study) {margin-inline:14px;padding-inline:0}
+.home-grid .model .model-scope {display:block;margin-top:6px;color:var(--mute);font-size:12px;line-height:1.45}
+.model-family, .attached-study {
+  margin:7px 4px 0;
+  font-size:12px;
+  line-height:1.35;
+}
+.model-family {display:grid;gap:4px;color:var(--mute);min-width:0}
+.model-family select {width:100%;min-width:0;height:32px;text-overflow:ellipsis}
+.attached-study {display:flex;align-items:center;gap:6px;color:var(--blue);text-decoration:none;padding:4px;overflow-wrap:anywhere}
+.attached-study svg {width:14px;height:14px;flex:none}
+.attached-study:hover {text-decoration:underline}

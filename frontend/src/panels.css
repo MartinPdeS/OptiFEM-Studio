@@ -133,12 +133,15 @@
   margin:0;
   padding:5px;
   width:min(232px,calc(100vw - 16px));
+  max-height:calc(100dvh - 16px);
+  overflow-y:auto;
   border:1px solid var(--line);
   border-radius:10px;
   background:var(--panel);
   color:var(--ink);
   box-shadow:0 6px 26px #0004;
 }
+.volume-export > strong {display:block;border-top:1px solid var(--line);padding:10px 10px 4px;color:var(--mute);font-size:12px}
 .volume-export button {
   display:flex;
   align-items:center;

@@ -923,6 +923,17 @@ def calculate_volume(*, project, solve, progress=None, cache=None, peak_goal=Fal
             )
             result["displacementNm"] = output_samples(motion[: len(mesh.points)][keep])
             display(name="Von Mises stress", unit="MPa", values=response.von_mises * 1e-6)
+            # Sample only physical cells for the undeformed principal-axis display.
+            # Keep eigenpairs together, in descending order, using MPa throughout.
+            stress = getattr(response, "stress", None)
+            if np.shape(stress) == (len(physical), 3, 3):
+                indices = np.linspace(0, len(cells) - 1, min(512, len(cells)), dtype=int)
+                tensors = stress[np.flatnonzero(physical)[indices]] * 1e-6
+                if np.isfinite(tensors).all() and np.allclose(tensors, tensors.transpose(0, 2, 1)):
+                    principal, basis = np.linalg.eigh(tensors)
+                    result["principalMPa"] = output_samples(
+                        np.column_stack((indices, principal[:, ::-1], basis.transpose(0, 2, 1)[:, ::-1].reshape(-1, 9)))
+                    )
             metrics.extend(
                 [
                     ["Peak displacement (nm)", float(magnitude.max())],

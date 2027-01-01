@@ -18,7 +18,9 @@ entries = [entry for entry in catalog.values() if "refinement" in entry]
 def test_engineering_collections():
     counts = Counter(entry["category"] for entry in entries)
     counts["Photonics"] += counts.pop("Fibers")
-    assert len(counts) == 7 and min(counts.values()) >= 10
+    for category in ("Electrical", "Photonics", "Maxwell", "Mechanics", "Transport", "Coupled", "Thermal"):
+        assert counts[category] >= 10
+    assert counts["Magnetics"] and counts["Acoustics"] and counts["Multiphysics"]
 
 
 @pytest.mark.parametrize("entry", entries, ids=[entry["name"] for entry in entries])

@@ -32,21 +32,21 @@ export function FieldReadout({field, series, frame, history, probe}: {
   </section>;
 }
 
-type Reading = {key:string; label:string; display:string; change?:number; baseline?:number; difference?:string};
+type Reading = {key:string; source?:string; label:string; display:string; change?:number; baseline?:number; difference?:string};
 
 export function Measurements({rows,children,className=""}: {
   rows:Reading[]; children:ReactNode; className?:string;
 }) {
   const [pins,setPins] = useState<string[]>([]);
   const pinned=rows.filter(row=>pins.includes(row.key));
-  function reading({key,label,display,change,baseline,difference}:Reading) {
+  function reading({key,label,display,change,baseline,difference,source}:Reading) {
     const active=pins.includes(key);
     const Icon=active?PinOff:Pin;
     const percent=change!==undefined && baseline ? 100*change/Math.abs(baseline) : undefined;
     return <div key={key} className="metric pinnable">
       <button type="button" aria-label={(active?"Unpin ":"Pin ")+label}
         onClick={()=>setPins(active?pins.filter(id=>id!==key):[...pins,key])}><Icon size={13}/></button>
-      <span>{label}</span>
+      <span>{label}{source && <small className="measurement-source">{source}</small>}</span>
       <b>{display}
         {difference && <small className="metric-delta" title="Change from reference">
           Δ {difference}{percent!==undefined && Number.isFinite(percent) && " ("+numeric(percent,3)+"%)"}

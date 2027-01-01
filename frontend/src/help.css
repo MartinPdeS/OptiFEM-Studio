@@ -145,3 +145,15 @@
 .console .diagnose p { margin:4px 0 }
 .console .diagnose .spread { display:flex; justify-content:space-between; color:var(--mute) }
 .console .diagnose button { margin-top:6px; color:var(--accent); background:var(--tint) }
+
+/* Let long explanations grow upward without moving the viewport or intercepting controls. */
+.studio-footer .context-help[data-active="true"] {position:relative}
+.studio-footer .context-help[data-active="true"] > div[role="status"] {
+  position:absolute;
+  inset:auto 0 0;
+  z-index:12;
+  height:auto;
+  min-height:var(--help-height);
+  background:linear-gradient(var(--tint),var(--tint)),var(--base);
+  pointer-events:none;
+}

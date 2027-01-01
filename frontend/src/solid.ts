@@ -26,6 +26,7 @@ const motorBikeMeshes: {grid: Vec; cells: number}[] = [
 // Inspectors use these capabilities regardless of the project or gallery name.
 export function fittedDomain(p: Volume): {
   shaft?: boolean;
+  assembly?: string;
   blades?: boolean;
   title: string;
   faces: Partial<Record<string, string>>;
@@ -37,7 +38,8 @@ export function fittedDomain(p: Volume): {
   const spec = hardwareSpecs[p.hardware as keyof typeof hardwareSpecs];
   const shaft = !!spec && "shaft" in spec && spec.shaft === true;
   const blades = !!spec && "bladeRoot" in spec;
-  return {title, faces, shaft, blades, levels: [8, 10, 13, 17, 22].map((n, i) => ({grid: [n,n,n], cells: cells[i]}))};
+  const assembly = spec && "assembly" in spec ? spec.assembly : undefined;
+  return {title, faces, shaft, blades, assembly, levels: [8, 10, 13, 17, 22].map((n, i) => ({grid: [n,n,n], cells: cells[i]}))};
 }
 
 export const transitionDefaults = {midpoint:320,width:10,latent_heat:2e7,hot_ratio:1.5,relaxation_time:50,relaxed_ratio:.9};
@@ -152,6 +154,7 @@ export type Scalar = {
   vectors?: Vec[];
 };
 export type VolumeResult = {
+  principalMPa?: import("./bodyViews").StressSample[];
   physicalChecks?: import("./model").Result["physicalChecks"];
   spectrumReading?: {metric:string; estimate:string | {center:number; width:number; q:number; minimum:boolean}};
   optimization?:{second?:{parameter:string;unit:string;values:number[];columns:number};objective:string;goal:string;parameter:string;unit:string;robust:boolean;best:number;values:number[];settings:number[];scores:(number|null)[];ids:number[]};
@@ -161,6 +164,8 @@ export type VolumeResult = {
   eigenmodes?: {frequency:number; shape:Vec[]}[];
   activeMode?: number;
   scanTilt?:number;
+  driveFrequency?:number;
+  assemblyResponse?:number[];
   rotor?: {motion?:"torque"|"prescribed"; startingTorque?:number; rpm:number; slowdown?:number; torque?:number; power?:number; thrust?:number; inertia:number; stall?:number; timeConstant?:number; swirl?:number; stator?:{cells:number;flux:number;moment:number;traces:{points:Vec[];seconds:number}[]}};
   displacementNm?: Vec[];
   timeline?: import("./model").Result["timeline"];
@@ -216,6 +221,7 @@ export type VolumeResult = {
   thermalResidual?: number;
   couplingDefects?: number[];
   electricResidual?: number;
+  metricSources?: Record<string,string>;
   metrics: [string, number][];
   farField?: [number, number, number, number, number][];
   ports?: Record<string, number[]>;

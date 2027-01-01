@@ -1,3 +1,4 @@
+import { physicsLabel } from "./collections";
 import engineeringHardware from "./engineeringHardware.json";
 import { useEffect, useRef, useState } from "react";
 import { LayoutGrid, List, Pause, Play, Star } from "lucide-react";
@@ -70,12 +71,11 @@ export function useLibrary(models = true, cad = false) {
     const mode = entry.images[view] ? view : "solution";
     const caption = mode === "solution" ? entry.thumbnail_caption : mode === "mesh" ? "Mesh" : "Geometry";
     return {
+      studies: entry.studies,
       image: <GalleryImage entry={entry} mode={mode} caption={caption} animate={animate && foreground} />,
       caption: (
         <>
           {caption}
-          {!!entry.studies.length &&
-            " · " + entry.studies.length + (entry.studies.length === 1 ? " study" : " studies")}
           {entry.verified && (
             <i
               className="preview-check"
@@ -206,7 +206,7 @@ export function useLibrary(models = true, cad = false) {
 }
 
 export function exampleTopics(name: string, group: string): string[] {
-  const topics = [group];
+  const topics = [physicsLabel(group)];
   const model = cards.get(name)?.model as Project | Volume | undefined;
   if(model?.format===3 && (model.hardware || model.windTunnel)) topics.push("Real-world engineering");
   if(model?.format===3 && model.hardware && Object.hasOwn(engineeringHardware,model.hardware)) topics.push("Engineering CAD");
@@ -232,10 +232,10 @@ export function exampleTopics(name: string, group: string): string[] {
   if (name.startsWith("Photonic crystal ")) topics.push("Photonic crystals");
   if (group === "Maxwell" && name !== "Empty TEM guide" && model?.format === 3 && model.wavelength <= 1000)
     topics.push("Photonics");
-  return topics;
+  return [...new Set(topics)];
 }
 
-const benchmarks: Record<string, [string, string]> = {
+export const benchmarks: Record<string, [string, string]> = {
   "Layered capacitor": ["A07", "Layered capacitor charge"],
   "Thermal barrier": ["A01", "Slab heat flux"],
   "Heat spreader": ["A01", "Slab heat flux"],

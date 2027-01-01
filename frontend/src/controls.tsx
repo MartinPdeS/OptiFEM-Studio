@@ -51,6 +51,7 @@ export function ResistivitySlope({ value, set }: { value: number; set: (value: n
 export function Choice({
   placeholder,
   help,
+  optionHelp,
   label,
   value,
   choices,
@@ -59,12 +60,13 @@ export function Choice({
   label: string;
   value: string;
   choices: Record<string, string>;
+  optionHelp?: Record<string, string>;
   placeholder?: string;
   help?: string;
   onChange: (v: string) => void;
 }) {
   return (
-    <Options help={help} label={label} caption={label} value={value} onPick={onChange}>
+    <Options help={help} optionHelp={optionHelp} label={label} caption={label} value={value} onPick={onChange}>
       {placeholder && (
         <option disabled value="">
           {placeholder}
@@ -98,7 +100,7 @@ export function Check({
 }) {
   return (
     <label data-field={label} className="check" data-help={help}>
-      <input type="checkbox" checked={value} onChange={(e) => onChange(e.target.checked)} />
+      <input type="checkbox" aria-description={help} checked={value} onChange={(e) => onChange(e.target.checked)} />
       <span>{label}</span>
     </label>
   );

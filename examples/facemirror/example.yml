@@ -1,0 +1,137 @@
+name: Adaptive telescope mirror
+schema_version: 2
+catalog_order: 610
+new: false
+category: Photonics
+description: How much wavefront correction can one actuator provide? A linear piezo stack bends a pocketed mirror.
+  Reflected peak-to-valley optical path change assumes normal incidence and excludes diffraction.
+kind: volume
+thumbnail: thumbnail.webp
+thumbnail_caption: Displacement
+visualization:
+  default: solution
+  plots:
+    solution:
+      field: Displacement
+      palette: Marine
+      display: Deformation
+      axis: 1
+      position: 0.5
+      direction:
+      - 1
+      - -1.45
+      - 1.42
+      up: z
+      zoom: 1.16
+      deformation_scale: 10000
+      mesh: false
+validation:
+  finite_fields: true
+  required_fields:
+  - Displacement
+  metrics:
+  - name: Reflected wavefront PV (nm)
+    expected: 393.95581325502957
+    tolerance: 0.3939558132550296
+  - name: Peak displacement (nm)
+    expected: 197.41571041609188
+    tolerance: 0.19741571041609188
+model:
+  project_format_version: 3
+  name: Adaptive telescope mirror
+  size_micrometers:
+  - 200000
+  - 200000
+  - 12000
+  grid:
+  - 10
+  - 10
+  - 10
+  physics: solid
+  background_material:
+    refractive_index: 1
+    loss: 0
+    thermal_conductivity: 1.4
+    volumetric_heat_source: 0
+    electrical_conductivity: 1
+    relative_permittivity: 1
+  items: []
+  voltage: 2
+  electrodes: x
+  sink: z_min
+  temperature: 293.15
+  absorbing_layer: 0
+  wavelength_micrometers: 1
+  solid:
+    young: 72
+    poisson: 0.29
+    contrast: 1
+    clamp: y_min
+    face: z_min
+    traction: 0
+    stop: null
+    gap: 0.3
+    penalty: 50
+    steps: 2
+  analysis:
+    kind: facemirror
+    options:
+      piezo_voltage: 65
+      piezo_gain: 30
+      stack_rate: 8
+      light_nm: 633
+  hardware_design: facemirror
+studies:
+- id: facemirror
+  hint: How much wavefront correction can one actuator provide?
+  plan:
+    version: 1
+    title: Piezoelectric mirror authority
+    method: Sweep
+    axes:
+    - key: Stack voltage
+      low: 0
+      high: 140
+      count: 13
+      spacing: Linear
+    metric: Reflected wavefront PV (nm)
+    monitors:
+    - Stack force (N)
+    goal: Maximize
+    target: 0
+    constraint: ''
+    direction: ≤
+    limit: 35000
+    seed: 42
+    draws: 12
+    plots:
+    - kind: Line
+      x: Stack voltage
+      y: Reflected wavefront PV (nm)
+    - kind: Line
+      x: Stack voltage
+      y: Stack force (N)
+    layout: Grid
+  order: 611
+thumbnail_motion: rotate
+refinement:
+  quantity: Reflected wavefront PV (nm)
+  levels:
+  - grid:
+    - 8
+    - 8
+    - 8
+    cells: 9991
+    value: 367.2278800459358
+  - grid:
+    - 10
+    - 10
+    - 10
+    cells: 11285
+    value: 393.95581325502957
+  - grid:
+    - 13
+    - 13
+    - 13
+    cells: 13733
+    value: 437.9313190114686

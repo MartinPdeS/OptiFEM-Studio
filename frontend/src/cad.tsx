@@ -1,4 +1,4 @@
-import { MachineScene } from "./MachineScene";
+import {AssemblyScene, hasAssemblyScene} from "./AssemblyScene";
 import { machineModel, controls, analyses, gasOptions } from "./physicsRegistry";
 import { Stator } from "./Stator";
 import { opaqueDepthPass, transparentShells, appearance as rendering, positionLabel } from "../vendor/scientific-renderer";
@@ -156,12 +156,24 @@ export function Cad(props: Props) {
         if (el.classList.contains("boundary-symbol")) {
           const width = el.offsetWidth;
           const right = root.clientWidth - Math.max(0,2*(cam.view?.offsetX ?? 0));
-          const x = T.MathUtils.clamp((location.x+1)*root.clientWidth/2,width/2+6,right-width/2-6);
-          const base = T.MathUtils.clamp((1-location.y)*root.clientHeight/2,70,root.clientHeight-32);
+          const anchorX=(location.x+1)*root.clientWidth/2;
+          const anchorY=(1-location.y)*root.clientHeight/2;
+          const leader=el.querySelector<HTMLElement>(".patch-leader");
+          const offset=leader ? (location.x<0 ? -1 : 1)*(width/2+32) : 0;
+          const x = T.MathUtils.clamp(anchorX+offset,width/2+6,right-width/2-6);
+          const base = T.MathUtils.clamp(anchorY+(leader ? (location.y>0 ? -32 : 32) : 0),70,root.clientHeight-32);
           let y = base;
           for (let n=1; n<=placed.length*2 && placed.some(prev =>
             Math.abs(prev.x-x)<(prev.width+width)/2+4 && Math.abs(prev.y-y)<31); n++) {
             y = T.MathUtils.clamp(base + (n%2?1:-1)*Math.ceil(n/2)*33,70,root.clientHeight-32);
+          }
+          if(leader){
+            const dx=anchorX-x, dy=anchorY-y;
+            const length=Math.hypot(dx,dy);
+            const edge=Math.min(width/2/Math.abs(dx),el.offsetHeight/2/Math.abs(dy));
+            leader.style.width=Math.max(0,length*(1-edge))+"px";
+            leader.style.transform="translate("+dx+"px,"+dy+"px) rotate("+Math.atan2(-dy,-dx)+"rad)";
+            leader.hidden=edge>=1;
           }
           placed.push({x,y,width});
           el.style.left = x+"px";
@@ -273,13 +285,15 @@ export function Cad(props: Props) {
     delete root.dataset.regions;
     delete root.dataset.materialMesh;
     const targets: T.Mesh[] = [];
+    let fittedSolid:T.MeshStandardMaterial|undefined;
+    const inspectable=new Set<T.Material>();
     const gas=gasOptions(p.analysis);
     const assembly=machineModel(p.analysis);
-    if(assembly && mode==="Geometry"){
-      const model=new MachineScene(assembly,p.size[0]);
-      model.guides.visible=false;
-      scene.add(model);
-    }
+    const analysisSpec=p.analysis && analyses[p.analysis.kind];
+    const drive=analysisSpec && "loadInput" in analysisSpec ? analysisSpec.loadInput : undefined;
+    const driveControl=drive && p.analysis ? controls[drive] : undefined;
+    const loadLabel=analysisSpec && "surfaceLoad" in analysisSpec ? analysisSpec.surfaceLoad : undefined;
+    if(mode==="Geometry" && props.presentation && p.hardware && hasAssemblyScene(assembly)) scene.add(new AssemblyScene(assembly,p.size[0]));
     if(gas?.vaneAngle!==undefined && (mode==="Geometry" || mode==="Physics")) scene.add(new Stator(p.size,gas.vaneAngle));
     if (p.hardware) {
       const cooling = coolingModel(p.hardware);
@@ -331,10 +345,12 @@ export function Cad(props: Props) {
         geometry.setAttribute("position", new T.Float32BufferAttribute(r.points.flat(), 3));
         geometry.setIndex(meshFaces(r,()=>1).flatMap(face=>face.slice(0,3)));
         const skin = toCreasedNormals(geometry, Math.PI/4);
-        scene.add(new T.Mesh(skin, new T.MeshStandardMaterial({
+        const baseMaterial = new T.MeshStandardMaterial({
           color: 0xbfc4c9, side: T.DoubleSide, roughness: .72,
           ...(p.physics === "static" ? {transparent:true,opacity:.08,depthWrite:false} : {}),
-        })));
+        });
+        scene.add(new T.Mesh(skin,baseMaterial));
+        if(p.physics==="solid")fittedSolid=baseMaterial;
         root.dataset.reference = "ready";
         const sink = numeric(p.temperature) + " K";
         const films: Record<string, [string,string[],number]> = {
@@ -353,11 +369,14 @@ export function Cad(props: Props) {
           patch.setAttribute("position", geometry.getAttribute("position"));
           patch.setIndex(facets.flat());
           const PatchMaterial = film && face.startsWith("stage") ? T.MeshStandardMaterial : T.MeshBasicMaterial;
+          const loaded=p.physics==="solid" && face===p.solid?.face;
+          const structuralColor=loaded ? 0xf39b41 : 0x327dcc;
           const patchMaterial = new PatchMaterial({
-            color: p.physics === "static" ? (face === "x_min" ? 0xfaa954 : 0x44cbbc) : film?.[2] ?? (cooling ? 0x3479cd : 0x374756), side: T.DoubleSide,
+            color: p.physics === "static" ? (face === "x_min" ? 0xfaa954 : 0x44cbbc) : film?.[2] ?? (fittedSolid ? structuralColor : cooling ? 0x3479cd : 0x374756), side: T.DoubleSide,
             polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2,
           });
           const region = new T.Mesh(patch, patchMaterial);
+          if(fittedSolid)inspectable.add(patchMaterial);
           if (patchMaterial instanceof T.MeshStandardMaterial) patchMaterial.flatShading=true;
           if (p.turbofan && (face==="coolant" || face==="z_max" || face==="liner")) {
             patchMaterial.depthTest = patchMaterial.depthWrite = false;
@@ -410,11 +429,15 @@ export function Cad(props: Props) {
             }
             const key = (p.hardware === "rover" || p.physics === "static") ? (face === "x_min" ? "terminal" : "ground") :
               cooling || p.structural?.clamp === face ? "sink" : undefined;
-            const drive=assembly && analyses[assembly.kind].controls[0];
-            const field = key ?? (p.physics === "solid" && face === p.solid?.face ? (drive?controls[drive][0]:gas?"Gas mass flow":"Traction") : "Clamp");
+            const field = key ?? (p.physics === "solid" && face === p.solid?.face ? (driveControl?.[0]??"Traction") : "Clamp");
             const fields = p.hardware === "rover" && key === "terminal" ? [field,"sink"] :
               p.structural?.clamp === face ? [field,"Fixed face"] : [field];
+            if(loaded)fields.push("Loaded face",...(loadLabel ? ["surface-load"] : []));
             const el = symbol("",at,fields,patchMaterial,key);
+            if(fittedSolid){
+              el.style.color=loaded ? (light?"#a14b00":"#f5a449") : (light?"#1256ae":"#62aeff");
+              if(loaded && loadLabel)el.dataset.condition="surface-load";
+            }
             el.classList.add("cad-contact");
             el.dataset.face = face;
             if (!region.userData.symbol) {
@@ -422,17 +445,8 @@ export function Cad(props: Props) {
               targets.push(region);
             }
             if (p.physics === "solid" && face === p.solid?.face) {
-              if(drive && assembly){
-                const [label,unit,initial]=controls[drive];
-                el.textContent=label+" · "+numeric(assembly.options[drive]??initial)+" "+unit;
-                continue;
-              }
-              if(gas){
-                el.textContent = numeric(gas.massFlow)+" kg/s";
-                continue;
-              }
-              const load = p.solid!.traction * 1000;
-              el.textContent = numeric(load) + " kPa";
+              const load = loadLabel ? 0 : p.solid!.traction * 1000;
+              el.textContent = loadLabel ?? numeric(load) + " kPa";
               if (load) {
                 const direction = new T.Vector3(0, 0, -Math.sign(load));
                 const length = size * .14;
@@ -454,6 +468,12 @@ export function Cad(props: Props) {
               at.z = -p.size[2]*.36;
             } else if (cooling) el.textContent = "Sink · " + sink;
             else el.textContent = p.structural?.clamp === face ? "Fixed · " + sink : "Fixed";
+            if(fittedSolid && (loadLabel || !loaded)){
+              const leader=document.createElement("span");
+              leader.className="patch-leader";
+              leader.setAttribute("aria-hidden","true");
+              el.append(leader);
+            }
           }
         }
         root.dataset.patches = String(tags.length);
@@ -862,7 +882,7 @@ export function Cad(props: Props) {
     };
     const names = ["x_max", "x_min", "y_max", "y_min", "z_max", "z_min"];
     const faceSets = physics && method !== "surface" && scope >= 0 && r && !wave ? exterior(r, scope) : [];
-    const fluid = p.physics==="fluid" ? p.fluid : undefined;
+    const fluid = p.physics==="fluid" && !p.analysis ? p.fluid : undefined;
     const solid = p.physics==="solid" ? p.solid : undefined;
     const ports = p.physics==="wave" && p.guidedMode ? p.portFaces ?? ["z_min","z_max"] : undefined;
     if (!p.hardware && !p.equations && p.analysis?.kind !== "piezo" && (physics || (mode==="Study" && (fluid || solid || ports)))) {
@@ -1027,7 +1047,7 @@ export function Cad(props: Props) {
             side.position.clone().addScaledVector(direction,-length),["Inward heat flux","Heated face"],side.material);
           targets.push(side);
         }
-        if (active && !gas && !fluid?.buoyancy && (ports || fluid || solid) && name!==solid?.clamp) {
+        if (active && !driveControl && !fluid?.buoyancy && (ports || fluid || solid) && name!==solid?.clamp) {
           const direction = new T.Vector3().setComponent(axis,sign);
           if (driven && fluid && !fluid.outlet) direction.set(0,0,0).setComponent((axis+1)%3,1);
           else if (driven) direction.multiplyScalar(solid?Math.sign(solid.traction):-1);
@@ -1068,8 +1088,9 @@ export function Cad(props: Props) {
               fields.push("Clamp");
               text = "Fixed support";
             } else if (!["modes","piezo","rotation"].includes(p.analysis?.kind ?? "")) {
-              fields.push(gas?"Gas mass flow":"Traction","Loaded face");
-              text = gas ? numeric(gas.massFlow)+" kg/s" : numeric(solid.traction)+" MPa";
+              fields.push(driveControl?.[0]??"Traction","Loaded face");
+              if(loadLabel)fields.push("surface-load");
+              text = loadLabel ?? numeric(solid.traction)+" MPa";
             }
           } else if (wave) {
             const launch = ports ? driven : sign < 0;
@@ -1804,17 +1825,29 @@ export function Cad(props: Props) {
       draw();
     };
     const unlink = physics && linkBoundaries(root, field => {
+      if(fittedSolid)fittedSolid.emissive.setHex(field==="body-load" ? 0x855216 : 0);
       for (const entry of conditions) {
         entry.button.toggleAttribute("data-highlight",entry.fields.includes(field));
         if (entry.material && entry.color) {
+          if(inspectable.has(entry.material)){
+            // Reveal the exact assigned facets even when the camera faces the opposite side.
+            const active=entry.fields.includes(field);
+            entry.material.depthTest=entry.material.depthWrite=!active;
+            entry.material.transparent=active;
+          }
           entry.material.color.copy(entry.color);
           entry.material.opacity = entry.opacity!;
         }
       }
       for (const {fields,material} of conditions) {
         if (!material || !fields.includes(field)) continue;
-        material.color.setHex(0xffad48);
-        material.opacity = Math.max(.68,material.opacity);
+        if(inspectable.has(material)){
+          material.color.setHex(fields.includes("Clamp") ? 0x29baff : 0xff7814);
+          material.opacity=.78;
+        }else{
+          material.color.setHex(0xffad48);
+          material.opacity = Math.max(.68,material.opacity);
+        }
       }
       draw();
     });
