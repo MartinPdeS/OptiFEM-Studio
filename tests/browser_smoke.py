@@ -1441,6 +1441,18 @@ def test_about_runtime(page):
     assert button.evaluate("el => el === document.activeElement")
 
 
+def test_home_narrow_screen(page):
+    page.goto(url.split("?")[0])
+    cards = page.locator(".home-create")
+    for width in (320, 390, 768):
+        page.set_viewport_size({"width": width, "height": 844})
+        expect(cards).to_have_count(3)
+        assert page.evaluate("document.body.scrollWidth <= innerWidth")
+        assert cards.evaluate_all("els => els.every(el => el.getBoundingClientRect().right <= innerWidth)")
+    page.get_by_role("button", name="Browse studies").click()
+    expect(page.locator(".home-grid .study-card").first).to_be_in_viewport()
+
+
 def test_home(*, page):
     """Exercise the public gallery and project navigation."""
     page.goto(url.split("?")[0])
@@ -5815,6 +5827,7 @@ def test_study_saved_views(*, page):
 def test_device_gallery(*, page):
     """Favorite a device, solve from a list and inspect named ports."""
     page.goto(url.split("?")[0])
+    page.get_by_role("group", name="Example collections").get_by_text("All examples").click()
     page.get_by_role("button", name="Favorite Three-port junction", exact=True).click()
     page.get_by_role("button", name="List view", exact=True).click()
     page.reload()

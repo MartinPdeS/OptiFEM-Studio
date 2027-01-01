@@ -1,3 +1,4 @@
+import { welcomeMesh } from "./WelcomeMesh";
 import { collections, familyOf, highlights, physicsLabel, type Collection } from "./collections";
 import { exampleData } from "./exampleData";
 import type { MouseEvent } from "react";
@@ -202,7 +203,8 @@ export function Home({
     last = useRef("");
   useLayoutEffect(() => {
     if (!lab?.active && home.current) {
-      home.current.scrollTop = scroll.current;
+      if (galleryTab && !last.current) home.current.querySelector(".discover")?.scrollIntoView();
+      else home.current.scrollTop = scroll.current;
       if (last.current) home.current.querySelector<HTMLElement>(last.current)?.focus({ preventScroll: true });
     }
   }, [lab?.active]);
@@ -243,7 +245,7 @@ export function Home({
     const section = container?.querySelector(".discover");
     if (!container || !section) return;
     const offset = section.getBoundingClientRect().top - container.getBoundingClientRect().top;
-    if (offset < 0) container.scrollTop += offset;
+    if (offset < 0 || query.trim()) container.scrollTop += offset;
   }, [dimension, topic, query, active, library.only, library.list]);
 
   const visible = gallery.filter((model) => {
@@ -418,7 +420,42 @@ export function Home({
     >
       {over && <div className="drop-zone">Drop an .ofem file to open</div>}
       <div className="home-layout">
-        <div className="welcome"><h1>Start a project</h1><span>Choose a workspace or open a saved file.</span></div>
+        <div className="welcome">
+          {welcomeMesh}
+          <h1>Start a project</h1>
+          <div className="home-actions">
+            <button className="open-project" onClick={open} title="Open a project or drop an .ofem file here">
+              <FolderOpen /> Open project
+            </button>
+            <button onClick={() => input.current?.click()} title="Import a study (.ofstudy, .yaml or .yml)">
+              <FileUp /> Import study
+            </button>
+            {dimension === "Studies" && <button onClick={() => window.open("/?design=material", "_blank", "noopener")}
+              title="Optimize a material distribution or fit measurements">
+              <FlaskConical /> Material design
+            </button>}
+            <input
+              ref={input}
+              hidden
+              type="file"
+              accept=".ofstudy,.yaml,.yml"
+              aria-label="Import study file"
+              onChange={async (event) => {
+                const file = event.target.files?.[0];
+                event.target.value = "";
+                if (!file) return;
+                try {
+                  if (file.size > 4000000) throw Error("Study exceeds 4 MB.");
+                  const plan = (/\.ya?ml$/i.test(file.name) ? importStudyYaml : readPlan)(await file.text(), lab?.catalog);
+                  openBuilder({ source: plan.source, initial: plan });
+                  warn("");
+                } catch (e) {
+                  warn((e as Error).message);
+                }
+              }}
+            />
+          </div>
+        </div>
         <section className="home-start" aria-label="Start a project">
           <button
             className="home-create"
@@ -568,38 +605,6 @@ export function Home({
               </g>
             </svg>
           </button>
-          <div className="home-actions">
-            {dimension === "Studies" && <button onClick={() => window.open("/?design=material", "_blank", "noopener")}
-              title="Optimize a material distribution or fit measurements">
-              <FlaskConical /> Material design
-            </button>}
-            <button onClick={open} title="Open a project or drop an .ofem file here">
-              <FolderOpen /> Open project
-            </button>
-            <button onClick={() => input.current?.click()} title="Import a study (.ofstudy, .yaml or .yml)">
-              <FileUp /> Import study
-            </button>
-            <input
-              ref={input}
-              hidden
-              type="file"
-              accept=".ofstudy,.yaml,.yml"
-              aria-label="Import study file"
-              onChange={async (event) => {
-                const file = event.target.files?.[0];
-                event.target.value = "";
-                if (!file) return;
-                try {
-                  if (file.size > 4000000) throw Error("Study exceeds 4 MB.");
-                  const plan = (/\.ya?ml$/i.test(file.name) ? importStudyYaml : readPlan)(await file.text(), lab?.catalog);
-                  openBuilder({ source: plan.source, initial: plan });
-                  warn("");
-                } catch (e) {
-                  warn((e as Error).message);
-                }
-              }}
-            />
-          </div>
         </section>
         {studyError && <p role="alert">{studyError}</p>}
         {(canResumeVolume || resume || copies.length > 0) && (

@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+- Start projects from a redesigned home page with a triangular mesh illustration, larger launch cards and a layout that fits narrow screens.
+- Browse examples with a wider physics sidebar and open gallery links directly at the selected collection.
+
 ## [0.48.0] - 2027-01-01
 
 - Navigate directly between Geometry, Materials, Physics, Mesh, Study and Results. See solver warnings before expanding the calculation sequence and resource estimates.
