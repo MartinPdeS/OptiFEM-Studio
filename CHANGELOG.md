@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.48.0] - 2027-01-01
+
 - Navigate directly between Geometry, Materials, Physics, Mesh, Study and Results. See solver warnings before expanding the calculation sequence and resource estimates.
 - Review active physics, governing equations and measurement sources for 19 planar engineering models. Create and edit custom equations from a dedicated Physics card.
 - See why local refinement stops at a limit, and switch triangle repair on or off before running a mesh check.
@@ -593,7 +595,8 @@
 - Extract the browser workspace and local server from OptiFEM v0.12.0.
 - Add an independent launcher, application wheel and end-to-end checks.
 
-[Unreleased]: https://github.com/MartinPdeS/OptiFEM-Studio/compare/v0.47.0...HEAD
+[Unreleased]: https://github.com/MartinPdeS/OptiFEM-Studio/compare/v0.48.0...HEAD
+[0.48.0]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.48.0
 [0.47.0]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.47.0
 [0.46.0]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.46.0
 [0.45.3]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.45.3
