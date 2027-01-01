@@ -552,3 +552,10 @@
   content:"";position:absolute;left:-3px;top:-2px;width:6px;height:6px;
   background:currentColor;border-radius:50%;
 }
+.cad-design {border-block:1px solid var(--line); padding-block:6px}
+.cad-design fieldset {margin:8px 0}
+.cad-design nav {display:grid; gap:3px; max-height:142px; overflow:auto}
+.cad-design nav button {display:flex; justify-content:space-between; align-items:center}
+.cad-design nav button[aria-pressed=true] {color:var(--accent); border-color:currentColor}
+.cad-actions {display:flex; gap:6px; flex-wrap:wrap}
+.cad-actions button {flex:auto}

@@ -1,3 +1,4 @@
+import {emptyLibrary,type WorkspaceLibrary,type PlotGroup} from "./workspaceLibrary";
 import {physicsPlot,physicsKey} from "./physicsPlots";
 import { ResultsDock } from "./ResultsPanel";
 import { describeFailure, focusSetting, type Guidance } from "./diagnostics";
@@ -161,10 +162,11 @@ export function usePlanarWorkspace({ actions: toolbar, initial, active, light, c
     studies.pin(entry?.run ?? 0, solution?.fields.length ? runId : 0);
     setReference(entry);
   }
+  const [shelf,saveShelf]=useState<WorkspaceLibrary>(session?.library ?? emptyLibrary);
   const book=useStudyBook(session?.plans ?? (()=>attachedStudies(initial)));
   useEffect(() => {
     register(() => ({
-      history:{past:edits.past,future:edits.future},plans:book.plans,
+      history:{past:edits.past,future:edits.future},plans:book.plans,library:shelf,
       path,
       profile,
       contours, smoothMap, scaleBar, contourLabels, intervals:mapLayers.intervals,
@@ -930,6 +932,17 @@ export function usePlanarWorkspace({ actions: toolbar, initial, active, light, c
     go(issue.mode);
     if (issue.item !== undefined) choose(issue.item < 0 ? "domain" : issue.item);
   }
+  const plot:PlotGroup|undefined = mode==="Results" && result?.fields[field] && !compare ? {
+    name:"",format:2,field:result.fields[field].name,unit:result.fields[field].unit,palette,overlay,contours,outlines,
+    vectors,smooth:smoothMap,flow:flowLines,texture,log,bounds,
+  }:undefined;
+  function showPlot(entry:PlotGroup) {
+    if(entry.format!==2 || !result) return;
+    const index=result.fields.findIndex(f=>f.name===entry.field && f.unit===entry.unit);
+    if(index<0) throw Error("This run lacks the saved field.");
+    setField(index);recolor(entry.palette);setOverlay(entry.overlay);contour(entry.contours);outline(entry.outlines);
+    arrows(entry.vectors);smooth(entry.smooth);showFlow(entry.flow);setTexture(entry.texture);setLog(entry.log);limits(entry.bounds ?? null);
+  }
   const regionColors = useMemo(() => geometryColors(p), [p]);
   const regions = (
     <>
@@ -1008,7 +1021,7 @@ export function usePlanarWorkspace({ actions: toolbar, initial, active, light, c
   );
   return {
     shell: {
-      book, active, modelKind, swap, focus, result, mode, go, busy, singleSolve, locate, inspector, p, findings,
+      book, shelf,saveShelf,plot,showPlot,active, modelKind, swap, focus, result, mode, go, busy, singleSolve, locate, inspector, p, findings,
       field, restore, studies, current, timeNs, map, useLog, low, high, edit, solution, data, runId, choose,
       setField, runTitles, storedReference, keep, toolbar, edits, undo, blocked, node, sweep, sweepQueue,
       sweepKey, cancel, runStudy, expand, setPanelOpen, activity, dialog, open, actions, locked, ids, multi, extra,
@@ -1063,7 +1076,7 @@ export function Workspace(props: Props) {
   },[props.active,props.commandAction]);
   const panels = usePlanarWorkspace(props);
   const {
-    book, active, modelKind, swap, focus, result, mode, go, busy, singleSolve, locate, inspector, p, findings,
+    book, shelf,saveShelf,plot,showPlot,active, modelKind, swap, focus, result, mode, go, busy, singleSolve, locate, inspector, p, findings,
     field, restore, studies, current, timeNs, map, useLog, low, high, edit, solution, data, runId, choose,
     setField, runTitles, storedReference, keep, toolbar, edits, undo, blocked, node, sweep, sweepQueue,
     sweepKey, cancel, runStudy, expand, setPanelOpen, activity, dialog, open, actions, locked, ids, multi, extra,
@@ -1078,7 +1091,7 @@ export function Workspace(props: Props) {
     <div hidden={!active} data-physics={modelKind} className={"workspace work2 " + (swap || verification.active ? "swapped " : "") + (focus ? "left-off " : "")}>
       <div className="studio-body">
       <div className="workflow">
-        <Modes verifying={verification.active} reveal={next=>{if(verification.active) verification.close();setPanelOpen(true,next)}} verify={()=>inspector.current?.("Checks")} solved={!!result?.fields.length} mode={mode} go={go} busy={busy && !singleSolve.current}>
+        <Modes tree={treeOpen} toggleTree={()=>showTree(!treeOpen)} verifying={verification.active} reveal={next=>{if(verification.active) verification.close();setPanelOpen(true,next)}} verify={()=>inspector.current?.("Checks")} solved={!!result?.fields.length} mode={mode} go={go} busy={busy && !singleSolve.current}>
           <StudyEntry book={book} seriesActive={node === "sweep"}
             openSeries={!p.flow && parameterList(p).length ? () => { choose("sweep"); expand(false); } : undefined}
             busy={busy||locked} source={p} apply={m=>{if(m.format===2)update(m,"study")}}/>
@@ -1143,7 +1156,9 @@ export function Workspace(props: Props) {
         </>, toolbar)}
       </div>
       <ResultsDock active={mode==="Results"}><main className="float-host">
-        {treeOpen && <ModelTree close={()=>showTree(false)} model={p} selected={typeof node==="number"?node:-1} mode={mode} book={book} busy={busy} go={go}
+        {treeOpen && <ModelTree boundaries={()=>{choose("boundary");setPanelOpen(true,"Physics")}} library={shelf} store={saveShelf} plot={plot} showPlot={showPlot}
+            activate={next=>{if(next.format===2){update(next,"domain");go("Study");setPanelOpen(true,"Study")}}}
+            close={()=>showTree(false)} model={p} selected={typeof node==="number"?node:-1} mode={mode} book={book} busy={busy} go={go}
             commit={next=>{if(next.format===2)edit(d=>{d.items=next.items})}}
             group={indices=>pick(indices,false,false)}
             parameters={()=>open("Parameters")} commands={()=>open("Commands")}

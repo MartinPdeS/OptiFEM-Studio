@@ -271,3 +271,42 @@ dialog:has(.compare-models),
   border-radius: 4px;
   color: var(--accent);
 }
+
+/* The tree and inspector occupy separate sides of the viewport. */
+.float-host:has(> .model-tree) {
+  --tree-width:clamp(225px,19vw,300px);
+}
+.float-host > .model-tree {
+  inset:0 auto 0 0;
+  width:var(--tree-width);
+  border:0;
+  border-right:1px solid var(--line);
+  border-radius:0;
+  box-shadow:none;
+  display:flex;
+  flex-direction:column;
+}
+.float-host:has(> .studio-inspector[data-left=true]) > .model-tree {
+  inset:0 0 0 auto;
+  border-left:1px solid var(--line);
+}
+:is(.workspace.work2,.vol.work3) .float-host:has(> .model-tree) > :is(.stage,.v-center) {
+  left:var(--tree-width);
+}
+:is(.workspace.work2,.vol.work3) .float-host:has(> .model-tree):has(> .studio-inspector[data-left=true]) > .stage {
+  left:0;
+  right:var(--tree-width);
+}
+.float-host > .model-tree .tree-content {max-height:none;flex:1;min-height:0}
+.model-tree .tree-content > details {border-bottom:1px solid var(--line);padding:4px 0}
+.model-tree .tree-content summary {min-height:32px;font-weight:600}
+.model-tree .model-search {margin:6px 12px 10px;width:calc(100% - 24px);min-height:30px}
+.library-rows > div {display:flex;align-items:center;gap:4px;min-width:0;margin-block:5px}
+.library-rows > div > :first-child {min-width:0;flex:1;width:0;overflow-wrap:anywhere}
+.library-rows > div > button:last-child {width:28px;flex:none;justify-content:center;padding:4px}
+.library-rows input {font:inherit;min-height:28px}
+.library-rows [role=alert] {color:var(--accent)}
+.selection-rules > div {display:grid;gap:6px;min-width:0;padding:4px 0}
+.selection-rules :is(select,input) {max-width:100%;width:100%;min-width:0;font:inherit}
+/* Leave the camera toolbar a full row while the tree is docked. */
+.float-host:has(> .model-tree) .v-center .orientation-axes {top:64px}

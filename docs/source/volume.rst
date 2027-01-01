@@ -437,6 +437,27 @@ to see temperature along heat flux lines. The volume
 integral uses cell samples when available. Surface integrals use nodal
 values over the region's entire fitted boundary.
 
+Use **Formula** in the measurement panel or derived field editor to
+insert an expression. Check component order against the field list.
+Enable dimension checks to convert compatible units before evaluation.
+With checks disabled the input numbers retain their displayed units.
+
+* ``hypot(f1,f2)`` and ``phase(f1,f2)`` use real and imaginary parts.
+  Phase is in radians and is undefined at zero magnitude.
+* ``norm(f1,f2,f3)`` uses Cartesian components. ``dot`` takes two
+  consecutive triples. ``mises`` takes normal stresses xx, yy, zz
+  followed by shear stresses xy, yz, zx.
+* For 3D nodal fields, ``dx(f1)``, ``dy(f1)``, ``dz(f1)`` and
+  ``grad(f1)`` give directional derivatives and gradient magnitude
+  per metre. ``div(f1,f2,f3)`` gives divergence. Use ``curlx``,
+  ``curly`` or ``curlz`` with the same arguments for curl components.
+
+Spatial operators differentiate the linear interpolant of nodal samples
+inside each tetrahedron and average the resulting quantity at shared
+vertices by cell volume. This smooths jumps across interfaces. Use the
+solver's original cell fluxes for conservation checks. The expression
+engine also supports 3D study measurements and plot expressions.
+
 In a single **Slice** view, select **Measure slice region** and drag
 between opposite corners on the 3D field. The rectangle follows the
 slice axes. Studio clips the displayed triangles to the rectangle, then
@@ -1252,6 +1273,59 @@ provides these operations in an isolated local process.
 Restoring an entry also restores the physics and materials at that edit.
 Undo returns to the previous model. Save projects for permanent copies.
 
+Build an editable STEP design
+-----------------------------
+
+Open **Geometry → Assembly → Parametric design**. The starter plate
+has four circular holes. Select the cylinder, change **Instances** to
+three and choose **Build & inspect**. Check the solid count, assign
+copper and generate tetrahedra. To solve through the plate, enable
+steady heat conduction along Z and set the two end temperatures.
+
+**Save design** downloads editable JSON. Reopen it with **Open design**.
+Save before closing the dialog. **Download STEP** exports the resulting
+solids. Save the materials and study separately with **Save STEP study**.
+Editing a generated design clears its previous mesh and results.
+
+Dimensions and placement use millimetres. Plate and polygon extrusions
+start in the XY plane. The chamfer offset trims both sides of each
+plate corner equally. The loft connects two coaxial circles. The
+rectangle revolves about Z from its inner radius. The swept disk follows
+a circular arc about Z, so the bend radius must exceed the disk radius.
+Angles are degrees. A positive orbit radius repeats a feature around
+its local Z axis. For linear patterns set the orbit radius to zero and
+enter the X pitch. Choose only one repetition method.
+
+Features run in list order. **New part** adds separate solids. **Union**,
+**Subtract** and **Intersect** act on the accumulated solids with all
+instances of the current tool. Overlapping parts can prevent inspection.
+Use a union when the parts should form a single domain. Studio accepts
+up to 24 features and 64 instances including tools, with up to 32
+instances per feature. Meshing accepts at most 24 resulting solids.
+
+To generate a design from another program, write a version 1 JSON file.
+This example creates a 20 mm by 12 mm plate with two through holes.
+
+.. code-block:: json
+
+   {
+     "version": 1,
+     "features": [
+       {"profile":"plate", "operation":"part", "width":20, "depth":12,
+        "radius":1, "height":2, "x":0, "y":0, "z":0,
+        "count":1, "pitch":0, "orbit":0},
+       {"profile":"cylinder", "operation":"cut", "radius":1, "height":4,
+        "x":-5, "y":0, "z":-1, "count":2, "pitch":10, "orbit":0}
+     ]
+   }
+
+The shared file **optifem_studio/features.json** lists required dimensions
+for each profile. Supply all placement fields and one operation from
+``part``, ``add``, ``cut`` or ``intersect``. The local Studio endpoint
+``POST /api/section/design`` accepts the same JSON and returns STEP bytes.
+Design files contain numeric parameters only. The isolated CAD process
+uses OpenCASCADE through Gmsh.
+
 Fit and verify an imported STEP assembly
 -------------------------------------------
 
@@ -1326,6 +1400,47 @@ insufficient. Global checks can be expensive. The isolated worker has
 default timeouts of 60 seconds for meshing or 120 seconds for the entire thermal study, and
 the mesh limit is 75,000 linear tetrahedra per attempt.
 
+**Advanced mesh export** writes Gmsh 2.2 volume elements in metres
+with one material group per solid. The STEP solver and preview continue
+to use the original linear tetrahedra. Turn off steady heat conduction
+to access these separate exports.
+
+* **Curved Tet10** elevates one checked linear mesh. Use one fit pass
+  and zero quality passes. The engine checks the determinant throughout
+  each quadratic element and measures surface and volume errors.
+  Intersection checks apply to the linear precursor.
+* **Swept Hex8** supports axis-aligned boxes that fill their rectangular
+  bounding block. Declare all direct contacts. The Z spacing ratio
+  multiplies the XY target spacing. Set a positive number of lower Z
+  wall rows to specify the first thickness and geometric growth up to
+  1.5. Reduce thickness or row count if the layers collide. The export
+  uses the box metric and ignores tetrahedral fit settings.
+
+**Sew a STEP copy** tries to join coincident faces at a tolerance in
+nanometres. It requires an inspectable assembly. The engine rejects
+ambiguous topology and tolerances that reach an existing edge length.
+Open the downloaded copy separately to check the geometry. The original
+study keeps its original solids.
+
+**Edge resolution** estimates the number of global spacing intervals
+across the shortest positive CAD edge. The suggested spacing aims for
+three intervals within the mesh budget. A tiny trim edge may have
+little physical significance. Check the actual surface approximation
+and convergence of the quantity of interest.
+
+Expand **Verification** to distinguish mesh checks from resistance
+stabilization. Local fields can remain sensitive to refinement even
+when resistance has stabilized. **Export field figure** saves a
+2400 × 1320 PNG with the current orientation, visible solid, caption,
+and the full field scale.
+
+For structural solutions, **Play deformation** uses the displacement
+components from the solve. Harmonic motion includes the imaginary
+component. A static solution shows an illustrative cycle only. Visual
+scale controls peak motion relative to the shorter projected span.
+It leaves the reported magnitudes unchanged. Choose **Undeformed** to
+inspect the original geometry.
+
 **Save STEP study** includes the original file and all fitting controls.
 Use **Choose STEP file** to reopen a saved study. Studio accepts small
 rounding differences across machines. The solid order, names, face counts,
@@ -1333,8 +1448,11 @@ volumes, centres and editable boxes must still match uniquely. If they
 do not, inspect the original file and check material assignments again.
 
 Version 1 studies
-default to a single sampled fit. Studio writes version 2 so older readers
-cannot silently drop strict verification. The convergence CSV includes
+default to a single sampled fit. Version 2 preserves fit controls.
+Version 3 also stores device settings, including selected port centres
+and areas. Generate tetrahedra again after reopening. Each port must
+match one distinct planar patch. If the match fails, select ports again.
+Older readers reject unsupported versions. The convergence CSV includes
 the accepted spacing,
 angular resolution, fit pass count, intersection status and, when strict
 verification was enabled, the trimmed face bound in nanometres.
@@ -1571,6 +1689,57 @@ Keep the view open during export. Click **Cancel** to discard the animation.
 
 Motor, wind rotor and laser scanner
 -----------------------------------
+
+Change the physics on a fitted solid
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+Open **Jet turbine rotor** or insert the **Swept turbine blisk** in a
+blank volume. You can reuse the same mesh for a different calculation.
+
+#. Choose **Physics → Change physics → Joule heating**. Studio sets the
+   drive aside and lists DC conduction and heat transfer as active fields.
+#. Open **Boundaries**. Set the terminal voltage and choose **Blade tips**
+   as the terminal. The shaft bore becomes ground. Choose the sink surface
+   independently and set its temperature.
+#. In **Model → Coupling map**, enable **Heat → Elasticity** to compute
+   thermal expansion. Choose the fixed face in **Boundaries**.
+   Check the expansion coefficient and elastic properties. In **Materials**,
+   set the electrical and thermal conductivity for your part. The initial
+   values illustrate the workflow and do not characterize a turbine alloy.
+#. Use **Review** to check assignments, then **Solve**. Compare potential,
+   temperature and displacement in **Results**. This calculation includes
+   thermal strain only. It excludes the gas load and centrifugal forces.
+#. Choose **Change physics → Solid mechanics** to restore the drive.
+   In the **Coupling map**, turn off **Stator → Rotor** to supply inlet
+   swirl directly. Turn it on to solve the guide vane passage.
+
+For a heat-only study, set **Heat generation** in W/m³. With zero power
+and one fixed sink temperature, the steady temperature is uniform.
+Electrical studies need two separate surfaces. The wind rotor has shared
+nodes at its support and load patches, so it offers mechanics and heat
+transfer only.
+
+Solve a heated rotor under load
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+Start with **Blank volume → Fitted solid → Swept turbine blisk**. In
+**Physics → Coupling map**, enable **Heat → Elasticity**. Under **Thermal
+load**, try a heat generation rate of 10,000 W/m³, conductivity of
+15 W/(m·K), a reference temperature of 300 K and an expansion coefficient
+of 12 µm/(m·K). These illustrative inputs describe a homogeneous solid.
+
+The support is the thermal anchor. The other surfaces are insulated.
+Studio solves steady conduction and passes the temperature rise to the
+elasticity calculation. Thermal strain, centrifugal forces and any gas
+loads act in the same linear solve. There is no temperature feedback to
+the fluid. Check the small-strain assumption before interpreting stress.
+
+Turn off **Gas → Rotor** to study prescribed rotation alone with the
+thermal load. Turning gas back on starts with inlet swirl. Turn on
+**Stator → Rotor** to restore the guide vanes. After solving, select
+**Temperature**, **Displacement** or **Von Mises stress** in Results.
+To isolate the mechanical contribution, set expansion to zero and solve
+again with the same speed and gas settings.
 
 Build a drive from a blank volume
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import {
-  integrateField,
+  projectStepField, resolvePorts, integrateField,
   lineReadings,
   compareModes,
   selectionDraft,
@@ -138,3 +138,52 @@ assert.equal(
     .status,
   "Refine",
 );
+
+{
+  const components = [3,4000,12,2,-1,1].map((value,i)=>({name:"v"+i,unit:i===1?"mV":"V",values:[value]}));
+  const calculate = expression => derive(components, expression, "output", "", true).values[0];
+  assert.equal(calculate("hypot(f1,f2)"),5);
+  assert.equal(calculate("norm(f1,f2,f3)"),13);
+  assert.equal(calculate("dot(f1,f2,f3,f4,f5,f6)"),14);
+  assert.equal(calculate("phase(-f1,f2)"),Math.atan2(4,-3));
+  assert.throws(()=>calculate("phase(f1-f1,f2-f2)"),/undefined/);
+  assert.throws(()=>calculate("norm(f1,f2)"),/components/);
+  assert.throws(()=>calculate("hypot(f1,1)"),/dimensions/);
+  const stress=[10,10,10,4,0,0].map((value,i)=>({name:"s"+i,unit:"MPa",values:[value]}));
+  assert.ok(Math.abs(derive(stress,"mises(f1,f2,f3,f4,f5,f6)","stress","MPa",true).values[0]-4*Math.sqrt(3))<1e-12);
+}
+
+{
+  const a={area:6,center:[0,1,2]}, b={area:6,center:[3,1,2]};
+  assert.deepEqual(resolvePorts([a,b],[b,a]),[1,0]);
+  assert.equal(resolvePorts([a],[a,a]),null);
+  assert.equal(resolvePorts([a,a],[a,b]),null);
+  assert.equal(resolvePorts([b],[a]),null);
+}
+{
+  const points=[[1,2,-1],[4,2,1],[2,5,0],[1,1,7],[0,2,-4]];
+  const mesh={points,cells:[[0,1,2,3],[0,1,2,4]],volumes:[73/6,21/6]};
+  const fields=[(x,y,z)=>2*x+3*y-z,(x,y,z)=>x+7*y+5*z,(x,y,z)=>3*x-2*y+z]
+    .map((fn,i)=>({name:"v"+i,unit:"m/s",values:points.map(p=>fn(...p)*1e-6)}));
+  for(const [expression,expected] of Object.entries({
+    "dx(f1)":2,"dy(f1)":3,"dz(f1)":-1,"grad(f1)":Math.sqrt(14),
+    "div(f1,f2,f3)":10,"curlx(f1,f2,f3)":-7,"curly(f1,f2,f3)":-4,"curlz(f1,f2,f3)":-2,
+  })){
+    const result=derive(fields,expression,"output","s^-1",true,mesh);
+    assert.ok(result.values.every(v=>Math.abs(v-expected)<1e-12));
+  }
+  assert.throws(()=>derive(fields,"dx(f1)","output","",true),/3D nodal/);
+}
+
+{
+  const view={points:[[0,0,0],[1,1,1],[2,1,0]],hi:1,
+    motion:{nodes:[1],real:[[1,0,0]],imaginary:[[0,1,0]]}};
+  const base=projectStepField(view,0,960,460,0,0);
+  const displaced=projectStepField(view,0,960,460,0,6);
+  const quadrature=projectStepField(view,0,960,460,Math.PI/2,6);
+  assert.deepEqual(base[0],displaced[0]);
+  assert.deepEqual(base[2],quadrature[2]);
+  assert.ok(displaced[1][0]>base[1][0]);
+  assert.ok(quadrature[1][1]<base[1][1]);
+  assert.deepEqual(projectStepField(view,0,960,460,Math.PI,0),base);
+}

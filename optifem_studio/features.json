@@ -1,0 +1,9 @@
+{
+  "plate": {"width": 40, "depth": 30, "radius": 2, "height": 5},
+  "chamfer": {"width": 40, "depth": 30, "offset": 2, "height": 5},
+  "cylinder": {"radius": 3, "height": 8},
+  "loft": {"radius": 8, "topRadius": 4, "height": 10},
+  "revolve": {"radius": 9, "width": 3, "height": 6, "angle": 270},
+  "sweep": {"radius": 2, "bend": 12, "angle": 90},
+  "polygon": {"radius": 6, "sides": 6, "height": 8}
+}

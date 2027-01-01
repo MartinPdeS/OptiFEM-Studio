@@ -1,6 +1,6 @@
 import { studyMetrics } from "./studyMetrics";
 import {fittedDomain} from "./solid";
-import { machineModel, analysisInputs, isRotating } from "./physicsRegistry";
+import { thermalControls, machineModel, analysisInputs, isRotating } from "./physicsRegistry";
 import { studyScale, studyLabels } from "./studyScale";
 import studyLimits from "../../optifem_studio/limits.json";
 import {openArchive, runtime} from "./archive";
@@ -197,6 +197,9 @@ export function studyInputs(base: Model) {
       return [{key:label,unit,value,set:(p,n)=>{p.analysis!.options[id]=n}}];
     });
     if(base.format===3 && base.physics==="solid"){
+      if (base.thermalLoad) for(const [id,key,unit] of thermalControls) {
+        inputs.push({key,unit,value:base.thermalLoad[id],set:(p,v)=>{if(p.format===3 && p.thermalLoad)p.thermalLoad[id]=v}});
+      }
       inputs.push({key:"Young modulus",unit:"GPa",value:base.solid!.young,set:(p,v)=>{if(p.format===3)p.solid!.young=v}});
       if(!machineModel(analysis) && !isRotating(analysis) && analysis.kind!=="modes" && analysis.kind!=="piezo") inputs.push({key:"Traction",unit:"MPa",value:base.solid!.traction,set:(p,v)=>{if(p.format===3)p.solid!.traction=v}});
     }

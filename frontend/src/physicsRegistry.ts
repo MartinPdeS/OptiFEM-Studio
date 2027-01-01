@@ -93,3 +93,11 @@ export function analysisInputs(analysis: Analysis) {
     return { id, label, unit, value, min, max, integer, choices, flag };
   });
 }
+
+// Shared SI inputs for uniform heating on a rotating solid.
+export const thermalControls = [
+  ["power","Heat generation","W/m³",0,1e15,"Zero power gives no thermal strain. Surfaces away from the support are insulated."],
+  ["conductivity","Conductivity","W/(m·K)",1e-6,1e6,"Uniform isotropic conductivity throughout the rotating solid."],
+  ["reference","Reference temperature","K",0,1e5,"The support stays at this stress-free temperature."],
+  ["expansion","Expansion","µm/(m·K)",-1e4,1e4,"Linear expansion per kelvin. Zero removes thermal strain while keeping the heat solve."],
+] as const;

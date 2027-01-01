@@ -1,5 +1,6 @@
+import {emptyLibrary,type WorkspaceLibrary} from "./workspaceLibrary";
 import {physicsPlot,physicsKey,metallicScattering} from "./physicsPlots";
-import {initialVisual} from "./Visualization";
+import {initialVisual,validateVisual} from "./Visualization";
 import { MotionClock, clipSeconds, drivenShaft } from "./motion";
 import { fittedDomain } from "./solid";
 import { WavePlayback } from "./Wavefield";
@@ -126,6 +127,7 @@ export function useVolumeWorkspace({ initial }: { initial?: { model: Volume; sta
         })(),
       ),
   );
+  const [shelf,saveShelf]=useState<WorkspaceLibrary>(session?.library ?? emptyLibrary);
   const book=useStudyBook(session?.plans ?? (()=>attachedStudies(draft)));
   useEffect(() => {
     const url = new URL(location.href);
@@ -650,7 +652,12 @@ export function useVolumeWorkspace({ initial }: { initial?: { model: Volume; sta
       compareTo(0);
     }
     const saved = runs.find(r => r.id === keptId && JSON.stringify(r.project) === snapshot);
-    setResult(fitted ?? saved?.data ?? null);
+    // A changed scalar load invalidates the solution, but the same unsolved
+    // mesh and patch geometry remain valid. Never use solved fields as a preview.
+    const reuse = mesh && !mesh.fields.length && !mesh.resources &&
+      JSON.stringify({...draft, voltage:ready.voltage, temperature:ready.temperature,
+        thermalLoad:ready.thermalLoad}) === snapshot;
+    setResult(fitted ?? saved?.data ?? (reuse ? mesh : null));
     setRunId(saved?.id ?? 0);
     inspect(null);
     second(-1);
@@ -727,6 +734,7 @@ export function useVolumeWorkspace({ initial }: { initial?: { model: Volume; sta
     go("Geometry");
     setStudy({ ...study, second:undefined, kind: "single", key: "" });
     saveConfigs([]);
+    saveShelf(emptyLibrary);
     book.store(attachedStudies(next));
     titleConfig("");
     reset([]);
@@ -1260,7 +1268,7 @@ export function useVolumeWorkspace({ initial }: { initial?: { model: Volume; sta
   }
   return {
     shell: {
-      book, modelKind, left, menu, assignSurface, addMenu, load, orient, move, light,
+      book, shelf, saveShelf, modelKind, left, menu, assignSurface, addMenu, load, orient, move, light,
       solving, input, rig, draft, runs, run, refId, keptId, selected, fieldIndex, timeline,
       frame, view, axis, position, level, options, probes, hidden, quality, meshView, configs, study, report,
       mesh, pair, relative, sampling, bounds, manual, low, high, log, fail, edits, undo, blocked, mode,
@@ -1281,7 +1289,7 @@ export function useVolumeWorkspace({ initial }: { initial?: { model: Volume; sta
     },
     VolumePhysics: {
       mode, selected, p, edit, choose, wave, scattering, boundaries, setEditingFaces, inspector, count, mesh,
-      activeContact, chooseContact, setPicking, scope, faceMode, mark, draft, powerNotice
+      shelf,saveShelf,activeContact, chooseContact, setPicking, scope, faceMode, mark, draft, powerNotice
     },
     VolumeMeshingStudy: {book, findings, inspector, panel,
       mode, adaptiveMetric, p, resizeMesh, checkingSize, solving, mesh, error, sizingNotice, budgetHelp,
@@ -1362,7 +1370,7 @@ export function VolumeStudio(props: { initial?: { model: Volume; state?: VolumeS
   const [mini,launch]=useState<MiniApp>();
   const panels = useVolumeWorkspace(props);
   const {
-    book, modelKind, left, menu, assignSurface, addMenu, load, orient, move, light,
+    book, shelf, saveShelf, modelKind, left, menu, assignSurface, addMenu, load, orient, move, light,
     solving, input, rig, draft, runs, run, refId, keptId, selected, fieldIndex, timeline,
     frame, view, axis, position, level, options, probes, hidden, quality, meshView, configs, study, report,
     mesh, pair, relative, sampling, bounds, manual, low, high, log, fail, edits, undo, blocked, mode,
@@ -1401,7 +1409,7 @@ export function VolumeStudio(props: { initial?: { model: Volume; state?: VolumeS
         hidden,
         quality,
         meshView,
-        history:{past:edits.past,future:edits.future},plans:book.plans, configs,
+        history:{past:edits.past,future:edits.future},plans:book.plans,library:shelf, configs,
         study,
         report,
         mesh: mesh && !run ? mesh : null,
@@ -1528,6 +1536,7 @@ export function VolumeStudio(props: { initial?: { model: Volume; state?: VolumeS
             qualityMode(meshDisplay(state.quality));
             setMeshView(state.meshView);
             saveConfigs(state.configs);
+            saveShelf(state.library ?? emptyLibrary);
             book.store(state.plans??[]);
             setStudy(state.study);
             summary(state.report);
@@ -1552,7 +1561,7 @@ export function VolumeStudio(props: { initial?: { model: Volume; state?: VolumeS
         }}
       />
       <div className="studio-body">
-      <Modes verifying={verification.active} reveal={next=>{if(verification.active) verification.close();toggleLeft(true,next)}} verify={()=>inspector.current?.("Checks")} solved={!!runs.length} mode={mode} go={go}>
+      <Modes tree={treeOpen} toggleTree={()=>showTree(!treeOpen)} verifying={verification.active} reveal={next=>{if(verification.active) verification.close();toggleLeft(true,next)}} verify={()=>inspector.current?.("Checks")} solved={!!runs.length} mode={mode} go={go}>
         <StudyEntry book={book} seriesActive={mode === "Series"}
           openSeries={Object.keys(parameters(draft)).length ? () => {go("Series"); toggleLeft(true, "Series");} : undefined}
           busy={solving} source={draft} apply={m=>{if(m.format===3)replace(m,selected)}}/>
@@ -1622,8 +1631,27 @@ export function VolumeStudio(props: { initial?: { model: Volume; state?: VolumeS
       </Modes>
       <WavePlayback>
       <ResultsDock active={mode==="Results"}><section className="v-layout float-host">
-        {treeOpen && <ModelTree close={()=>showTree(false)} model={draft} selected={selected} mode={mode} book={book} busy={solving} go={go}
-          commit={next=>{if(next.format===3)edit(d=>{d.items=next.items;d.patterns=next.patterns})}}
+        {treeOpen && <ModelTree boundaries={()=>{go("Physics");setEditingFaces(true);toggleLeft(true,"Physics")}} library={shelf} store={saveShelf}
+          activate={next=>{if(next.format===3){replace(next,-1);go("Study");toggleLeft(true,"Study")}}}
+          plot={mode==="Results" && field && !refId ? {
+            name:"",format:3,field:field.name,unit:field.unit,view,axis,position,level,options:{...options,pose:rig.pose},
+            manual,low,high,log,crop:bounds,visual:panels.VolumeTools.visual,
+            airflow:panels.VolumeTools.airflow,stageRows:panels.VolumeTools.stageRows,
+          }:undefined}
+          showPlot={entry=>{
+            if(entry.format!==3 || !run) return;
+            const index=run.data.fields.findIndex(f=>f.name===entry.field && f.unit===entry.unit);
+            if(index<0 || (entry.view==="Deformation" && !run.data.displacementNm)) throw Error("This run lacks the field or displacement.");
+            validateVisual(entry.visual,inspectorData ?? run.data);
+            panels.VolumeTools.setVisual({...entry.visual,sequence:false});
+            panels.VolumeTools.setAirflow(entry.airflow);
+            panels.VolumeAnalysis.setStageRows(entry.stageRows);
+            pick(index);show(entry.view);orient(entry.axis);move(entry.position);threshold(entry.level);
+            configure(entry.options);rig.restore(entry.options.camera,entry.options.pose);
+            range(entry.manual);lower(entry.low);upper(entry.high);logarithm(entry.log);setBounds(entry.crop);
+          }}
+          close={()=>showTree(false)} model={draft} selected={selected} mode={mode} book={book} busy={solving} go={go}
+          commit={next=>{if(next.format===3)edit(d=>{d.items=next.items;d.patterns=next.patterns;d.media=next.media})}}
           group={indices=>{go("Geometry");hide(draft.items.flatMap((_,i)=>indices.length&&!indices.includes(i)?[i]:[]));select(indices[0]??-1)}}
           parameters={()=>showParameters(true)} commands={()=>commands(true)}
           runs={runs.map((r,i)=>({...r,title:runLabels[i].title+(runLabels[i].stale?" · Earlier inputs":"")}))} restore={i=>displayRun(runs[i])}

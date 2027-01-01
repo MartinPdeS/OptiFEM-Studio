@@ -70,13 +70,29 @@ def fitted_mesh(*, extent, size, grid, spacing, mode, layers, order, solids, pro
     if "hardware" in project:
         design = project["hardware"]
         spec = HARDWARE.get(design) if isinstance(design, str) else None
-        if not spec or spec["physics"] != mode or solids:
+        if not spec or mode not in spec.get("studies", [spec["physics"]]) or solids:
             raise ValueError("Use the supplied hardware physics and topology.")
         stretch = np.asarray(size) / spec["size"]
         if np.any((stretch < 0.25) | (stretch > 4)):
             raise ValueError("Keep each hardware dimension between 25% and 400% of its original size.")
-        if any(project.get(key) for key in ("wallLayers", "featureSizing", "bisections", "topology", "contacts", "equations", "windTunnel", "complianceLoad")):
+        if any(project.get(key) for key in ("wallLayers", "featureSizing", "bisections", "topology", "equations", "windTunnel", "complianceLoad")):
             raise ValueError("This hardware uses fitted surfaces and fixed boundary assignments.")
+        contacts = project.get("contacts", {})
+        if "studies" in spec and mode != "solid":
+            faces = spec["faces"]
+            if project.get("analysis") or project.get("ac"):
+                raise ValueError("Remove mechanical drives and AC excitation for fitted transport studies.")
+            if not isinstance(contacts, dict) or set(contacts) - {"terminal", "ground"}:
+                raise ValueError("Use named fitted surfaces for the contacts.")
+            terminal, ground = contacts.get("terminal"), contacts.get("ground")
+            if mode != "heat" and (terminal not in faces or ground not in faces or terminal == ground):
+                raise ValueError("Choose different fitted surfaces for terminal and ground.")
+            if mode in ("heat", "joule"):
+                restraint = project.get("structural") or {}
+                if not isinstance(restraint, dict) or project.get("sink") not in faces or restraint.get("clamp", faces[0]) not in faces or "pressure" in restraint:
+                    raise ValueError("Choose fitted surfaces for the heat sink and restraint.")
+        elif contacts:
+            raise ValueError("This hardware uses fixed boundary assignments.")
         level = int(grid[0])
         if level not in (8, 10, 13, 17, 22) or not np.all(grid == level):
             raise ValueError("Select a supplied hardware mesh from Coarse through Ultra Fine.")

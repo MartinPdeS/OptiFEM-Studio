@@ -6,7 +6,7 @@ const demoTests = process.argv.includes("--demo-tests");
 if (demoTests && !process.env.STUDIO_OUT) throw Error("Demo tests require a temporary output directory.");
 const { outputFiles } = await build({
   write: false,
-  entryPoints: ["src/app.tsx", "src/resultViewer.tsx", "src/flowWorker.ts","src/fieldWorker.ts","src/differenceWorker.ts"],
+  entryPoints: ["src/app.tsx", "src/resultViewer.tsx", "src/flowWorker.ts","src/fieldWorker.ts","src/stepWorker.ts","src/differenceWorker.ts"],
   bundle: true,
   loader: {".svg":"dataurl"},
   minify: true,

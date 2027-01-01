@@ -15,6 +15,41 @@ import { clipSeconds } from "./motion";
 import { formatQuantity } from "./quantities";
 import { ResultSlot } from "./ResultsPanel";
 
+export function validateVisual(next:Visual,data:import("./solid").VolumeResult) {
+  const labels = Array.from(new Set(data.labels));
+  const names = data.fields.map(f=>f.name);
+  if (["x","y","z"].every(k=>data.fields.some(f=>f.name==="Velocity "+k && f.unit==="m/s"))) names.push(...velocityNames);
+  if (
+    !Object.hasOwn(presets, next.preset) ||
+    !Object.hasOwn(finishes, next.finish) ||
+    !Array.isArray(next.layers) ||
+    next.layers.length > 4 ||
+    !Array.isArray(next.bodies) ||
+    !Array.isArray(next.keys) ||
+    next.keys.length > 32 ||
+    !Number.isInteger(next.density) ||
+    next.density < 1 ||
+    next.density > 8192 ||
+    next.layers.some(
+      (l) =>
+        !names.includes(l.field) ||
+        (l.region !== undefined && !labels.includes(l.region)) ||
+        !Object.hasOwn(palettes, l.palette) ||
+        !["Slice", "Surface", "Volume", "Isosurface"].includes(l.kind) ||
+        ![0, 1, 2].includes(l.axis),
+    ) ||
+    next.bodies.some(
+      (b) =>
+        !labels.includes(b.label) || !["Field", "Hidden", ...Object.keys(finishes)].includes(b.style),
+    )
+  )
+    throw Error("These plot layers are incompatible with this run.");
+  for (const layer of next.layers) {
+    if (!layerField(data, layer)) throw Error("These plot layers are incompatible with this run.");
+  }
+  if (next.expression) opacityField(data, next.expression);
+}
+
 export type Overlay = {
   formula?: string;
   frame?: number;
@@ -235,36 +270,8 @@ export function Visualization({ state }: { state: Props }) {
             apply={(raw) => {
               const entry = raw as { signature: string; visual: Visual; camera: object };
               const next = entry.visual;
-              if (
-                entry.signature !== signature ||
-                !Object.hasOwn(presets, next.preset) ||
-                !Object.hasOwn(finishes, next.finish) ||
-                !Array.isArray(next.layers) ||
-                next.layers.length > 4 ||
-                !Array.isArray(next.bodies) ||
-                !Array.isArray(next.keys) ||
-                next.keys.length > 32 ||
-                !Number.isInteger(next.density) ||
-                next.density < 1 ||
-                next.density > 8192 ||
-                next.layers.some(
-                  (l) =>
-                    !names.includes(l.field) ||
-                    (l.region !== undefined && !labels.includes(l.region)) ||
-                    !Object.hasOwn(palettes, l.palette) ||
-                    !["Slice", "Surface", "Volume", "Isosurface"].includes(l.kind) ||
-                    ![0, 1, 2].includes(l.axis),
-                ) ||
-                next.bodies.some(
-                  (b) =>
-                    !labels.includes(b.label) || !["Field", "Hidden", ...Object.keys(finishes)].includes(b.style),
-                )
-              )
-                throw Error();
-              for (const layer of next.layers) {
-                if (!layerField(data, layer)) throw Error();
-              }
-              if (next.expression) opacityField(data, next.expression);
+              if (entry.signature !== signature) throw Error();
+              validateVisual(next,data);
               edit(next.expression || "f1");
               rig.restore("iso", entry.camera);
               setVisual({ ...next, sequence: false });

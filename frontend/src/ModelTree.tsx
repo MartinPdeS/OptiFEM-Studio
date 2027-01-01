@@ -1,7 +1,12 @@
+import {RuleSelections} from "./RuleSelections";
+import {fittedDomain} from "./solid";
+import {LibraryRows} from "./LibraryRows";
+import {physicsPlan} from "./physicsPlan";
+import {applySetup,captureSetup,type PlotGroup,type WorkspaceLibrary} from "./workspaceLibrary";
 import { FeatureHistory } from "./FeatureHistory";
 import { TreeHeader } from "../vendor/scientific-studio/components";
 import { SelectionEditor } from "./SelectionEditor";
-import { useState, useRef } from "react";
+import { useState, useRef, useMemo } from "react";
 import {
   Boxes,
   Layers,
@@ -20,6 +25,7 @@ import { CompareModels, type Snapshot } from "./CompareModels";
 import "./modelTree.css";
 
 export function ModelTree({
+  library,store,activate,plot,showPlot,boundaries,
   close,
   model,
   selected,
@@ -36,6 +42,12 @@ export function ModelTree({
   commands,
   restore,
 }: {
+  boundaries:()=>void;
+  library:WorkspaceLibrary;
+  store:(library:WorkspaceLibrary)=>void;
+  activate:(draft:Project|Volume)=>void;
+  plot?:PlotGroup;
+  showPlot:(plot:PlotGroup)=>void;
   close: () => void;
   model: Project | Volume;
   selected: number;
@@ -79,43 +91,19 @@ export function ModelTree({
     }
   }
   const usesAffected = (text: string) => text.match(/[A-Za-z_]\w*/g)?.some(name => affected.has(name));
-  const physics =
-    model.equations?.map((row) => row.name) ??
-    (model.format === 3
-      ? model.physics === "joule"
-        ? ["Electric currents", "Heat transfer"]
-        : [
-            {
-              fluid: "Fluid flow",
-              solid: "Solid mechanics",
-              heat: "Heat transfer",
-              wave: "Electromagnetics",
-              scattering: "Scattering",
-              static: "Electrostatics",
-              current: "Electric currents",
-            }[model.physics],
-          ]
-      : [
-          model.physics.optical && "Optics",
-          model.physics.electric === "current" && "Electric currents",
-          model.physics.electric === "static" && "Electrostatics",
-          model.physics.heat && "Heat transfer",
-          model.flow && "Fluid flow",
-        ].filter(Boolean));
-  const coupling =
-    model.format === 3
-      ? [
-          model.physics === "fluid" && model.fluid?.buoyancy && "Buoyancy and heat transfer",
-          model.physics === "joule" && "Joule heating",
-          model.feedback && "Thermal feedback",
-          model.structural && "Thermal expansion",
-          model.opticalFeedback && "Optical feedback",
-        ].filter(Boolean)
-      : [
-          model.coupling?.joule && "Joule heating",
-          model.coupling?.thermal && "Thermo-optic effect",
-          model.coupling?.pockels && "Pockels effect",
-        ].filter(Boolean);
+  const fitted=model.format===3 ? fittedDomain(model) : undefined;
+  const plan=useMemo(()=>physicsPlan(model),[model]);
+  const physics=plan.equations.map(row=>row.field);
+  const coupling=plan.links.filter(link=>link.active).map(link=>link.from+" → "+link.to+" · "+link.quantity);
+  const [query,search]=useState("");
+  const matches=[
+    ...model.items.map((row,i)=>({label:row.name,select:()=>pick(i,false)})),
+    ...[...physics,...coupling].map(label=>({label,select:()=>go("Physics")})),
+    ...plan.conditions.map(row=>({label:row.label+" · "+row.target,select:boundaries})),
+
+    ...book.plans.map((row,i)=>({label:row.title,select:()=>book.launch.current(i)})),
+    ...runs.map((row,i)=>({label:row.title,select:()=>restore(i)})),
+  ].filter(row=>row.label.toLowerCase().includes(query.trim().toLowerCase()));
   const latest = runs[0];
   function part(i: number) {
     const s = model.items[i];
@@ -205,7 +193,12 @@ export function ModelTree({
     >
       <TreeHeader name={model.name} expanded toggle={close}
         commands={commands} compare={runs.length?()=>show(true):undefined} />
-        <div className="tree-content">
+        <input type="search" className="model-search" aria-label="Search model" placeholder="Search model…" value={query} onChange={e=>search(e.target.value)}/>
+        {query.trim() && <div className="tree-content">
+          {!matches.length && <small>No matching items</small>}
+          {matches.map((row,i)=><button key={i} disabled={busy} onClick={row.select}>{row.label}</button>)}
+        </div>}
+        <div className="tree-content" hidden={!!query.trim()}>
           <details>
             <summary>
               <Variable />
@@ -225,7 +218,7 @@ export function ModelTree({
                   {level.map(name => <button key={name} onClick={() => follow(name)}
                     title={inputs[names.indexOf(name)]}>{name}</button>)}
                 </div>)}
-                {domain?.some(usesAffected) && <button onClick={() => pick(-1, false)}>Domain</button>}
+                {domain?.some(usesAffected) && <button onClick={() => pick(-1, false)}>{fitted?.title ?? "Domain"}</button>}
                 {model.items.map((item, i) => links[i].some(usesAffected) &&
                   <button key={i} onClick={() => pick(i, false)}>{item.name}</button>)}
               </div>}
@@ -250,9 +243,9 @@ export function ModelTree({
           <details open={mode === "Geometry"}>
             <summary>
               <Boxes />
-              Geometry <small>{model.items.length}</small>
+              Geometry <small>{model.items.length + Number(!!fitted)}</small>
             </summary>
-            <button onClick={() => pick(-1, false)}>Domain</button>
+            <button onClick={() => pick(-1, false)}>{fitted?.title ?? "Domain"}</button>
             {!busy && !!model.items.length && <SelectionEditor
               key={JSON.stringify(model.items.map(s=>[s.name,s.folder]))+selected}
               model={model} selected={selected} commit={commit}/>}
@@ -277,12 +270,14 @@ export function ModelTree({
             ))}
             {model.items.map((s, i) => !s.folder && part(i))}
           </details>
+          {!!model.items.length && <RuleSelections model={model} rules={library.rules} busy={busy}
+            store={rules=>store({...library,rules})} commit={commit} group={group}/>}
           <details>
             <summary>
               <Layers />
               Materials
             </summary>
-            <button onClick={() => pick(-1, true)}>Background</button>
+            <button onClick={() => pick(-1, true)}>{fitted?.title ?? "Background"}</button>
             {model.items.map(
               (s, i) =>
                 s.op === "layer" && (
@@ -304,6 +299,10 @@ export function ModelTree({
               </button>
             ))}
           </details>
+          {!!plan.conditions.length && <details>
+            <summary><Layers/>Boundary conditions <small>{plan.conditions.length}</small></summary>
+            {plan.conditions.map((row,i)=><button key={i} onClick={boundaries}>{row.label}<small>{row.target} · {row.value}</small></button>)}
+          </details>}
           {!!coupling.length && (
             <details>
               <summary>
@@ -321,6 +320,14 @@ export function ModelTree({
             <Triangle />
             Mesh
           </button>
+          <details open={mode==="Study"}>
+            <summary><NotebookTabs/>Study setups <small>{library.setups.length}</small></summary>
+            <LibraryRows label="study setup" rows={library.setups} busy={busy}
+              help="Save physics, loads, boundaries and solver settings. Restoring keeps the current geometry and material regions."
+              capture={name=>captureSetup(model,name)}
+              store={setups=>store({...library,setups})}
+              apply={entry=>activate(applySetup(model,entry))}/>
+          </details>
           <details>
             <summary>
               <NotebookTabs />
@@ -336,6 +343,13 @@ export function ModelTree({
               </button>
             ))}
           </details>
+          {(plot || library.plots.length>0) && <details open={mode==="Results"}>
+            <summary><Layers/>Plot groups <small>{library.plots.length}</small></summary>
+            <LibraryRows label="plot group" rows={library.plots} busy={busy || !plot}
+              capture={plot ? name=>structuredClone({...plot,name}):undefined}
+              help="Save the field, layers and color scale. Apply to a run with the same field and units."
+              store={plots=>store({...library,plots})} apply={showPlot}/>
+          </details>}
           <details open={mode === "Results"}>
             <summary>
               <ChartLine />

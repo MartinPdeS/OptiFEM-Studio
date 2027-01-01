@@ -1,6 +1,6 @@
 import { faces, type Project } from "./model";
 import { fittedDomain, planes, physics, type Volume } from "./solid";
-import { analyses, analysisInputs, gasOptions } from "./physicsRegistry";
+import { analyses, analysisInputs, gasOptions, thermalControls } from "./physicsRegistry";
 import { contactNames, contacts, contactSummary } from "./project3";
 import { formatQuantity } from "./quantities";
 import { physicsLinks } from "./physicsLinks";
@@ -51,8 +51,16 @@ export function physicsPlan(model: Project | Volume, meshId?: string) {
         if (region.mat.q) conditions.push({ label: "Heat generation", target: region.name, value: formatQuantity(region.mat.q, "W/m³", 6) });
       }
     }
+    if (model.structural && contacts(model).includes("sink")) {
+      const face = model.structural.clamp;
+      conditions.push({label:"Fixed face",target:domain?.faces[face] ?? planes[face as keyof typeof planes],value:"0 m"});
+    }
     if (model.physics === "solid" && model.solid) {
       const solid = model.solid;
+      if (model.thermalLoad) {
+        conditions.push({label:"Thermal anchor",target:domain?.faces[solid.clamp] ?? planes[solid.clamp as keyof typeof planes],value:model.thermalLoad.reference+" K"});
+        conditions.push({label:"Heat generation",target:"Whole solid",value:formatQuantity(model.thermalLoad.power,"W/m³",6)});
+      }
       const names: Record<string, string | undefined> = domain?.faces ?? planes;
       conditions.push({label: "Clamp", target: names[solid.clamp] ?? solid.clamp, value: "Fixed"});
       if (spec && "surfaceLoad" in spec) {
@@ -76,7 +84,9 @@ export function physicsPlan(model: Project | Volume, meshId?: string) {
       id, label, unit, value, min, max,
       display: choices?.[value] ?? (flag ? (value ? "On" : "Off") : [value, unit].filter(v => v !== "").join(" ")),
       numeric: !choices && !flag,
-    })) : [],
+    })).concat(model.format===3 && model.thermalLoad ? thermalControls.map(([id,label,unit,min,max])=>({
+      id,label,unit,min,max,value:model.thermalLoad![id],display:model.thermalLoad![id]+" "+unit,numeric:true,
+    })) : []) : [],
     measurements: [...new Set(studyMetrics(model))].map(label => ({ label, source: sources[label] })),
   };
 }

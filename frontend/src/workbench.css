@@ -51,6 +51,10 @@
   border: 0;
   margin: 0;
 }
+.inspector-scroll .physics-setup .physics-actions:first-child { padding-top: 0; }
+.inspector-scroll .physics-actions + .engineering-choice { padding-top: 10px; }
+.physics-setup .physics-actions > [role="group"],
+.physics-setup .physics-actions > .choose-physics:only-of-type { grid-column: 1 / -1; }
 .inspector-scroll .physics-setup .engineering-choice {
   display: grid;
   grid-template-columns: minmax(0, 1fr);

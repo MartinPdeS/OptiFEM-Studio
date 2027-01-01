@@ -317,7 +317,7 @@ export function studyAdapter(source: Source, catalog?: Catalog, plan?: Plan): St
         }
         describe(data.fields.map((f, i) => "f" + (i + 1) + " = " + f.name + " (" + f.unit + ")").join(" · "));
         if (monitor) {
-          const field = derive(data.fields, monitor.expression, "Study expression", monitor.unit);
+          const field = derive(data.fields, monitor.expression, "Study expression", monitor.unit,false,"volumes" in data?data:undefined);
           const samples = field.values;
           let result = 0;
           if (monitor.mode === "Point") {

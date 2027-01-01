@@ -1,7 +1,8 @@
-import {analysisSteps} from "./physicsRegistry";
+import {selectEngineeringModel} from "./engineeringModel";
+import {analysisSteps, isRotating} from "./physicsRegistry";
 import {transfers} from "../../optifem_studio/physics.json";
 import { compositionDefaults, type Project } from "./model";
-import { fittedDomain, type Volume } from "./solid";
+import { selectPhysics, fittedDomain, type Volume } from "./solid";
 
 function toggleLink(d: Project, key: "joule"|"thermal"|"pockels", enabled: boolean) {
   (d.coupling ??= {joule:true, thermal:true, pockels:true})[key]=enabled;
@@ -18,7 +19,8 @@ function opticalTransfer(d:Volume, mode:"off"|"heat"|"index"|"strain") {
 }
 
 export function expansion(d: Volume, enabled: boolean) {
-  if (enabled) d.structural={young:70,poisson:0.33,expansion:23,clamp:"z_min"};
+  const solid = fittedDomain(d)?.studies && d.solid;
+  if (enabled) d.structural={young:solid?.young ?? 70,poisson:solid?.poisson ?? 0.33,expansion:23,clamp:solid?.clamp ?? "z_min"};
   else delete d.structural;
 }
 
@@ -27,6 +29,7 @@ type Transfer<T> = {
   to: string;
   quantity: string;
   active: boolean;
+  help?: string;
   change?: (draft: T) => void;
 };
 
@@ -71,15 +74,52 @@ export function physicsLinks(m: Project | Volume) {
     return edges;
   }
   const edges: Transfer<Volume>[] = [];
+  const domain = fittedDomain(m);
+  const studies = domain?.studies;
+  if (isRotating(m.analysis)) edges.push({
+    from:"Heat", to:"Elasticity", quantity:"Thermal expansion", active:!!m.thermalLoad,
+    help:"Solve steady conduction with the support held at the reference temperature. Thermal strain and rotational forces enter one linear elasticity solve.",
+    change:d=>{
+      if (d.thermalLoad) delete d.thermalLoad;
+      else d.thermalLoad={conductivity:d.bg.k, power:Math.max(0,d.bg.q), reference:d.temperature, expansion:12};
+    }
+  });
+  const gas = m.analysis?.kind==="axialStage" || m.analysis?.kind==="swirlDrive";
+  if (gas || (m.analysis?.kind==="rotation" && (!domain || domain.blades))) {
+    const [from,to,quantity] = transfers["Gas torque"];
+    edges.push({from,to,quantity,active:gas,
+      help:gas ? "Remove gas torque, thrust and the stator. Use the specified shaft speed for centrifugal loading." :
+        "Add inlet swirl, gas torque and axial thrust. Choose the stator transfer to solve guide vane flow.",
+      change:d=>selectEngineeringModel(d,gas ? "rotation" : "swirlDrive")});
+  }
+  if (gas) {
+    const [from,to,quantity] = transfers["Stator potential flow"];
+    edges.push({from,to,quantity,active:m.analysis?.kind==="axialStage",
+      help:m.analysis?.kind==="axialStage" ? "Replace the stator solve with a prescribed inlet swirl. The gas still drives the rotor." :
+        "Solve the stator passage to calculate inlet swirl from the guide vane angle.",
+      change:d=>selectEngineeringModel(d,d.analysis?.kind==="axialStage" ? "swirlDrive" : "axialStage")});
+  }
   for(const [,title] of analysisSteps(m.analysis)){
+    if (title==="Stator potential flow" || (gas && title==="Gas torque")) continue;
     const transfer=transfers[title as keyof typeof transfers];
     if(transfer){
       const [from,to,quantity]=transfer;
       edges.push({from,to,quantity,active:true});
     }
   }
+  const switchHeating = (!domain || studies?.includes("joule")) && !m.ac && !m.topology && !m.complianceLoad && !m.deposition;
+  if (switchHeating && (m.physics==="heat" || m.physics==="current" || m.physics==="joule")) {
+    edges.push({from:"Current",to:"Heat",quantity:"Joule heating · W/m³",active:m.physics==="joule",
+      help:m.physics==="joule" ? "Remove DC conduction and resistivity feedback. Keep heat transfer and any thermal expansion." :
+        "Solve DC conduction and pass its electrical losses to heat transfer. Set the voltage and heat sink in Boundaries.",
+      change:d=>{
+        delete d.feedback;
+        selectPhysics(d, d.physics==="joule" ? "heat" : "joule");
+      }});
+
+  }
   if (m.physics==="joule") {
-    edges.push({from:m.ac?"AC":"Current",to:"Heat",quantity:"Joule heating · W/m³",active:true});
+    if (!switchHeating) edges.push({from:m.ac?"AC":"Current",to:"Heat",quantity:"Joule heating · W/m³",active:true});
     if (!m.transient && !m.ac) edges.push({from:"Heat",to:"Current",quantity:"Resistivity feedback · K⁻¹",
       active:m.feedback!==undefined,change:d=>{
         if (d.feedback===undefined) d.feedback=0.0039;
@@ -88,7 +128,7 @@ export function physicsLinks(m: Project | Volume) {
   }
   if (["heat","joule"].includes(m.physics) && !m.transient && !m.topology)
     edges.push({from:"Heat",to:"Elasticity",quantity:"Thermal expansion",active:!!m.structural,
-      change:fittedDomain(m) ? undefined : d=>expansion(d,!m.structural)});
+      change:fittedDomain(m) && !studies ? undefined : d=>expansion(d,!m.structural)});
   if (m.physics==="scattering") {
     const heated=m.irradiance!==undefined;
     edges.push({from:"Optics",to:"Heat",quantity:"Absorption · W/m³",active:heated,

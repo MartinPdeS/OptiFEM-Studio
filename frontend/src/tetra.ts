@@ -9,6 +9,15 @@ const cross = (a: Vec, b: Vec): Vec => [
 ];
 const dot = (a: Vec, b: Vec) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 
+export function tetraBasis(a:Vec,b:Vec,c:Vec,d:Vec){
+    const u = difference(b, a),
+      v = difference(c, a),
+      w = difference(d, a);
+    const normals = [cross(v, w), cross(w, u), cross(u, v)];
+    const determinant = dot(u, normals[0]);
+    return {normals,determinant};
+}
+
 function buildIndex({ points, cells }: Mesh) {
   const n = Math.max(2, Math.ceil(Math.cbrt(cells.length / 6)));
   const bins: number[][] = Array.from({ length: n ** 3 }, () => []);
@@ -24,11 +33,7 @@ function buildIndex({ points, cells }: Mesh) {
   const rows = new Float64Array(9 * cells.length);
   cells.forEach((cell, i) => {
     const [a, b, c, d] = cell.map((j) => points[j]);
-    const u = difference(b, a),
-      v = difference(c, a),
-      w = difference(d, a);
-    const normals = [cross(v, w), cross(w, u), cross(u, v)];
-    const determinant = dot(u, normals[0]);
+    const {normals,determinant}=tetraBasis(a,b,c,d);
     for (let k = 0; k < 3; k++) {
       for (let j = 0; j < 3; j++) rows[9 * i + k * 3 + j] = normals[k][j] / determinant;
     }

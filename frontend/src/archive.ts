@@ -1,3 +1,4 @@
+import {checkLibrary,type WorkspaceLibrary} from "./workspaceLibrary";
 import { validWaveSettings, type WaveSettings } from "./waveLayers";
 import { validSeeds, type SeedOptions } from "./streamlines";
 import { controls } from "./physicsRegistry";
@@ -18,6 +19,7 @@ import { checkEquations } from "./equations";
 export type SectionState = {
   history?: {past:Project[];future:Project[]};
   plans?: Plan[];
+  library?: WorkspaceLibrary;
   selected?: number;
   frame?: number;
   path?: Point[] | null;
@@ -53,6 +55,7 @@ export type SectionState = {
 export type VolumeState = {
   history?: {past:Volume[];future:Volume[]};
   plans?: Plan[];
+  library?: WorkspaceLibrary;
   jobs: Volume[];
   logs: string[];
   crop?: import("./tetra").Crop;
@@ -213,6 +216,7 @@ export async function openArchive(file: File): Promise<Payload> {
   if (!Array.isArray(payload.state.runs) || !Array.isArray(payload.state.jobs) ||
       (payload.kind === "volume" && !Array.isArray(payload.state.configs)))
     throw Error("Invalid study history.");
+  if(payload.state.library!==undefined) checkLibrary(payload.state.library,payload.model);
   if(payload.state.plans!==undefined){
     const {readPlan}=await import("./studyPlan");
     if(!Array.isArray(payload.state.plans)||payload.state.plans.length>12)throw Error("Invalid saved studies.");
@@ -251,50 +255,54 @@ export async function openArchive(file: File): Promise<Payload> {
     throw Error("Invalid run IDs.");
   if (payload.kind === "volume") {
     const s = payload.state;
-    if (
-      !["Solids", "Mesh", "Surface", "Slice", "Clip", "Isosurface", "Volume", "Streamlines", "Deformation", "Wavefield"].includes(s.view) ||
-      ![0, 1, 2].includes(s.axis) ||
-      (s.relative !== undefined && typeof s.relative !== "boolean") ||
-      !s.options ||
-      (s.options.comparison!==undefined && !["diff","absolute","aligned","pointwise","ratio"].includes(s.options.comparison)) ||
-      (s.options.floorPercent!==undefined && !(Number.isFinite(s.options.floorPercent) && s.options.floorPercent>0 && s.options.floorPercent<=100)) ||
-      (s.options.wavefield !== undefined && !validWaveSettings(s.options.wavefield)) ||
-      (s.options.seeding !== undefined && !validSeeds(s.options.seeding,3)) ||
-      (s.crop !== undefined && (!Array.isArray(s.crop) || s.crop.length !== 2 ||
-        s.crop.some(row => !Array.isArray(row) || row.length !== 3 || row.some(x => !Number.isFinite(x) || Math.abs(x) > 0.5)) ||
-        s.crop[0].some((x, i) => x >= s.crop![1][i]))) ||
-      (s.options.palette!=="Auto" && !Object.hasOwn(palettes,s.options.palette)) ||
-      (s.options.sections!==undefined && (!Array.isArray(s.options.sections)||s.options.sections.length!==3||s.options.sections.some(v=>!Number.isFinite(v)||v<0||v>1))) ||
-      (s.options.meshColor !== undefined && !/^#[0-9a-f]{6}$/i.test(s.options.meshColor)) ||
-      (s.options.shellBehind!==undefined && typeof s.options.shellBehind!=="boolean") ||
-      [s.options.shellOpacity, s.options.meshOpacity].some(v => v !== undefined && (!Number.isFinite(v) || v < 0 || v > 1)) ||
-      (s.options.mobility !== undefined && (!Number.isFinite(s.options.mobility) || s.options.mobility<1e-12 || s.options.mobility>1e4)) ||
-      (s.options.intervals!==undefined && !contourIntervals.includes(s.options.intervals)) ||
-      (s.options.surfaceIntervals!==undefined && ![0,...contourIntervals].includes(s.options.surfaceIntervals)) ||
-      [s.options.isolines,s.options.contourLabels,s.options.animate,s.options.linked,s.options.resultGrid,s.options.nestedLevels,s.options.showMax,s.options.sliceFlow,s.options.probeSeeds].some(v=>v!==undefined && typeof v!=="boolean") ||
-      (s.options.asinh!==undefined && typeof s.options.asinh!=="boolean") ||
-      (s.options.volumeGradient!==undefined && (!Number.isFinite(s.options.volumeGradient)||s.options.volumeGradient<0||s.options.volumeGradient>1)) ||
-      (s.options.opacityKnots!==undefined && (!Array.isArray(s.options.opacityKnots) ||
-        s.options.opacityKnots.length<2 || s.options.opacityKnots.length>1001 ||
-        s.options.opacityKnots.some((k,i,all)=>!Array.isArray(k)||k.length!==2||
-          k.some(v=>!Number.isFinite(v)||v<0||v>1) || (i===0?k[0]!==0:k[0]<=all[i-1][0])) ||
-        s.options.opacityKnots.at(-1)![0]!==1)) ||
-      (s.options.transfer!==undefined && (!Array.isArray(s.options.transfer)||s.options.transfer.length!==3||s.options.transfer.some(v=>!Number.isFinite(v)||v<0||v>1))) ||
-      (s.options.density!==undefined && ![4,6,9].includes(s.options.density)) ||
-      !Array.isArray(s.probes) ||
-      !Array.isArray(s.hidden) ||
-      typeof s.quality !== "string" ||
-      typeof s.meshView !== "string" ||
-      !Array.isArray(s.configs) ||
-      !Array.isArray(s.report) ||
-      !s.study ||
-      !Number.isInteger(s.study.count) ||
-      s.study.count < 2 ||
-      s.study.count > studyLimits.sweepMax ||
-      ![s.position, s.level, s.low, s.high].every(Number.isFinite) ||
-      (s.options.normal && (s.options.normal.length !== 3 || Math.abs(Math.hypot(...s.options.normal) - 1) > 1e-8))
-    )
-      throw Error("Invalid volume settings.");
+    const groups = s.library?.plots.filter(plot=>plot.format===3) ?? [];
+    const settings = [s,...groups.map(plot=>({...s,...plot}))];
+    for (const s of settings) {
+      if (
+        !["Solids", "Mesh", "Surface", "Slice", "Clip", "Isosurface", "Volume", "Streamlines", "Deformation", "Wavefield"].includes(s.view) ||
+        ![0, 1, 2].includes(s.axis) ||
+        (s.relative !== undefined && typeof s.relative !== "boolean") ||
+        !s.options ||
+        (s.options.comparison!==undefined && !["diff","absolute","aligned","pointwise","ratio"].includes(s.options.comparison)) ||
+        (s.options.floorPercent!==undefined && !(Number.isFinite(s.options.floorPercent) && s.options.floorPercent>0 && s.options.floorPercent<=100)) ||
+        (s.options.wavefield !== undefined && !validWaveSettings(s.options.wavefield)) ||
+        (s.options.seeding !== undefined && !validSeeds(s.options.seeding,3)) ||
+        (s.crop !== undefined && (!Array.isArray(s.crop) || s.crop.length !== 2 ||
+          s.crop.some(row => !Array.isArray(row) || row.length !== 3 || row.some(x => !Number.isFinite(x) || Math.abs(x) > 0.5)) ||
+          s.crop[0].some((x, i) => x >= s.crop![1][i]))) ||
+        (s.options.palette!=="Auto" && !Object.hasOwn(palettes,s.options.palette)) ||
+        (s.options.sections!==undefined && (!Array.isArray(s.options.sections)||s.options.sections.length!==3||s.options.sections.some(v=>!Number.isFinite(v)||v<0||v>1))) ||
+        (s.options.meshColor !== undefined && !/^#[0-9a-f]{6}$/i.test(s.options.meshColor)) ||
+        (s.options.shellBehind!==undefined && typeof s.options.shellBehind!=="boolean") ||
+        [s.options.shellOpacity, s.options.meshOpacity].some(v => v !== undefined && (!Number.isFinite(v) || v < 0 || v > 1)) ||
+        (s.options.mobility !== undefined && (!Number.isFinite(s.options.mobility) || s.options.mobility<1e-12 || s.options.mobility>1e4)) ||
+        (s.options.intervals!==undefined && !contourIntervals.includes(s.options.intervals)) ||
+        (s.options.surfaceIntervals!==undefined && ![0,...contourIntervals].includes(s.options.surfaceIntervals)) ||
+        [s.options.isolines,s.options.contourLabels,s.options.animate,s.options.linked,s.options.resultGrid,s.options.nestedLevels,s.options.showMax,s.options.sliceFlow,s.options.probeSeeds].some(v=>v!==undefined && typeof v!=="boolean") ||
+        (s.options.asinh!==undefined && typeof s.options.asinh!=="boolean") ||
+        (s.options.volumeGradient!==undefined && (!Number.isFinite(s.options.volumeGradient)||s.options.volumeGradient<0||s.options.volumeGradient>1)) ||
+        (s.options.opacityKnots!==undefined && (!Array.isArray(s.options.opacityKnots) ||
+          s.options.opacityKnots.length<2 || s.options.opacityKnots.length>1001 ||
+          s.options.opacityKnots.some((k,i,all)=>!Array.isArray(k)||k.length!==2||
+            k.some(v=>!Number.isFinite(v)||v<0||v>1) || (i===0?k[0]!==0:k[0]<=all[i-1][0])) ||
+          s.options.opacityKnots.at(-1)![0]!==1)) ||
+        (s.options.transfer!==undefined && (!Array.isArray(s.options.transfer)||s.options.transfer.length!==3||s.options.transfer.some(v=>!Number.isFinite(v)||v<0||v>1))) ||
+        (s.options.density!==undefined && ![4,6,9].includes(s.options.density)) ||
+        !Array.isArray(s.probes) ||
+        !Array.isArray(s.hidden) ||
+        typeof s.quality !== "string" ||
+        typeof s.meshView !== "string" ||
+        !Array.isArray(s.configs) ||
+        !Array.isArray(s.report) ||
+        !s.study ||
+        !Number.isInteger(s.study.count) ||
+        s.study.count < 2 ||
+        s.study.count > studyLimits.sweepMax ||
+        ![s.position, s.level, s.low, s.high].every(Number.isFinite) ||
+        (s.options.normal && (s.options.normal.length !== 3 || Math.abs(Math.hypot(...s.options.normal) - 1) > 1e-8))
+      )
+        throw Error("Invalid volume settings.");
+    }
     // Batch inputs can reference contacts by name. A fresh ID per snapshot
     // would mark the solution stale immediately after reopening the file.
     if (Object.values(payload.model.contacts ?? {}).some(t => typeof t !== "string" && "body" in t && !t.bodyId)) {

@@ -239,7 +239,52 @@ def inspect_step(*, source, settings=None, thermal=None):
                 raise ValueError("Check STEP mesh settings.")
             settings = settings.copy()
             analysis = settings.pop("analysis", None)
+            export = settings.pop("export", None)
             tags, args, passes = _mesh_request(model, settings)
+            if export is not None:
+                if thermal is not None or analysis is not None or passes != 1 or not isinstance(export, dict):
+                    raise ValueError("Choose one fit pass and export without a solver.")
+                ids = {name: i for i, name in enumerate(tags, 1)}
+                if export == {"kind": "tet10"}:
+                    from OptiFEM.cad_curved import checked_curved_mesh
+
+                    curved = checked_curved_mesh(cad=model.cad, regions={n: [tag] for n,tag in tags.items()},
+                                                 spacing=settings["spacing"]*1e-3, **args)
+                    mesh = curved.space
+                    cells = mesh.cells.copy()
+                    # Gmsh puts the 2–3 midpoint before the 1–3 midpoint.
+                    cells[:, [8, 9]] = cells[:, [9, 8]]
+                    lookup = np.array([ids.get(name, 0) for name in mesh.region_names])
+                    labels = lookup[mesh.cell_labels]
+                    points = mesh.points
+                    minimum = curved.min_jacobian_m3
+                    element = 11
+                elif export.get("kind") == "hex8" and set(export) == {"kind","zRatio","rows","first","growth"}:
+                    from OptiFEM.cad_blocks import sweep_boxes
+
+                    h = settings["spacing"] * 1e-6
+                    ratio = _number(value=export["zRatio"], low=0.05, high=20)
+                    rows = export["rows"]
+                    if type(rows) is not int or not 0 <= rows <= 30 or "fit" in settings:
+                        raise ValueError("Use 0–30 swept rows without tetrahedron controls.")
+                    first = _number(value=export["first"], low=1e-6, high=1e8)*1e-6
+                    growth = _number(value=export["growth"], low=1, high=1.5)
+                    sweep = sweep_boxes(cad=model.cad, parts=tags, contacts=args["contacts"], max_cells=75000,
+                                        metric=np.diag([1,1,1/ratio**2])/h**2,
+                                        layers={("z",0,1):(first,rows,growth)} if rows else None)
+                    mesh = sweep.fit.mesh
+                    cells = np.concatenate([block.cells for block in mesh.blocks])
+                    points = mesh.points
+                    labels = sweep.cell_values(ids)
+                    minimum = sweep.fit.min_jacobian
+                    element = 5
+                else:
+                    raise ValueError("Choose a supported mesh export.")
+                if set(labels) != set(ids.values()) or not minimum > 0 or len(cells) > 75000:
+                    raise ValueError("Check region assignments, Jacobians and mesh budget.")
+                report["export"] = dict(element=element, points=points.tolist(), cells=cells.tolist(),
+                                         labels=labels.tolist(), minimum=float(minimum))
+                return report
             if passes == 1:
                 result = checked_cad_mesh(cad=model.cad, regions={n: [tag] for n,tag in tags.items()},
                                           spacing=settings["spacing"]*1e-3, **args)
@@ -440,15 +485,27 @@ def _study_step(source, options):
     return report
 
 
-def _step_worker(destination, meshing, heat):
+def _step_worker(destination, action):
     """Keep native diagnostics out of the HTTP response and discard all files."""
     source = destination.with_suffix(".step")
     source.write_bytes(sys.stdin.buffer.read())
     try:
+        meshing = action != "--inspect-step"
         settings = json.loads(destination.with_suffix(".options").read_text(encoding="utf-8")) if meshing else None
         if meshing and settings is None:
             raise ValueError("Supply STEP mesh settings.")
-        report = _study_step(source, settings) if heat else inspect_step(source=source, settings=settings)
+        if action == "--sew-step":
+            from OptiFEM.cad_import import checked_import
+
+            tolerance = _number(value=settings, low=0.1, high=10000) * 1e-9
+            sewn = destination.with_name("sewn.step")
+            with checked_import(path=source, unit=1e-3, heal_tolerance=tolerance) as model:
+                model.cad.export_step(path=sewn)
+            report = inspect_step(source=sewn)
+            if len(report["solids"]) != len(model.tags):
+                raise ValueError("Sewing changed the number of exported solids.")
+        else:
+            report = _study_step(source, settings) if action == "--heat-step" else inspect_step(source=source, settings=settings)
     except ValueError as error:
         report = dict(error=str(error).replace(str(source), "STEP file")[:350])
     except Exception:
@@ -458,11 +515,16 @@ def _step_worker(destination, meshing, heat):
 
 if __name__ == "__main__":
     destination = Path(sys.argv[1])
-    if sys.argv[2:] in (["--inspect-step"], ["--mesh-step"], ["--heat-step"]):
-        _step_worker(destination, sys.argv[2] != "--inspect-step", sys.argv[2] == "--heat-step")
+    if sys.argv[2:] in (["--inspect-step"], ["--mesh-step"], ["--heat-step"], ["--sew-step"]):
+        _step_worker(destination, sys.argv[2])
         raise SystemExit
     try:
         request = json.load(sys.stdin)
+        if sys.argv[2:] == ["design"]:
+            from .cad_features import build_step
+
+            build_step(request, destination)
+            raise SystemExit
         items, study = (request["items"], request["study"]) if isinstance(request, dict) else (request, None)
         payload = inspect_assembly(items=items, study=study, export=destination.suffix == ".step")
     except (ValueError, TypeError, KeyError, RuntimeError) as error:

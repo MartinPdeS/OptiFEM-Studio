@@ -278,7 +278,12 @@ export function validate(p: Volume, r?: VolumeResult | null) {
     } else if (r && typeof b !== "string" && b.meshId !== r.meshId)
       issues.push({ mode: "Physics", message: "Reselect " + contactNames[key] + " after remeshing." });
   }
-  if (
+  const domain = fittedDomain(p);
+  if (domain?.studies) {
+    if (!domain.studies.includes(p.physics) || contacts(p).some(key=>!Object.hasOwn(domain.faces,String(boundary(p,key)))) ||
+        (contacts(p).includes("terminal") && boundary(p,"terminal") === boundary(p,"ground")))
+      issues.push({mode:"Physics",message:"Choose a compatible study and assign distinct electrodes on the fitted surfaces."});
+  } else if (
     contacts(p).includes("terminal") &&
     typeof boundary(p, "terminal") === "string" &&
     typeof boundary(p, "ground") === "string" &&

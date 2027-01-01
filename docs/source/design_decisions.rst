@@ -1,6 +1,32 @@
 From geometry to a design decision
 ==================================
 
+Reuse a model across studies
+----------------------------
+
+Open **Model tree** from the navigation bar. Search for a part, equation,
+load, study or run. The tree stays beside the viewport while you edit.
+
+* **Selection rules** matches parts by name, shape, group or operation.
+  Save a rule and select it again after editing geometry to refresh the
+  matches. For drawn volumes, isolate the matches or set their mesh size.
+  For transport studies, a material assignment applies to matching layers.
+  Editing a part later does not automatically reapply the material.
+* In **Physics → Boundaries → Named surfaces**, select the condition,
+  assign its face, then save the surface. Choose a different condition and
+  click the saved name to reuse it. Named solid faces follow remeshing.
+  Triangle selections need the original mesh.
+* **Study setups** saves the active physics, boundary data, mesh controls
+  and solver settings. Restore a setup to apply them to the current
+  geometry. Region materials remain shared. Check the assignments and
+  solve. Use **Studies** for parameter sweeps and saved design plans.
+* In **Results**, set the field, color scale and layers. Save a name in
+  **Plot groups**. Select the name on another compatible run to restore
+  the display without solving again. Volume groups include camera pose,
+  clipping and visualization layers. Playback stays stopped.
+
+Save the project as an **.ofem** archive to keep these entries with the model.
+
 Set the spacing of two rails
 ----------------------------
 

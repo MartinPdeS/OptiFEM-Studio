@@ -1,3 +1,4 @@
+import {FormulaMenu} from "./FormulaMenu";
 import { createPortal } from "react-dom";
 import { ResultSlot } from "./ResultsPanel";
 import { nativePython } from "./nativePython";
@@ -478,7 +479,7 @@ export function Inspector({
                         e.preventDefault();
                         const inputs = new FormData(e.currentTarget);
                         try {
-                          append(derive(data!.fields, formula, String(inputs.get("name")), String(inputs.get("unit")), inputs.has("dimensional")));
+                          append(derive(data!.fields, formula, String(inputs.get("name")), String(inputs.get("unit")), inputs.has("dimensional"),data && "volumes" in data ? data : undefined));
                           open(null);
                         } catch (err) {
                           fail((err as Error).message);
@@ -509,6 +510,7 @@ export function Inspector({
                         value={formula}
                         onChange={(e) => write(e.target.value)}
                       />
+                      <FormulaMenu volume={model.format===3} count={data!.fields.length} choose={write}/>
                       <p>
                         + − * / ^ · sqrt, abs, exp, log, sin, cos. Enable dimension checks and clear Unit to infer SI units.{" "}
                         {model.format === 3 ? "Uses nodal values." : "Uses cell samples."}

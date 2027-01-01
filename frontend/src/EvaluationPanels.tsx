@@ -1,3 +1,4 @@
+import {FormulaMenu} from "./FormulaMenu";
 import { useMemo, useState } from "react";
 import { derive } from "./derived";
 import { compareModes, integrateField, lineReadings, type Solution } from "./evaluation";
@@ -80,7 +81,7 @@ export function Evaluate({ model, data, index }: { model: Model; data: Solution;
       onSubmit={(e) => {
         e.preventDefault();
         try {
-          const result = derive(data.fields, formula, "Derived " + (data.fields.length + 1), unit, checked);
+          const result = derive(data.fields, formula, "Derived " + (data.fields.length + 1), unit, checked,volume?data:undefined);
           const {values, unit: outputUnit} = result;
           const summary: string[][] = [];
           let csv = "";
@@ -159,6 +160,7 @@ export function Evaluate({ model, data, index }: { model: Model; data: Solution;
           Field expression
           <input required maxLength={180} value={formula} onChange={(e) => type(e.target.value)} />
         </label>
+        <FormulaMenu volume={volume} count={data.fields.length} choose={type}/>
         <label>
           Output unit
           <input value={unit} maxLength={32} onChange={(e) => setUnit(e.target.value)} />

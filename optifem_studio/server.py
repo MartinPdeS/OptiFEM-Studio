@@ -195,6 +195,7 @@ def application():
 
     @app.post("/api/cad/heat-step")
     @app.post("/api/cad/mesh-step")
+    @app.post("/api/cad/sew-step")
     @app.post("/api/cad/inspect-step")
     async def inspect_step(request: Request):
         """Inspect one bounded STEP exchange file without accepting a client path."""
@@ -217,6 +218,12 @@ def application():
             with TemporaryDirectory() as folder:
                 output = Path(folder) / "inspection.json"
                 action = "--inspect-step"
+                if request.url.path.endswith("/sew-step"):
+                    tolerance = request.headers.get("x-tolerance-nm", "")
+                    if not tolerance or len(tolerance) > 24:
+                        return JSONResponse({"error": "Supply a sewing tolerance in nm."}, status_code=400)
+                    output.with_suffix(".options").write_text(tolerance, encoding="utf-8")
+                    action = "--sew-step"
                 if request.url.path.endswith(("/mesh-step", "/heat-step")):
                     options = request.headers.get("x-step-options", "")
                     if not options or len(options) > 4096:
@@ -235,29 +242,36 @@ def application():
                 if process.returncode or not output.is_file():
                     return JSONResponse({"error": "The CAD reader failed. Check the file in the source CAD application."}, status_code=400)
                 report = json.loads(output.read_text(encoding="utf-8"))
+                if action == "--sew-step" and "error" not in report:
+                    sewn = output.with_name("sewn.step")
+                    if not sewn.is_file() or not 0 < sewn.stat().st_size <= STEP_BYTES:
+                        return JSONResponse({"error": "Sewn STEP exceeds the exchange limit."}, status_code=400)
+                    return Response(sewn.read_bytes(), media_type="model/step")
                 return JSONResponse(report, status_code=400 if "error" in report else 200)
 
     @app.post("/api/section/{action}")
     async def section(action: str, request: Request):
         """Keep the original single-request mesh and solve contract."""
         try:
-            if action not in ("study", "mesh", "solve", "preset", "device", "ring", "laboratory", "focus", "bands", "assembly", "step", "fit", "inverse", "propagation") or request.headers.get("content-type", "").split(";")[0] != "application/json" or not 0 < int(request.headers.get("content-length", 0)) <= _LIMIT:
+            if action not in ("study", "mesh", "solve", "preset", "device", "ring", "laboratory", "focus", "bands", "assembly", "step", "design", "fit", "inverse", "propagation") or request.headers.get("content-type", "").split(";")[0] != "application/json" or not 0 < int(request.headers.get("content-length", 0)) <= _LIMIT:
                 raise ValueError("Expected a JSON project under 128 KiB.")
             project = await request.json()
             async with slot():
-                if action in ("assembly","step"):
+                if action in ("assembly","step","design"):
                     # Gmsh owns process-global native state and requires the main thread.
                     with TemporaryDirectory() as folder:
-                        output=Path(folder)/("model.step" if action=="step" else "report.json")
+                        output=Path(folder)/("model.step" if action in ("step", "design") else "report.json")
                         try:
-                            process = await run_in_threadpool(subprocess.run,[sys.executable,"-m","optifem_studio.assembly",str(output)],input=json.dumps(project),text=True,capture_output=True,timeout=cad_timeout)
+                            process = await run_in_threadpool(subprocess.run,[sys.executable,"-m","optifem_studio.assembly",str(output),action],input=json.dumps(project),text=True,capture_output=True,timeout=cad_timeout)
                         except subprocess.TimeoutExpired as error:
                             raise ValueError("Geometry processing timed out. Simplify the assembly.") from error
                         if process.returncode:
                             message=process.stderr.splitlines()
                             raise ValueError(message[-1][:250] if process.returncode==1 and message else "Geometry processing failed. Check the solids and CAD installation.")
-                        result=output.read_bytes() if action=="step" else json.loads(output.read_text(encoding="utf-8"))
-                    if action=="step":
+                        result=output.read_bytes() if action in ("step", "design") else json.loads(output.read_text(encoding="utf-8"))
+                    if action in ("step", "design"):
+                        if len(result) > STEP_BYTES:
+                            raise ValueError("Reduce the feature count to export under 8 MiB.")
                         return Response(result,media_type="model/step",headers={"Content-Disposition":"attachment; filename=assembly.step"})
                 elif action == "study":
                     if not isinstance(project,dict) or set(project)!={"model","study"} or not isinstance(project["study"],dict):

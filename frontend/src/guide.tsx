@@ -61,9 +61,10 @@ export function ModelEquations({ model, editor, modelChoice, children }: {
   const singleField = !editor && rows.length === 1 && rows[0][1] === physicsMarks[rows[0][0]][1];
   const choices: PhysicsChoice[] = ["heat", "static", "current", "joule", "electrothermal", "wave", "scattering"];
   if(model.format===3) choices.push("fluid","solid");
+  const domain = model.format === 3 ? fittedDomain(model) : undefined;
   const options = choices.filter((kind) =>
     model.format === 3
-      ? kind !== activePhysics(model)
+      ? (domain ? domain.studies?.includes(kind) && kind !== model.physics : kind !== activePhysics(model))
       : kind !== "joule" && kind !== "electrothermal" && kind !== "scattering" && !rows.some(([key]) => key === kind),
   );
   const electric = model.format === 2 ? model.physics.electric : "off";
@@ -90,23 +91,25 @@ export function ModelEquations({ model, editor, modelChoice, children }: {
     (kind !== "equations" || (model.format===3 && !!model.analysis)) && kind !== "joule" &&
     !(model.format === 3 && model.physics === "scattering" && kind === "heat")
   );
-  const fixed = model.format === 3 && !!fittedDomain(model);
+  const fixed = !!domain && !domain.studies;
+  const setup = !!modelChoice || !!domain?.studies;
   const showChoices = !fixed && (choosing || rows.length === 0);
   const actions = (
     <section className="physics-actions">
       {!model.equations && rows.length > 0 && (
         <button type="button" className="choose-physics" disabled={fixed} aria-expanded={showChoices}
+          data-help={domain?.studies ? "Keep the mesh and switch the equations. Returning to solid mechanics restores the drive. Check the material properties for each new field." : undefined}
           aria-label={editor.dimension === 3 ? "Change physics" : "Add or replace physics"}
           onClick={() => choose(!choosing)}>
           {editor.dimension === 3 ? <ArrowLeftRight/> : <Plus/>}
           {editor.dimension === 3 ? "Change physics" : "Add or replace"}
         </button>
       )}
-      <button type="button" disabled={fixed} data-help="Define up to four coupled scalar fields and their boundary conditions."
+      {!domain?.studies && <button type="button" disabled={fixed} data-help="Define up to four coupled scalar fields and their boundary conditions."
         aria-label={model.equations ? "Edit equations" : "Custom equations…"} onClick={editor.custom}>
         {model.equations && <SquareFunction/>}
         {model.equations ? "Edit equations" : "Custom equations…"}
-      </button>
+      </button>}
       {showChoices && !model.equations && (
         <div role="group" aria-label="Available physics">
           {editor.dimension === 2 && additions.length > 0 && <h3>Add physics</h3>}
@@ -138,7 +141,7 @@ export function ModelEquations({ model, editor, modelChoice, children }: {
                     kind !== "scattering" && <small>{kind === "solid" ? "Displacement, rotating machinery and surface loads" :
                       kind === "fluid" ? "Velocity, pressure and wall coupling" : quantities[kind]}</small>}
                   {model.format === 3 && kind === "joule" && (
-                    <small>Fixed resistivity</small>
+                    <small>{domain?.studies ? "DC conduction and heat transfer" : "Fixed resistivity"}</small>
                   )}
                   {kind === "electrothermal" && <small>Temperature-dependent resistivity</small>}
                   {kind === "wave" && model.format === 3 && <small>TEM or full-vector guided ports</small>}
@@ -167,10 +170,11 @@ export function ModelEquations({ model, editor, modelChoice, children }: {
   );
   return (
     <>
-      {modelChoice && (
+      {setup && (
         <section className="physics-setup">
+          {domain?.studies && actions}
           {modelChoice}
-          {!fixed && actions}
+          {!domain?.studies && !fixed && actions}
         </section>
       )}
       <InspectorCard title={model.equations ? "Custom equations" : "Active physics"} tone="field">
@@ -192,7 +196,7 @@ export function ModelEquations({ model, editor, modelChoice, children }: {
             ))}
           </section>
         )}
-        {!modelChoice && actions}
+        {!setup && actions}
       </InspectorCard>
       {children}
       {!model.equations && rows.length > 0 && (

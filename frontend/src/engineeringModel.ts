@@ -1,6 +1,6 @@
 import type { Project } from "./model";
 import { fittedDomain, type Volume } from "./solid";
-import { analyses, analysisDefaults, type AnalysisKind } from "./physicsRegistry";
+import { analyses, isRotating, analysisDefaults, type AnalysisKind } from "./physicsRegistry";
 
 type Model = Project | Volume;
 
@@ -81,6 +81,7 @@ export function selectEngineeringModel(d: Model, value: string) {
   if (!hasEngineeringChoice(d)) throw Error("This project does not support switching analysis models.");
   if (value !== "standard" && ![...engineeringChoices(d).groups.values()].some(group => group.some(row => row.id === value)))
     throw Error("This analysis is incompatible with the current physics or geometry.");
+  if (d.format===3 && (value==="standard" || analyses[value as AnalysisKind].adapter!=="rotating")) delete d.thermalLoad;
   if (value === "standard") {
     delete d.analysis;
     return;
@@ -93,7 +94,11 @@ export function selectEngineeringModel(d: Model, value: string) {
     d.physics = { optical: false, electric: "off", heat: false };
     return;
   }
-  d.analysis = analysisDefaults(kind, d.analysis);
+  if(d.analysis && isRotating(d.analysis)) (d.driveHistory ??= {})[d.analysis.kind]=d.analysis;
+  const previous = d.driveHistory?.[kind];
+  d.analysis = analysisDefaults(kind, previous ? {
+    kind,options:{...previous.options,...d.analysis?.options},
+  } : d.analysis);
   if (kind === "piezo" && d.solid) {
     if (d.solid.face === "x_min") d.solid.face = "x_max";
     d.solid.clamp = "x_min";

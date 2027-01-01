@@ -3,7 +3,7 @@ import type { Volume } from "./solid";
 import { analyses } from "./physicsRegistry";
 
 export function studyMetrics(base: Project | Volume) {
-  if(base.analysis)return [...analyses[base.analysis.kind].metrics];
+  if(base.analysis)return [...analyses[base.analysis.kind].metrics, ...(base.format===3 && base.thermalLoad ? ["Peak temperature (K)"] : [])];
   if(base.format===3&&base.topology)return ["Compliance reduction (%)","Material fraction (%)","Seed gradient max absolute error",
     ...(base.physics==="heat"?["Peak temperature (K)","Thermal compliance (W K)"]:["Peak displacement (nm)","Compliance (J)"])];
   const known: string[] = [];

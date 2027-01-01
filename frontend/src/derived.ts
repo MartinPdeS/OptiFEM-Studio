@@ -1,8 +1,9 @@
 import { fieldUnit, scalar, unitName } from "./fieldUnits";
-import type { Scalar } from "./solid";
+import {tetraBasis} from "./tetra";
+import type { Scalar, VolumeResult } from "./solid";
 
 // Compile the restricted expression once, then evaluate at each reported sample.
-export function derive(fields: Scalar[], expression: string, name: string, unit: string, dimensional = false) {
+export function derive(fields: Scalar[], expression: string, name: string, unit: string, dimensional = false, mesh?:Pick<VolumeResult,"points"|"cells"|"volumes">) {
   if (!name.trim() || fields.some((f) => f.name === name) || !fields.length || expression.length > 180)
     throw Error("Choose a unique name and a formula up to 180 characters.");
   const tokens = expression.match(/(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?|\w+|\S/g) ?? [];
@@ -21,7 +22,66 @@ export function derive(fields: Scalar[], expression: string, name: string, unit:
     let dimension = scalar, constant = true;
     const token = tokens[pos++];
     let left: Term;
-    if (token === "min" || token === "max") {
+    const spatial=["dx","dy","dz","grad","div","curlx","curly","curlz"].includes(token);
+    if (spatial||["hypot","phase","norm","dot","mises"].includes(token)) {
+      if (tokens[pos++] !== "(") throw Error("Expected (");
+      const size = token === "norm" || token==="div" || token.startsWith("curl") ? 3 :
+        spatial ? 1 : token === "dot" || token === "mises" ? 6 : 2;
+      const terms:Term[] = [];
+      let group = scalar;
+      for(let j=0;j<size;j++){
+        if(j && tokens[pos++]!==",") throw Error(token+" needs "+size+" components.");
+        const [component,dims,fixed] = parse();
+        terms.push(component);
+        constant &&= fixed;
+        if(!j || (token==="dot" && j===3)){
+          group = dims;
+          dimension = dimension.map((v,k)=>v+dims[k]);
+        } else if(dims.some((v,k)=>v!==group[k])) throw Error(token+" requires matching component dimensions.");
+      }
+      if(tokens[pos++]!==")") throw Error(token+" needs "+size+" components.");
+      const [a,b,c,d,e,f] = terms;
+      if(spatial){
+        if(!mesh || fields[0].values.length!==mesh.points.length)
+          throw Error("Spatial operators require a 3D nodal field.");
+        dimension=dimension.map((v,k)=>v-(k===2?1:0));
+        // Recover a display quantity at shared nodes from linear tetrahedra.
+        // Coordinates in Studio are micrometres. Derivatives use metres.
+        const weight=new Float64Array(mesh.points.length), sum=new Float64Array(mesh.points.length);
+        const g=new Float64Array(9);
+        mesh.cells.forEach(([i,j,k,l],cell)=>{
+          const {normals,determinant}=tetraBasis(mesh.points[i],mesh.points[j],mesh.points[k],mesh.points[l]);
+          const volume=mesh.volumes[cell];
+          if(!determinant||!(volume>0))throw Error("Spatial derivative encountered a degenerate cell.");
+          terms.forEach((value,row)=>{
+            const origin=value(i), x=value(j)-origin, y=value(k)-origin, z=value(l)-origin;
+            for(let axis=0;axis<3;axis++) g[3*row+axis]=1e6*(x*normals[0][axis]+y*normals[1][axis]+z*normals[2][axis])/determinant;
+          });
+          const sample=token==="grad"?Math.hypot(g[0],g[1],g[2]):token==="div"?g[0]+g[4]+g[8]:
+            token==="curlx"?g[7]-g[5]:token==="curly"?g[2]-g[6]:token==="curlz"?g[3]-g[1]:
+            g["xyz".indexOf(token[1])];
+          for(const node of mesh.cells[cell]){
+            sum[node]+=volume*sample;
+            weight[node]+=volume;
+          }
+        });
+        left=i=>sum[i]/weight[i];
+      } else if(token==="phase"){
+        dimension = scalar;
+        left = i=>{
+          const x=a(i), y=b(i);
+          if(!x && !y) throw Error("Phase is undefined at zero amplitude.");
+          return Math.atan2(y,x);
+        };
+      } else if(token==="dot") left=i=>a(i)*d(i)+b(i)*e(i)+c(i)*f(i);
+      else if(token==="mises") left=i=>{
+        const x=a(i), y=b(i), z=c(i);
+        return Math.hypot((x-y)/Math.SQRT2,(y-z)/Math.SQRT2,(z-x)/Math.SQRT2,
+          Math.sqrt(3)*d(i),Math.sqrt(3)*e(i),Math.sqrt(3)*f(i));
+      };
+      else if(token==="norm") left=i=>Math.hypot(a(i),b(i),c(i));
+      else left=i=>Math.hypot(a(i),b(i));
+    } else if (token === "min" || token === "max") {
       if (tokens[pos++] !== "(") throw Error("Expected (");
       const [arg, dims, fixed] = parse();
       dimension = dims;

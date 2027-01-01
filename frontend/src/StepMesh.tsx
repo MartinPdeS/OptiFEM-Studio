@@ -2,12 +2,12 @@ import { formatQuantity } from "./quantities";
 import { StepPreflight, type Preflight } from "./StepPreflight";
 import {useEffect, useMemo, useRef, useState} from "react";
 import {downloadBlob} from "./archive";
-import {basicFit,saveStudy,type StepSettings} from "./stepStudy";
+import {basicFit,saveStudy,resolvePorts,type Aperture,type StepSettings} from "./stepStudy";
 import {Check,NumberBox} from "./controls";
 import {color, numeric} from "./model";
 import {planes,type Vec} from "./solid";
 import {sameStepSolids, type StepSolid} from "./stepBoxes";
-import {drawStepField} from "./stepField";
+import {drawStepField,projectStepField,type StepView} from "./stepField";
 import {meshFaces} from "./tetra";
 
 type Attempt={spacing:number;curvature:number;cells:number;geometry:number;deviation:number;bound:number|null};
@@ -15,7 +15,7 @@ type Level = {passes:number;intersections:boolean;bound:number|null;spacing:numb
 type Patch={center:Vec;area:number;count:number};
 type Mesh = {
   patches?:Patch[];
-  solution?:{name:string;unit:string;part?:number;values:number[];metrics:[string,number][];network?:{passed:boolean};matrix?:number[][][];counts?:number[]};
+  solution?:{nodes?:number[];real?:number[][];imaginary?:number[][];name:string;unit:string;part?:number;values:number[];metrics:[string,number][];network?:{passed:boolean};matrix?:number[][][];counts?:number[]};
   attempts:Attempt[]; intersections:boolean; limit:number;
   thermal?:{values:number[]; activeNodes:number[]; status:string; history:Level[]; heat:number; resistance:number; imbalance:number};
   points:Vec[]; cells:number[][]; labels:number[]; minimum:number;
@@ -29,7 +29,7 @@ function saveHistory(rows:Level[]) {
   downloadBlob(new Blob([csv.join("\n")+"\n"],{type:"text/csv"}),"step-convergence.csv");
 }
 
-function save(mesh:Mesh, materials:string[]) {
+function save(mesh:Pick<Mesh,"points"|"cells"|"labels"|"thermal">, materials:string[], element=4) {
   // Gmsh 2.2 volume elements have one-based node, physical and geometric IDs.
   const groups = materials.map((name,i) => {
     const label = name.replace(/[^\p{L}\p{N} ._()-]/gu," ").slice(0,80);
@@ -39,7 +39,7 @@ function save(mesh:Mesh, materials:string[]) {
     "$EndPhysicalNames","$Nodes",String(mesh.points.length)];
   mesh.points.forEach((point,i) => lines.push([i+1,...point].join(" ")));
   lines.push("$EndNodes","$Elements",String(mesh.cells.length));
-  mesh.cells.forEach((cell,i) => lines.push([i+1,4,2,mesh.labels[i],mesh.labels[i],...cell.map(v=>v+1)].join(" ")));
+  mesh.cells.forEach((cell,i) => lines.push([i+1,element,2,mesh.labels[i],mesh.labels[i],...cell.map(v=>v+1)].join(" ")));
   lines.push("$EndElements");
   if(mesh.thermal){
     lines.push("$NodeData","1",'"Temperature (K)"',"1","0","3","0","1",String(mesh.points.length));
@@ -59,9 +59,56 @@ function Surface({mesh,marks}:{mesh:Mesh;marks:Patch[]}) {
   const unit=mesh.solution?.unit??"K";
   const [lo,hi]=useMemo(()=>field ? field.reduce(([a,b],v)=>[Math.min(a,v),Math.max(b,v)],[Infinity,-Infinity]):[0,1],[field]);
   const faces = useMemo(()=>meshFaces(mesh,i => focus && mesh.labels[i]!==focus ? -1 : mesh.labels[i]),[mesh,focus]);
+  const solution=mesh.solution;
+  const motion=useMemo(()=>solution?.nodes&&solution.real&&solution.imaginary
+    ? {nodes:solution.nodes,real:solution.real,imaginary:solution.imaginary}:undefined,[solution]);
+  const view=useMemo<StepView|undefined>(()=>field?{points:mesh.points,faces,field,lo,hi,motion}:undefined,[mesh,faces,field,lo,hi,motion]);
+  const [playing,play]=useState(false),[phase,seek]=useState(0),[amplitude,scale]=useState(0);
+  useEffect(()=>{
+    if(!playing)return;
+    const start=performance.now();
+    const timer=setInterval(()=>seek((phase+(performance.now()-start)*Math.PI/1000)%(2*Math.PI)),50);
+    return ()=>clearInterval(timer);
+  },[playing]);
+  const worker=useRef<Worker|null>(null);
+  const pending=useRef<{angle:number;phase:number;amplitude:number}|null>(null);
+  const drawing=useRef(false);
+  const [fallback,disableWorker]=useState(false);
+  const [caption,annotate]=useState("");
+  useEffect(()=>{
+    if(!view||fallback||typeof OffscreenCanvas==="undefined"||typeof Worker==="undefined")return;
+    try {
+      const job=worker.current=new Worker("/assets/stepWorker.js");
+      job.onmessage=({data})=>{
+        const ctx=ref.current?.getContext("2d");
+        ctx?.clearRect(0,0,960,460);
+        ctx?.drawImage(data.frame,0,0);
+        if(pending.current){
+          job.postMessage(pending.current);
+          pending.current=null;
+        }else drawing.current=false;
+        data.frame.close();
+      };
+      job.onerror=()=>disableWorker(true);
+      drawing.current=false;pending.current=null;
+      job.postMessage({view});
+      return ()=>{job.terminate();worker.current=null};
+    } catch {worker.current?.terminate();worker.current=null;disableWorker(true)}
+  },[view,fallback]);
   useEffect(()=>{
     const canvas=ref.current!, ctx=canvas.getContext("2d")!;
     const {width:w,height:h}=canvas;
+    if(view){
+      if(worker.current){
+        const frame=requestAnimationFrame(()=>{
+          if(drawing.current)pending.current={angle,phase,amplitude};
+          else {drawing.current=true;worker.current?.postMessage({angle,phase,amplitude})}
+        });
+        return ()=>cancelAnimationFrame(frame);
+      }
+      drawStepField(ctx,projectStepField(view,angle,w,h,phase,amplitude),faces,view.field,lo,hi);
+      return;
+    }
     const c=Math.cos(angle*Math.PI/180), s=Math.sin(angle*Math.PI/180);
     const pts=mesh.points.map(([x,y,z])=>[c*x-s*y,0.5*(s*x+c*y)-0.866*z,0.866*(s*x+c*y)+0.5*z]);
     let x0=Infinity,y0=Infinity,x1=-Infinity,y1=-Infinity;
@@ -70,11 +117,6 @@ function Surface({mesh,marks}:{mesh:Mesh;marks:Patch[]}) {
       y0=Math.min(y0,y); y1=Math.max(y1,y);
     }
     const k=Math.min((w-52)/(x1-x0),(h-48)/(y1-y0));
-    if(field) {
-      const projected=pts.map(([x,y,z])=>[w/2+(x-(x0+x1)/2)*k,h/2+(y-(y0+y1)/2)*k,z*k]);
-      drawStepField(ctx,projected,faces,field,lo,hi);
-      return;
-    }
     ctx.clearRect(0,0,w,h);
     const depth=([a,b,d]:number[])=>pts[a][2]+pts[b][2]+pts[d][2];
     ctx.strokeStyle="#102434";ctx.lineWidth=1.3;
@@ -91,11 +133,40 @@ function Surface({mesh,marks}:{mesh:Mesh;marks:Patch[]}) {
       ctx.fillStyle=i?"#62dcec":"#ffb360";ctx.beginPath();ctx.arc(px,py,19,0,Math.PI*2);ctx.fill();
       ctx.fillStyle="#101620";ctx.font="bold 23px sans-serif";ctx.textAlign="center";ctx.fillText(String(i+1),px,py+8);
     });
-  },[faces,mesh,angle,field,lo,hi,marks]);
+  },[faces,mesh,angle,view,lo,hi,marks,fallback,phase,amplitude]);
   return <>
     <canvas aria-label="STEP surface triangles" width="960" height="460" ref={ref}/>
     {field && <>
       <small className="step-scale">{formatQuantity(lo,unit,6)} <i/> {formatQuantity(hi,unit,6)}</small>
+      {motion&&hi>0&&<>
+        <div className="cad-actions">
+          <button aria-pressed={playing} onClick={()=>{if(!amplitude)scale(6);play(!playing)}}>{playing?"Pause deformation":"Play deformation"}</button>
+          <button onClick={()=>{play(false);seek(0);scale(0)}}>Undeformed</button>
+        </div>
+        <label>Visual scale · {amplitude}%<input type="range" min={0} max={10} value={amplitude}
+          onChange={event=>{const value=+event.target.value;scale(value);if(!value)play(false)}}/></label>
+        <small>Peak motion as a percentage of the shorter view span. Colors show the original magnitude. {solution?.name==="Displacement"?"Static load shown as an illustrative cycle.":"Playback at 0.5 cycles/s."}</small>
+      </>}
+      {view&&<details><summary>Export field figure</summary>
+        <label>Caption<input maxLength={70} value={caption} onChange={event=>annotate(event.target.value)}/></label>
+        <button onClick={()=>{
+          const canvas=document.createElement("canvas");
+          canvas.width=2400;canvas.height=1320;
+          const ctx=canvas.getContext("2d")!;
+          drawStepField(ctx,projectStepField(view,angle,2400,1120,phase,amplitude),faces,view.field,lo,hi);
+          ctx.globalCompositeOperation="destination-over";ctx.fillStyle="white";ctx.fillRect(0,0,2400,1320);
+          ctx.globalCompositeOperation="source-over";ctx.fillStyle="#132637";ctx.font="bold 44px sans-serif";
+          ctx.fillText(caption||mesh.solution?.name||"Temperature",60,1190,amplitude?1500:2200);
+          if(amplitude)ctx.fillText("Visual scale "+amplitude+"% · "+Math.round(phase*180/Math.PI)+"°",1600,1190,730);
+          const gradient=ctx.createLinearGradient(650,0,1750,0);
+          ["#2d69e3","#2bc7d9","#faf3ad","#f9943f","#de3037"].forEach((color,i)=>gradient.addColorStop(i/4,color));
+          ctx.fillStyle=lo===hi?"#faf3ad":gradient;ctx.fillRect(650,1240,1100,24);
+          ctx.fillStyle="#132637";ctx.font="38px sans-serif";ctx.textAlign="right";
+          ctx.fillText(formatQuantity(lo,unit,6),620,1266,560);
+          ctx.textAlign="left";ctx.fillText(formatQuantity(hi,unit,6),1780,1266,560);
+          canvas.toBlob(blob=>{if(blob)downloadBlob(blob,"step-field.png")});
+        }}>Save PNG · 2400 × 1320</button>
+      </details>}
       <NumberBox label="Probe node" integer min={1} max={field.length} value={node} onChange={pick}/>
       <small>Node {node} · {formatQuantity(field[node-1],unit,8)} at ({mesh.points[node-1].map(x=>numeric(x*1e6,5)).join(", ")}) µm</small>
     </>}
@@ -130,6 +201,8 @@ type Props={preflight?:Preflight; file:File; solids:StepSolid[]; materials:strin
 export function StepMesh({preflight,file,solids,materials,settings,conductivity}:Props) {
   const nominal=Math.cbrt(solids.reduce((sum,s)=>sum+s.volume,0))/6;
   const budget=(preflight?.minSpacing??0)*1.01;
+  const edge=preflight?.shortestEdge;
+  const suggested=+Math.max(1e-6,budget,Math.min(nominal,(edge??Infinity)/3)).toPrecision(6);
   const [spacing,space]=useState(settings?.spacing??+Math.max(1e-6,budget,nominal).toPrecision(5));
   const [curvature,segments]=useState(settings?.curvature??32);
   const [tolerance,limit]=useState(settings?.tolerance??2);
@@ -165,25 +238,30 @@ export function StepMesh({preflight,file,solids,materials,settings,conductivity}
       assign(old=>old.map((v,i)=>materials[i]===last[i]?v:conductivity[i]||1));
     }
   },[materials,conductivity]);
-  const [analysis,selectAnalysis]=useState("ports");
-  const [wavelength,wave]=useState(1.55),[index,optical]=useState(1),[mode,launch]=useState(1);
+  const saved=settings?.device;
+  const [anchors,remember]=useState<Aperture[]>(saved?.faces??[]);
+  const [analysis,selectAnalysis]=useState(saved?.analysis??"ports");
+  const [wavelength,wave]=useState(saved?.wavelength??1.55),[index,optical]=useState(saved?.index??1),[mode,launch]=useState(saved?.mode??1);
   const [ports,selectPorts]=useState<number[]>([]);
-  const [part,region]=useState(1),[inlet,drive]=useState("x_min"),[outlet,exit]=useState("x_max");
-  const [density,rho]=useState(1000),[viscosity,mu]=useState(.001),[speed,velocity]=useState(.001);
-  const [young,setYoung]=useState(210),[poisson,setPoisson]=useState(.3),[traction,setTraction]=useState(1);
-  const [frequency,setFrequency]=useState(1000),[loss,setLoss]=useState(.01),[order,setOrder]=useState(1);
-  const [massDensity,setMassDensity]=useState(7800);
+  const [part,region]=useState(saved?.part??1),[inlet,drive]=useState(saved?.inlet??"x_min"),[outlet,exit]=useState(saved?.outlet??"x_max");
+  const [density,rho]=useState(saved?.density??1000),[viscosity,mu]=useState(saved?.viscosity??.001),[speed,velocity]=useState(saved?.speed??.001);
+  const [young,setYoung]=useState(saved?.young??210),[poisson,setPoisson]=useState(saved?.poisson??.3),[traction,setTraction]=useState(saved?.traction??1);
+  const [frequency,setFrequency]=useState(saved?.frequency??1000),[loss,setLoss]=useState(saved?.loss??.01),[order,setOrder]=useState(saved?.order??1);
+  const [massDensity,setMassDensity]=useState(saved?.massDensity??7800);
   const patches=mesh?.patches??[];
-  const selected=ports.map(i=>patches[i]).filter(Boolean);
+  const selected=useMemo(()=>analysis==="ports"?ports.map(i=>mesh?.patches?.[i]).filter((p):p is Patch=>!!p):[],[ports,mesh,analysis]);
   function invalidateMesh(){
     show(undefined);
     record([]);
     fail("");
     selectPorts([]);
   }
-  async function generate(solve=false){
-    working(true);fail("");record([]);
-    if(!solve){show(undefined);selectPorts([]);region(1)}
+  const [zRatio,stretch]=useState(1),[rows,layer]=useState(0),[firstRow,thickness]=useState(spacing/5),[growth,grade]=useState(1.2);
+  const [exported,note]=useState("");
+  async function generate(solve=false,kind?:"tet10"|"hex8"){
+    working(true);fail("");note("");
+    if(!kind)record([]);
+    if(!solve&&!kind){show(undefined);selectPorts([])}
     try {
       const links=bonds.trim()?bonds.split(",").map(pair=>{
         if(!/^\s*\d+\s*-\s*\d+\s*$/.test(pair)) throw Error("Enter solid pairs such as 1-2, 1-3.");
@@ -193,14 +271,25 @@ export function StepMesh({preflight,file,solids,materials,settings,conductivity}
       const physics=solve?(analysis==="ports"?{kind:analysis,faces:selected,wavelength,index,mode}:
         analysis==="flow"?{kind:analysis,part,inlet,outlet,speed,viscosity,density}:
         {kind:analysis,part,inlet,outlet,young,poisson,traction,frequency,loss,mode:order,density:massDensity}):undefined;
+      const extra=kind==="hex8"?{kind,zRatio,rows,first:firstRow,growth}:kind?{kind}:undefined;
       const response=await fetch(heat?"/api/cad/heat-step":"/api/cad/mesh-step", {method:"POST",body:file,signal:controller.current.signal,
-        headers:{"Content-Type":"model/step","X-Step-Options":JSON.stringify({spacing,curvature,tolerance,fit,bonds:links,analysis:physics,thermal:heat?thermal:undefined})}});
+        headers:{"Content-Type":"model/step","X-Step-Options":JSON.stringify({spacing,curvature,tolerance,fit:kind==="hex8"?undefined:fit,export:extra,bonds:links,analysis:physics,thermal:heat?thermal:undefined})}});
       const data=heat && response.ok ? await streamResult(response,row=>record(rows=>[...rows,row])) : await response.json();
-      if(!response.ok || !data.mesh)throw Error(data.error||"Update Studio and the OptiFEM CAD extra.");
+      if(!response.ok || !(kind?data.export:data.mesh))throw Error(data.error||"Update Studio and the OptiFEM CAD extra.");
       if(!sameStepSolids(data.solids,solids))throw Error("STEP solids changed. Inspect the file again before assigning materials.");
-      if(solve&&analysis==="ports"){
-        selectPorts(selected.map(face=>data.mesh.patches.findIndex((v:Patch)=>
-          Math.abs(v.area-face.area)<1e-6*face.area&&Math.hypot(...v.center.map((x,i)=>x-face.center[i]))<1e-5*Math.sqrt(face.area))));
+      if(kind){
+        save(data.export,materials,data.export.element);
+        note(data.export.cells.length.toLocaleString("en-US")+" "+kind+" elements · minimum Jacobian "+numeric(data.export.minimum,5)+" m³");
+        return;
+      }
+      if(!heat&&anchors.length){
+        const matched=resolvePorts(anchors,data.mesh.patches??[]);
+        selectPorts(matched??[]);
+        if(!matched){
+          remember([]);
+          fail("Saved apertures changed or are ambiguous. Select the ports again.");
+          delete data.mesh.solution;
+        }
       }
       show(data.mesh);
     } catch(e) {fail(controller.current?.signal.aborted?"Job cancelled.":(e as Error).message);}
@@ -211,6 +300,15 @@ export function StepMesh({preflight,file,solids,materials,settings,conductivity}
     <small>Export up to 75,000 linear tetrahedra without changing your project. The surface deviation limit is ¼ of the requested spacing.</small>
     <fieldset className="step-import" disabled={busy} onChangeCapture={invalidateMesh}>
       <NumberBox label="Target spacing" unit="µm" fixedUnit min={1e-6} max={1e8} value={spacing} onChange={space}/>
+      {edge!==undefined&&<details>
+        <summary>Edge resolution · {numeric(edge/spacing,3)} nominal intervals</summary>
+        <small>Shortest CAD edge on solid {preflight?.edgeSolid} · {formatQuantity(edge,"µm",5)}. This estimate uses global spacing. Small trim edges may have little physical significance.</small>
+        <button type="button" onClick={()=>{
+          invalidateMesh(); space(suggested);
+          configure({...fit,passes:3,optimize:Math.max(fit.optimize??0,2),verification:strict?"strict":"intersections"});
+        }}>Use {formatQuantity(suggested,"µm",5)} with mesh checks</button>
+        <small>{suggested>edge/3*1.00001?"Three intervals would exceed the global mesh budget. Consider local sizing.":"Targets at least three intervals with up to three fit attempts."}</small>
+      </details>}
       <NumberBox label="Segments per circle" integer min={8} max={96} value={curvature} onChange={segments}/>
       <NumberBox label="Volume and face area tolerance" unit="%" min={0.001} max={25} value={tolerance} onChange={limit}/>
       <details className="step-fit" open={settings?.fit && JSON.stringify(settings.fit)!==JSON.stringify(basicFit)}>
@@ -275,8 +373,30 @@ export function StepMesh({preflight,file,solids,materials,settings,conductivity}
         </>}
       </>}
       <button className="primary" disabled={!materials.every(Boolean)||!validWitness||unsafeGap||spacing<(preflight?.minSpacing??0)} onClick={()=>generate()}>{heat?(busy?"Solving heat…":"Solve STEP heat"):(busy?"Meshing…":"Generate tetrahedra")}</button>
-      <button disabled={!materials.every(Boolean)||!validWitness} onClick={()=>saveStudy(file,solids,materials,{spacing,curvature,tolerance,bonds,heat,fit,...thermal})}>Save STEP study</button>
+      <button disabled={!materials.every(Boolean)||!validWitness} onClick={()=>saveStudy(file,solids,materials,{spacing,curvature,tolerance,bonds,heat,fit,...thermal,
+        device:heat||(!anchors.length&&analysis==="ports"&&wavelength===1.55&&index===1&&mode===1)?undefined:
+          {analysis,faces:anchors,part,inlet,outlet,wavelength,index,mode,density,viscosity,speed,young,poisson,traction,frequency,loss,order,massDensity}})}>Save STEP study</button>
     </fieldset>
+    {!heat&&<details className="step-fit">
+      <summary>Advanced mesh export</summary>
+      <fieldset className="step-import" disabled={busy||!materials.every(Boolean)} onChangeCapture={()=>note("")}>
+        <small>Export only · Gmsh 2.2 in metres. Uses the target spacing and declared contacts. The solver above uses linear tetrahedra.</small>
+        <button disabled={!validWitness||unsafeGap||fit.passes!==1||!!fit.optimize} onClick={()=>generate(false,"tet10")}>Download curved Tet10</button>
+        <small>Quadratic tetrahedra require one fit pass and zero quality passes. The engine checks curved Jacobians, face areas and volumes.</small>
+        {solids.every(s=>s.box)?<>
+          <strong>Swept Hex8</strong>
+          <small>Axis-aligned boxes must fill a rectangular block. XY uses the global spacing. Z spacing uses the ratio below. Tetrahedral fit controls do not apply.</small>
+          <NumberBox label="Z / XY spacing" value={zRatio} min={.05} max={20} onChange={stretch}/>
+          <NumberBox label="Lower Z wall rows" integer value={rows} min={0} max={30} onChange={layer}/>
+          {rows>0&&<>
+            <NumberBox label="First wall row" unit="µm" fixedUnit value={firstRow} min={1e-6} max={1e8} onChange={thickness}/>
+            <NumberBox label="Row growth" min={1} max={1.5} value={growth} onChange={grade}/>
+          </>}
+          <button onClick={()=>generate(false,"hex8")}>Download swept Hex8</button>
+        </>:<small>Swept Hex8 is available for axis-aligned box assemblies.</small>}
+        {exported&&<small role="status">Last export · {exported}</small>}
+      </fieldset>
+    </details>}
     {busy && <button onClick={()=>controller.current?.abort()}>Cancel job</button>}
     {busy && heat && <progress aria-label="Completed levels" max={levels} value={history.length}/>}
     {result && <strong role="status">{result.status}</strong>}
@@ -287,7 +407,7 @@ export function StepMesh({preflight,file,solids,materials,settings,conductivity}
       <small>Min mean ratio {numeric(row.minimum,3)} · Worst area or volume error {numeric(row.geometry,3)}%</small>
     </section>)}
     {result && <>
-      <div className="metric">Through heat<b>{numeric(result.heat*1e6,6)} µW</b></div>
+      <div className="metric">Through heat<b>{formatQuantity(result.heat,"W",6)}</b></div>
       <small>Relative imbalance {numeric(result.imbalance,3)} · End nodes {result.activeNodes.join(" / ")}</small>
     </>}
     {error && <p role="alert">{error}</p>}
@@ -301,7 +421,13 @@ export function StepMesh({preflight,file,solids,materials,settings,conductivity}
         </small>)}
       </section>}
       {mesh.intersections && <strong>Global cell intersection checks passed</strong>}
-      <Surface key={mesh.solution?.name} mesh={mesh} marks={analysis==="ports"?selected:[]}/>
+      <details>
+        <summary>Verification · {result?.status==="Resistance target met"?"Resistance stabilized":"Convergence unconfirmed"}</summary>
+        <small>Worst volume or area error · {numeric(Math.max(...mesh.parts.map(p=>Math.max(p.error,p.areaError))),4)}%</small>
+        <small>{mesh.intersections?"Global intersections checked.":"Global intersection check omitted."} {mesh.parts.every(p=>p.bound!==null)?"Trimmed surfaces bounded.":"Surface deviation based on sampling."}</small>
+        {result?<small>{result.status==="Resistance target met"?"Two consecutive resistance changes met the target. Local field accuracy remains unverified.":"Enable refinement or inspect the level history before relying on resistance."} Relative heat imbalance · {numeric(result.imbalance,4)}</small>:<small>Mesh checks alone cannot establish field accuracy.</small>}
+      </details>
+      <Surface key={mesh.solution?.name} mesh={mesh} marks={selected}/>
       {!heat&&mesh.patches&&<fieldset className="step-import" disabled={busy}
         onChangeCapture={()=>{if(mesh.solution)show({...mesh,solution:undefined});fail("")}}>
         <label>Physics on STEP mesh<select aria-label="STEP physics" value={analysis} onChange={e=>selectAnalysis(e.target.value)}>
@@ -314,7 +440,7 @@ export function StepMesh({preflight,file,solids,materials,settings,conductivity}
           {Array.from({length:Math.min(6,Math.max(2,ports.length+1),patches.length)},(_,i)=>
             <label key={i}>Port {i+1}
               <select aria-label={"STEP port "+(i+1)} value={ports[i]??""} disabled={i>ports.length}
-                onChange={e=>{const next=ports.slice();if(e.target.value==="")next.splice(i,1);else next[i]=+e.target.value;selectPorts(next)}}>
+                onChange={e=>{const next=ports.slice();if(e.target.value==="")next.splice(i,1);else next[i]=+e.target.value;selectPorts(next);remember(next.map(j=>({center:patches[j].center,area:patches[j].area})))}}>
                 <option value="">{ports[i]===undefined?"Choose face…":"Remove"}</option>
                 {patches.map((face,j)=><option key={j} value={j} disabled={ports.includes(j)&&ports[i]!==j}>
                   {face.center.map(x=>numeric(x,5)).join(", ")} · {numeric(face.area,5)}

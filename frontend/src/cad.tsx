@@ -362,8 +362,12 @@ export function Cad(props: Props) {
           stage5:["Turbine 2",["Turbine exit","Hot gas"],0xf68b32],
           coolant:["28 passages",["Blade coolant","Passages"],0x2388ef],
         };
+        const transport = "studies" in referenceDimensions[p.hardware] && p.physics !== "solid";
         for (const [face, facets] of Object.entries(r.hardwarePatches ?? {})) {
           if (!facets.length || (p.analysis?.kind==="rotation" && face===p.solid?.face)) continue;
+          const assigned = contacts(p).filter(k=>boundary(p,k)===face);
+          const fixed = p.structural?.clamp === face;
+          if (transport && !assigned.length && !fixed) continue;
           const film = r.filmTemperatures?.[face] !== undefined ? films[face] : undefined;
           const patch = new T.BufferGeometry();
           patch.setAttribute("position", geometry.getAttribute("position"));
@@ -372,11 +376,12 @@ export function Cad(props: Props) {
           const loaded=p.physics==="solid" && face===p.solid?.face;
           const structuralColor=loaded ? 0xf39b41 : 0x327dcc;
           const patchMaterial = new PatchMaterial({
-            color: p.physics === "static" ? (face === "x_min" ? 0xfaa954 : 0x44cbbc) : film?.[2] ?? (fittedSolid ? structuralColor : cooling ? 0x3479cd : 0x374756), side: T.DoubleSide,
+            color: transport ? ({terminal:0xfaa954, ground:0x44cbbc, sink:0x599eff}[assigned[0]] ?? 0x327dcc)
+              : p.physics === "static" ? (face === "x_min" ? 0xfaa954 : 0x44cbbc) : film?.[2] ?? (fittedSolid ? structuralColor : cooling ? 0x3479cd : 0x374756), side: T.DoubleSide,
             polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2,
           });
           const region = new T.Mesh(patch, patchMaterial);
-          if(fittedSolid)inspectable.add(patchMaterial);
+          if(fittedSolid || transport)inspectable.add(patchMaterial);
           if (patchMaterial instanceof T.MeshStandardMaterial) patchMaterial.flatShading=true;
           if (p.turbofan && (face==="coolant" || face==="z_max" || face==="liner")) {
             patchMaterial.depthTest = patchMaterial.depthWrite = false;
@@ -427,11 +432,12 @@ export function Cad(props: Props) {
               targets.push(region);
               continue;
             }
-            const key = (p.hardware === "rover" || p.physics === "static") ? (face === "x_min" ? "terminal" : "ground") :
+            const key = transport ? assigned[0] : (p.hardware === "rover" || p.physics === "static") ? (face === "x_min" ? "terminal" : "ground") :
               cooling || p.structural?.clamp === face ? "sink" : undefined;
             const field = key ?? (p.physics === "solid" && face === p.solid?.face ? (driveControl?.[0]??"Traction") : "Clamp");
-            const fields = p.hardware === "rover" && key === "terminal" ? [field,"sink"] :
+            const fields = transport ? [...assigned, ...(fixed ? ["Fixed face"] : [])] : p.hardware === "rover" && key === "terminal" ? [field,"sink"] :
               p.structural?.clamp === face ? [field,"Fixed face"] : [field];
+            if(p.thermalLoad && !loaded) fields.push("Reference temperature");
             if(loaded)fields.push("Loaded face",...(loadLabel ? ["surface-load"] : []));
             const el = symbol("",at,fields,patchMaterial,key);
             if(fittedSolid){
@@ -459,6 +465,11 @@ export function Cad(props: Props) {
                 vector(arrow,field);
                 at.addScaledVector(direction, length * 1.6);
               }
+            } else if (transport) {
+              el.textContent = [
+                ...assigned.map(k=>k==="sink" ? sink : k==="ground" ? "0 V" : formatQuantity(p.voltage,"V")),
+                ...(fixed ? ["Fixed"] : []),
+              ].join(" · ");
             } else if (p.physics === "static") {
               el.textContent = face === "x_min" ? formatQuantity(p.voltage,"V") : "0 V";
             } else if (p.hardware === "rover") {
@@ -467,6 +478,7 @@ export function Cad(props: Props) {
               el.textContent = "Fixed shaft · " + sink;
               at.z = -p.size[2]*.36;
             } else if (cooling) el.textContent = "Sink · " + sink;
+            else if (p.thermalLoad && face===p.solid?.clamp) el.textContent="Fixed · "+numeric(p.thermalLoad.reference)+" K";
             else el.textContent = p.structural?.clamp === face ? "Fixed · " + sink : "Fixed";
             if(fittedSolid && (loadLabel || !loaded)){
               const leader=document.createElement("span");
@@ -1086,7 +1098,8 @@ export function Cad(props: Props) {
           } else if (solid) {
             if (!driven) {
               fields.push("Clamp");
-              text = "Fixed support";
+              if(p.thermalLoad) fields.push("Reference temperature");
+              text = p.thermalLoad ? "Fixed · "+numeric(p.thermalLoad.reference)+" K" : "Fixed support";
             } else if (!["modes","piezo","rotation"].includes(p.analysis?.kind ?? "")) {
               fields.push(driveControl?.[0]??"Traction","Loaded face");
               if(loadLabel)fields.push("surface-load");

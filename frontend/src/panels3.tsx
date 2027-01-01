@@ -98,7 +98,7 @@ export function Boundaries({
               if (event.target.tagName === "INPUT" && contact !== k) pick(k);
             }}
           >
-            {keys.length > 1 && !domain ? (
+            {keys.length > 1 && (!domain || domain.studies) ? (
               <button
                 aria-pressed={contact === k}
                 onClick={() => pick(k)}
@@ -142,6 +142,21 @@ export function Boundaries({
           </div>
         );
       })}
+      {domain?.studies && <>
+        {keys.includes("terminal") && <Choice label="Terminal surface"
+          help="The other surface is grounded. Switching the terminal reverses the bias."
+          choices={domain.faces as Record<string,string>} value={String(boundary(p,"terminal"))}
+          onChange={terminal => edit(d => {
+            d.contacts = {terminal, ground:Object.keys(domain.faces).find(face=>face!==terminal)};
+          })}/>}
+        {keys.includes("sink") && <Choice label="Heat sink surface"
+          choices={domain.faces as Record<string,string>} value={p.sink}
+          onChange={face=>edit(d=>{d.sink=face})}/>}
+        {p.structural && <Choice label="Fixed face" value={p.structural.clamp}
+          help="Hold this surface at zero displacement during thermal expansion. It can differ from the heat sink."
+          choices={domain.faces as Record<string,string>}
+          onChange={face=>edit(d=>{d.structural!.clamp=face})}/>}
+      </>}
       {layers.length > 0 && (
         <Choice
           label="Region"
@@ -197,7 +212,7 @@ export function Boundaries({
           Individual triangles
         </button>
       </div>}
-      {p.contacts && Object.keys(p.contacts).length > 0 && (
+      {!domain && p.contacts && Object.keys(p.contacts).length > 0 && (
         <button
           onClick={() => {
             setPicking(null);

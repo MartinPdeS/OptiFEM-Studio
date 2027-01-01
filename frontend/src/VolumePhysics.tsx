@@ -1,3 +1,7 @@
+import {thermalControls} from "./physicsRegistry";
+import {LibraryRows} from "./LibraryRows";
+import {domainKey} from "./workspaceLibrary";
+import {boundary, contactNames, contactLayer} from "./project3";
 import { hasEngineeringChoice } from "./engineeringModel";
 import { formatQuantity } from "./quantities";
 import { coolingModel } from "./hardware";
@@ -59,6 +63,12 @@ export function VolumePhysics({ state }: { state: Props }) {
         <Choice label="Heated face" choices={planes} value={p.complianceLoad.face} onChange={v=>edit(d=>{d.complianceLoad!.face=v})}/>
         <NumberBox label="Inward heat flux" unit="W/m²" min={1e-8} value={p.complianceLoad.flux} onChange={v=>edit(d=>{d.complianceLoad!.flux=v})}/>
       </Group>}
+    {engineering && p.thermalLoad && p.solid && <Group name="Thermal load">
+      <p className="reading">Uniform heating throughout the solid. {domain?.faces[p.solid.clamp] ?? planes[p.solid.clamp as keyof typeof planes]} is held at the stress-free temperature.</p>
+      {thermalControls.map(([key,label,unit,min,max,help])=>
+        <NumberBox key={key} label={label} unit={unit} min={min} max={max} help={help}
+          value={p.thermalLoad![key]} onChange={v=>edit(d=>{d.thermalLoad![key]=v})}/>)}
+    </Group>}
     {engineering && <EngineeringControls model={p} edit={edit} />}
     {mode==="Physics" && device && !p.analysis && <DevicePhysics p={p} edit={edit}/>}
     {mode==="Physics" && !boundaries && !p.equations && p.deposition && ["heat","joule"].includes(p.physics) &&
@@ -66,6 +76,7 @@ export function VolumePhysics({ state }: { state: Props }) {
         help="Total absorbed power from the imported spatial map. Added to material heating. Set to zero to disable."
         onChange={watts=>edit(d=>{d.deposition!.watts=watts})}/></Group>}
     {boundaries && (
+      <>
       <Boundaries
         p={p}
         edit={edit}
@@ -80,6 +91,35 @@ export function VolumePhysics({ state }: { state: Props }) {
         setPicking={setPicking}
         mark={mark}
       />
+      {(!domain || domain.studies) && <Group name="Named surfaces" help="Save the selected boundary and reuse it for another condition or study. Triangle patches require the original mesh.">
+        <p className="reading">Assign to {contactNames[activeContact].toLowerCase()}</p>
+        <LibraryRows label="surface" rows={state.shelf.surfaces} busy={false}
+          help="Save the current surface by name. Named solid faces follow remeshing."
+          capture={name=>({name,target:structuredClone(boundary(p,activeContact)),domain:domainKey(p)})}
+          store={surfaces=>state.saveShelf({...state.shelf,surfaces})}
+          apply={entry=>{
+            if(entry.domain!==domainKey(p)) throw Error("This surface belongs to another geometry.");
+            const target=structuredClone(entry.target);
+            if(typeof target==="object" && "meshId" in target && target.meshId!==mesh?.meshId)
+              throw Error("Mesh changed. Select these triangles again.");
+            if(typeof target==="object" && "body" in target){
+              const match=target.bodyId && p.items.find(item=>item.selectionId===target.bodyId);
+              if(match) target.body=match.name;
+              if(!contactLayer(p,target))throw Error("The original solid is missing or ambiguous.");
+            }
+            if(domain && typeof target==="string"){
+              if(!Object.hasOwn(domain.faces,target))throw Error("This surface is unavailable.");
+              edit(d=>{
+                if(activeContact==="sink") d.sink=target;
+                else {
+                  const other=Object.keys(domain.faces).find(face=>face!==target);
+                  d.contacts=activeContact==="terminal" ? {terminal:target,ground:other}:{ground:target,terminal:other};
+                }
+              });
+            } else mark(target);
+          }}/>
+      </Group>}
+      </>
     )}
     {mode === "Physics" && !boundaries && !p.equations && (
       <>
@@ -271,7 +311,7 @@ export function VolumePhysics({ state }: { state: Props }) {
           </Group>
         )}
 
-        {p.physics === "joule" && !p.transient && p.feedback === undefined && (
+        {!domain?.studies && p.physics === "joule" && !p.transient && p.feedback === undefined && (
           <Group name="Electrical excitation">
             <Check label="AC heating" value={!!p.ac} onChange={enabled => edit(d => {
               if (enabled) d.ac = {frequency: 1e6, lossTangent: 0};
@@ -290,7 +330,7 @@ export function VolumePhysics({ state }: { state: Props }) {
               expansion(d,enabled);
             })}/>}
             {p.structural && <>
-              <Choice label="Fixed face" value={p.structural.clamp} choices={domain ? {[p.structural.clamp]:domain.faces[p.structural.clamp] ?? p.structural.clamp} : planes} onChange={v => edit(d => d.structural!.clamp = v)}/>
+              {!domain?.studies && <Choice label="Fixed face" value={p.structural.clamp} choices={domain ? {[p.structural.clamp]:domain.faces[p.structural.clamp] ?? p.structural.clamp} : planes} onChange={v => edit(d => d.structural!.clamp = v)}/>}
               <NumberBox label="Young’s modulus" unit="GPa" value={p.structural.young} onChange={v => edit(d => d.structural!.young = v)}/>
               <NumberBox label="Poisson ratio" value={p.structural.poisson} onChange={v => edit(d => d.structural!.poisson = v)}/>
               <NumberBox label="Expansion" unit="µm/(m·K)" value={p.structural.expansion} onChange={v => edit(d => d.structural!.expansion = v)}/>

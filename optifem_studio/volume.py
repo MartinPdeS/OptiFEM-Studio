@@ -79,6 +79,14 @@ def calculate_volume(*, project, solve, progress=None, cache=None, peak_goal=Fal
 
         analysis = settings(project)
         adapter = manifest["models"][analysis[0]]["adapter"]
+    if "thermalLoad" in project:
+        load = project["thermalLoad"]
+        if adapter != "rotating" or not isinstance(load, dict):
+            raise ValueError("Thermal drive loading requires rotating machinery.")
+        _number(value=load.get("conductivity"), low=1e-6, high=1e6)
+        _number(value=load.get("power"), low=0, high=1e15)
+        _number(value=load.get("reference"), low=0, high=1e5)
+        _number(value=load.get("expansion"), low=-1e4, high=1e4)
     films = None
     if "turbofan" in project:
         from .turbofan import TurbofanFilms

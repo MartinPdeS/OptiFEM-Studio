@@ -139,3 +139,23 @@ def test_baffled_cavity_near_cluster():
     assert np.unique(cells).size == len(points)
     area = np.abs(np.linalg.det(points[cells[:, 1:]] - points[cells[:, :1]])).sum() / 2
     assert area == pytest.approx(project["w"] * project["h"] - sum(item["w"] * item["h"] for item in project["items"]))
+
+
+def test_external_analysis_contract(monkeypatch):
+    from types import SimpleNamespace
+    from optifem_studio import physics
+
+    monkeypatch.setitem(manifest["models"], "external", dict(adapter="demo", dimension=3, metrics=["Power (W)"]))
+    entry = SimpleNamespace(load=lambda: lambda kind, options, mesh: [1])
+    monkeypatch.setattr(physics, "entry_points", lambda **kwargs: [entry])
+    with pytest.raises(ValueError, match="4 positional"):
+        registered_adapter("external")
+    entry.load = lambda: lambda kind, options, mesh, context: [1]
+    try:
+        readings = registered_adapter("external")("external", {}, None, None)
+        assert physics.analysis_metrics("external", readings) == [["Power (W)", 1.0]]
+        for invalid in [[], [1, 2], [np.nan], [None]]:
+            with pytest.raises(ValueError, match="external"):
+                physics.analysis_metrics("external", invalid)
+    finally:
+        registered_adapter.cache_clear()

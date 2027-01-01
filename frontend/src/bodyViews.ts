@@ -17,7 +17,7 @@ export function computedField(result: VolumeResult, formula: string): Scalar {
   }
   const cached = cache.get(formula);
   if (cached) return cached;
-  const field = derive(result.fields, formula, "Expression · " + formula, "", true);
+  const field = derive(result.fields, formula, "Expression · " + formula, "", true,result);
   if (cache.size >= 5) cache.delete(cache.keys().next().value!);
   cache.set(formula, field);
   return field;

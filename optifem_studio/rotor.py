@@ -142,7 +142,26 @@ def elastic_response(mesh, context, nodal, *, solver=None):
         poisson=_number(value=solid["poisson"], low=-0.99, high=0.49),
         clamp=support,
     )
-    response = solver.solve(nodal_force=nodal)
+    thermal = context.project.get("thermalLoad")
+    strain = {}
+    if thermal is not None:
+        from OptiFEM.multiphysics import ThermalSolver
+
+        if context.progress:
+            context.progress(stage="Steady conduction and rotating thermoelasticity")
+        heat = ThermalSolver(mesh=mesh, conductivity=thermal["conductivity"])
+        heat.set_dirichlet(boundary=support, value=thermal["reference"])
+        heat.add_heat_source(power_density=thermal["power"])
+        temperature = heat.solve()
+        context.display(name="Temperature", unit="K", values=temperature.values, nodal=True)
+        context.display(name="Heat flux", unit="W/m²", values=np.linalg.norm(temperature.flux, axis=1), vectors=temperature.flux)
+        context.result["metrics"].append(["Peak temperature (K)", float(temperature.values.max())])
+        context.result["thermalResidual"] = float(temperature.residual)
+        strain = dict(
+            temperature_change=temperature.values[mesh.cells].mean(axis=1) - thermal["reference"],
+            expansion=thermal["expansion"] * 1e-6,
+        )
+    response = solver.solve(nodal_force=nodal, **strain)
     fixed = np.unique(mesh.boundary_facets[mesh.face_indices(name=support)])
     reaction = response.reactions[fixed].sum(0)
     motion = response.displacement * 1e9

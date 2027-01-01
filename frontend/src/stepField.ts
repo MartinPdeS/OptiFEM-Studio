@@ -1,5 +1,33 @@
+export type Displacements={nodes:number[];real:number[][];imaginary:number[][]};
+export type StepView={motion?:Displacements;points:number[][];faces:number[][];field:number[];lo:number;hi:number};
+
+export function projectStepField({points,motion,hi}:StepView, angle:number,w:number,h:number,phase:number,amplitude:number) {
+  const c=Math.cos(angle*Math.PI/180), s=Math.sin(angle*Math.PI/180);
+  const pts=points.map(([x,y,z])=>[c*x-s*y,0.5*(s*x+c*y)-0.866*z,0.866*(s*x+c*y)+0.5*z]);
+  let x0=Infinity,y0=Infinity,x1=-Infinity,y1=-Infinity;
+  for(const [x,y] of pts) {
+    x0=Math.min(x0,x); x1=Math.max(x1,x);
+    y0=Math.min(y0,y); y1=Math.max(y1,y);
+  }
+  const span=Math.min(x1-x0,y1-y0);
+  const margin=motion ? .12*span : 0;
+  const k=Math.min((w-52)/(x1-x0+2*margin),(h-48)/(y1-y0+2*margin));
+  // Fix framing to the undeformed coordinates through the entire cycle.
+  if(motion && amplitude && hi>0){
+    const scale=span*amplitude/(100*hi);
+    const re=scale*Math.cos(phase), im=-scale*Math.sin(phase);
+    motion.nodes.forEach((node,i)=>{
+      const [x,y,z]=motion.real[i].map((v,j)=>re*v+im*motion.imaginary[i][j]);
+      pts[node][0]+=c*x-s*y;
+      pts[node][1]+=.5*(s*x+c*y)-.866*z;
+      pts[node][2]+=.866*(s*x+c*y)+.5*z;
+    });
+  }
+  return pts.map(([x,y,z])=>[w/2+(x-(x0+x1)/2)*k,h/2+(y-(y0+y1)/2)*k,z*k]);
+}
+
 /** Rasterize the linear nodal field using orthographic depth and barycentric weights. */
-export function drawStepField(ctx:CanvasRenderingContext2D, points:number[][], faces:number[][],
+export function drawStepField(ctx:CanvasRenderingContext2D|OffscreenCanvasRenderingContext2D, points:number[][], faces:number[][],
   values:number[], lo:number, hi:number) {
   const {width:w,height:h}=ctx.canvas;
   const depth=new Float64Array(w*h).fill(-Infinity);
@@ -23,7 +51,7 @@ export function drawStepField(ctx:CanvasRenderingContext2D, points:number[][], f
       if(d<=depth[i])continue;
       depth[i]=d;
       const value=values[a]+u*(values[b]-values[a])+v*(values[c]-values[a]);
-      const t=Math.max(0,Math.min(4,4*(value-lo)/(hi-lo)));
+      const t=lo===hi?2:Math.max(0,Math.min(4,4*(value-lo)/(hi-lo)));
       const j=Math.min(3,Math.floor(t));
       for(let k=0;k<3;k++)image.data[4*i+k]=shade*(palette[j][k]*(j+1-t)+palette[j+1][k]*(t-j));
       image.data[4*i+3]=255;

@@ -1,3 +1,5 @@
+import {CadFeatures} from "./CadFeatures";
+import {downloadBlob} from "./archive";
 import { formatQuantity } from "./quantities";
 import type { Preflight } from "./StepPreflight";
 import { useState, useEffect, useRef } from "react";
@@ -146,6 +148,7 @@ function ContactStudy({items,report}:{items:Body[];report:Report}) {
 
 function StepInspection({project, append}:ImportProps) {
   const file = useRef<HTMLInputElement>(null);
+  const [tolerance,changeTolerance]=useState(1);
   const [preflight, setPreflight] = useState<Preflight>();
   const [solids, setSolids] = useState<StepSolid[]>([]);
   const [materials, choose] = useState<string[]>([]);
@@ -209,6 +212,9 @@ function StepInspection({project, append}:ImportProps) {
     }
   }
   return <section className="assembly-report step-inspection" aria-label="STEP inspection">
+    <CadFeatures disabled={busy||meshing} lock={setBusy} inspect={inspect} clear={()=>{
+      if(source?.name==="Design.step"){setSolids([]);setSource(undefined);fail("");restore(undefined)}
+    }}/>
     <strong>Inspect a STEP file</strong>
     <small>Choose a trusted, self-contained file up to 8 MiB. Reopen a saved .ofstep study here too. Inspection leaves your project unchanged.</small>
     <input hidden ref={file} type="file" accept=".step,.stp,.ofstep" aria-label="STEP file" disabled={busy || meshing}
@@ -220,6 +226,23 @@ function StepInspection({project, append}:ImportProps) {
       }}/>
     <button disabled={busy || meshing} onClick={() => file.current?.click()}>{busy ? "Inspecting…" : "Choose STEP file"}</button>
     {source && <small>{source.name}</small>}
+    {source&&!!solids.length&&<details>
+      <summary>Sew a STEP copy</summary>
+      <fieldset className="step-import" disabled={busy||meshing}>
+        <small>Join coincident faces on a copy. Studio checks the existing solids and refuses ambiguous topology. Reopen the copy to inspect it before use.</small>
+        <NumberBox label="Sewing tolerance" unit="nm" fixedUnit min={0.1} max={10000} value={tolerance} onChange={changeTolerance}/>
+        <button onClick={async()=>{
+          setBusy(true);fail("");
+          try {
+            const response=await fetch("/api/cad/sew-step",{method:"POST",headers:{"Content-Type":"model/step","X-Tolerance-Nm":String(tolerance)},body:source});
+            if(!response.ok)throw Error((await response.json()).error);
+            downloadBlob(await response.blob(),"sewn.step");
+          } catch(e){fail((e as Error).message)}
+          finally{setBusy(false)}
+        }}>Download sewn copy</button>
+      </fieldset>
+    </details>}
+    {source?.name==="Design.step"&&!!solids.length&&<button onClick={()=>downloadBlob(source,source.name)}>Download STEP</button>}
     {error && <p role="alert">{error}</p>}
     {!!solids.length && <>
       <strong role="status">{solids.length} {solids.length === 1 ? "solid" : "solids"} · No repairs</strong>

@@ -30,7 +30,7 @@ export function fieldUnit(text:string) {
 
 export function unitName(dimension:number[]) {
   for (const [symbol,d] of symbols) if (d.every((v,i)=>v===dimension[i])) return symbol;
-  for (const name of ["W/m³","W/m²","V/m","A/m²","C/m²","m/s","W/m","J/m³","m²","m³"]) {
+  for (const name of ["K/m","Pa/m","W/m³","W/m²","V/m","A/m²","C/m²","m/s","W/m","J/m³","m²","m³"]) {
     if (fieldUnit(name).dimension.every((v,i)=>v===dimension[i])) return name;
   }
   return dimension.map((v,i)=>v ? ["V","A","m","s","K"][i]+(v===1?"":"^"+v) : "").filter(Boolean).join("·");

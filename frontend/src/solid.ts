@@ -1,6 +1,6 @@
 import hardwareSpecs from "../../optifem_studio/hardware.json";
 import {hardware, type Hardware} from "./hardware";
-import { analysisDefaults, isRotating, machineModel, validateAnalysis, type Analysis } from "./physicsRegistry";
+import { analysisDefaults, isRotating, machineModel, thermalControls, validateAnalysis, type Analysis } from "./physicsRegistry";
 import studyLimits from "../../optifem_studio/limits.json";
 import {exampleData, loadExample} from "./exampleData";
 import { Project, Point } from "./model";
@@ -25,6 +25,7 @@ const motorBikeMeshes: {grid: Vec; cells: number}[] = [
 // A fitted domain owns its geometry, boundary assignments and discrete grids.
 // Inspectors use these capabilities regardless of the project or gallery name.
 export function fittedDomain(p: Volume): {
+  studies?: readonly string[];
   shaft?: boolean;
   assembly?: string;
   blades?: boolean;
@@ -39,7 +40,8 @@ export function fittedDomain(p: Volume): {
   const shaft = !!spec && "shaft" in spec && spec.shaft === true;
   const blades = !!spec && "bladeRoot" in spec;
   const assembly = spec && "assembly" in spec ? spec.assembly : undefined;
-  return {title, faces, shaft, blades, assembly, levels: [8, 10, 13, 17, 22].map((n, i) => ({grid: [n,n,n], cells: cells[i]}))};
+  const studies = spec && "studies" in spec ? spec.studies : undefined;
+  return {title, faces, shaft, blades, assembly, studies, levels: [8, 10, 13, 17, 22].map((n, i) => ({grid: [n,n,n], cells: cells[i]}))};
 }
 
 export const transitionDefaults = {midpoint:320,width:10,latent_heat:2e7,hot_ratio:1.5,relaxation_time:50,relaxed_ratio:.9};
@@ -87,6 +89,9 @@ export type Volume = {
   windTunnel?: "motorBike";
   patterns?:ArrayFeature[];
   analysis?: Analysis;
+  savedDrive?: Analysis;
+  driveHistory?: Partial<Record<Analysis["kind"],Analysis>>;
+  thermalLoad?: {conductivity:number; power:number; reference:number; expansion:number};
   complianceLoad?:{face:string;flux:number};
   topology?:{fill:number;radius:number;iterations:number;face:string;flux:number};
   portFaces?: string[];
@@ -242,10 +247,37 @@ export function activePhysics(model: Volume): PhysicsChoice {
   return model.physics === "joule" && model.feedback !== undefined ? "electrothermal" : model.physics;
 }
 export function selectPhysics(model: Volume, kind: PhysicsChoice) {
+  const domain = fittedDomain(model);
+  const target = kind === "electrothermal" ? "joule" : kind;
+  if (domain?.studies) {
+    if (!domain.studies.includes(target)) throw Error("Incompatible physics for this fitted solid.");
+    if (model.physics === "solid" && model.analysis) model.savedDrive = model.analysis;
+    if (model.structural && model.solid) {
+      model.solid.young = model.structural.young;
+      model.solid.poisson = model.structural.poisson;
+    }
+    if (target !== "heat" && target !== "joule") {
+      delete model.structural;
+      delete model.transient;
+    }
+    if (target !== "joule") delete model.feedback;
+    if (model.physics === "solid") {
+      model.sink = model.solid?.clamp ?? "y_min";
+      delete model.contacts;
+    }
+    if (target === "solid") delete model.contacts;
+    else if (target !== "heat" && !model.contacts)
+      model.contacts = {terminal:"z_min", ground:"y_min"};
+  }
+  delete model.thermalLoad;
   delete model.analysis;
+  if (domain?.studies && target === "solid" && model.savedDrive) {
+    model.analysis = model.savedDrive;
+    delete model.savedDrive;
+  }
   delete model.topology;
   delete model.complianceLoad;
-  model.physics = kind === "electrothermal" ? "joule" : kind;
+  model.physics = target;
   if (kind === "fluid" || kind === "solid") {
     delete model.transient;
     delete model.ac;
@@ -350,6 +382,20 @@ export function parseVolume(input: unknown): Volume {
     }};
   }
   validateAnalysis(p.analysis, 3);
+  validateAnalysis(p.savedDrive, 3);
+  if(p.driveHistory!==undefined) {
+    if(!p.driveHistory || typeof p.driveHistory!=="object" || Array.isArray(p.driveHistory)) throw Error("Invalid drive history.");
+    for(const [kind,analysis] of Object.entries(p.driveHistory)) {
+      validateAnalysis(analysis,3);
+      if(analysis.kind!==kind || !isRotating(analysis)) throw Error("Invalid saved drive.");
+    }
+  }
+  if (p.thermalLoad !== undefined) {
+    const load = p.thermalLoad;
+    if (!load || !isRotating(p.analysis) || thermalControls.some(([id,,,min,max])=>
+      !Number.isFinite(load[id]) || load[id]<min || load[id]>max))
+      throw Error("Invalid rotating thermal load.");
+  }
   if (p.analysis && (isRotating(p.analysis) || machineModel(p.analysis))) {
     if (p.physics !== "solid" || !p.solid) throw Error("Machine loads require solid mechanics.");
     p = {...p, analysis:analysisDefaults(p.analysis.kind, p.analysis)};

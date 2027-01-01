@@ -89,3 +89,6 @@
   max-width: 60%;
   min-width: 0;
 }
+/* Leave the inspector handle clear of the last measurement column. */
+.float-host .drawer-body:has(.evaluation) { padding-inline:36px }
+.evaluation .spread b { overflow-wrap:anywhere; text-align:right }

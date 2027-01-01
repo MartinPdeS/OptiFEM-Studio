@@ -23,9 +23,9 @@ export function CouplingGraph<T extends Project | Volume>(props: Props<T>) {
     {edges.map(edge=><button type="button" key={edge.quantity}
       aria-label={edge.from+" to "+edge.to+" via "+edge.quantity}
       aria-pressed={edge.active} disabled={!edge.change} onClick={() => { if (edge.change) props.edit(edge.change); }}
-      data-help={!edge.change ? "This transfer is required by the selected physics."
+      data-help={edge.help ?? (!edge.change ? "This transfer is required by the selected physics."
         : edge.active ? "Disconnect this transfer and remove any dependent feedback settings."
-        : "Connect this transfer and update the governing equations."}>
+        : "Connect this transfer and update the governing equations.")}>
       <span className="transfer-route">{edge.from}<ArrowRight aria-hidden="true"/>{edge.to}</span>
       <span className="transfer-effect">{edge.quantity}</span>
       <span className="transfer-state">

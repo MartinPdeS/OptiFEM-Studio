@@ -13,7 +13,7 @@ import subprocess
 import sys
 import time
 from urllib.request import urlopen
-from playwright.sync_api import Error as PlaywrightError, sync_playwright
+from playwright.sync_api import Error as PlaywrightError, expect, sync_playwright
 import pytest
 
 port = int(os.environ.get("STUDIO_TEST_PORT", "8052")) + int(os.getenv("PYTEST_XDIST_WORKER", "gw0")[2:])
@@ -197,7 +197,7 @@ def test_fitted_inspectors(page, name, coarse):
     assert inspector.get_by_label("Size x", exact=False).first.is_disabled() == (name == "Motorcycle wind tunnel")
     page.locator(".studio-navigation [data-view=physics]").click()
     inspector.get_by_text("Active physics", exact=True).wait_for()
-    assert inspector.get_by_role("button", name="Change physics").is_disabled()
+    assert inspector.get_by_role("button", name="Change physics").is_enabled() == (name == "Ada robotic hand")
     if name.startswith(("Webb", "Rover")):
         inspector.get_by_role("button", name="Boundaries").click()
         inspector.get_by_label("Heat sink temperature", exact=True).wait_for()
@@ -5389,6 +5389,14 @@ def test_step_heat(*, page, tmp_path):
     panel.get_by_role("button", name="Solve STEP heat").click()
     panel.get_by_text("Resistance target met", exact=True).wait_for(timeout=60000)
     assert panel.locator(".step-level").count() == 3
+    panel.get_by_text("Verification · Resistance stabilized").wait_for()
+    panel.get_by_text("Export field figure").click()
+    panel.get_by_label("Caption", exact=True).fill("Bonded cylinder")
+    with page.expect_download() as image:
+        panel.get_by_role("button", name="Save PNG · 2400").click()
+    png = image.value.path().read_bytes()
+    assert png[:8] == b"\x89PNG\r\n\x1a\n"
+    assert int.from_bytes(png[16:20], "big") == 2400 and int.from_bytes(png[20:24], "big") == 1320
     with page.expect_download() as progress:
         panel.get_by_role("button", name="Download convergence CSV").click()
     rows = list(csv.DictReader(progress.value.path().read_text().splitlines()))
@@ -5886,14 +5894,40 @@ def test_step_device_physics(*, page, tmp_path):
     panel.get_by_label("Target spacing", exact=True).fill("140")
     panel.get_by_role("button", name="Generate tetrahedra").click()
     panel.get_by_label("STEP physics").wait_for()
+    panel.get_by_text("Advanced mesh export").click()
+    for title, element in [("curved Tet10", "11"), ("swept Hex8", "5")]:
+        with page.expect_download() as exported:
+            panel.get_by_role("button", name="Download " + title).click()
+        elements = exported.value.path().read_text().split("$Elements\n")[1].split("$EndElements")[0].splitlines()
+        assert len(elements) == int(elements[0])+1
+        assert all(row.split()[1] == element for row in elements[1:])
+    panel.get_by_text("Sew a STEP copy").click()
+    with page.expect_download() as sewn:
+        panel.get_by_role("button", name="Download sewn copy").click()
+    assert sewn.value.path().read_bytes().startswith(b"ISO-10303-21;")
     panel.get_by_label("STEP wavelength", exact=True).fill("1000")
     for i, port in enumerate(["2", "3"], 1):
         panel.get_by_label(f"STEP port {i}", exact=True).select_option(port)
+    with page.expect_download() as save:
+        panel.get_by_role("button", name="Save STEP study").click()
+    saved = tmp_path / "device.ofstep"
+    save.value.save_as(saved)
+    panel.get_by_label("STEP file", exact=True).set_input_files(saved)
+    panel.get_by_role("button", name="Generate tetrahedra").click()
+    panel.get_by_label("STEP physics").wait_for()
+    assert panel.get_by_label("STEP wavelength", exact=True).input_value() == "1000"
+    assert panel.get_by_label("STEP port 1", exact=True).input_value() == "2"
     panel.get_by_role("button", name="Solve STEP ports").click()
     panel.get_by_text("Power and reciprocity · PASS").wait_for()
     panel.get_by_label("STEP physics").select_option("flow")
     panel.get_by_role("button", name="Solve STEP flow").click()
     panel.get_by_text("Flux imbalance (%)", exact=False).wait_for()
+    panel.get_by_label("STEP physics").select_option("modes")
+    panel.get_by_role("button", name="Solve STEP solid").click()
+    panel.get_by_role("button", name="Play deformation").click()
+    panel.get_by_role("button", name="Pause deformation").click()
+    panel.get_by_role("button", name="Undeformed").click()
+    assert panel.get_by_role("slider", name="Visual scale").input_value() == "0"
 
 
 def test_mixer_pressure_constraint(*, page):
@@ -6040,6 +6074,13 @@ def test_field_tools(page, volume):
     with page.expect_download() as report:
         drawer.get_by_text("Export measurements").click()
     assert "Boundary integral" in report.value.path().read_text()
+    if volume:
+        drawer.get_by_role("combobox", name="Formula", exact=True).select_option("grad(f1)")
+        assert drawer.get_by_label("Field expression").input_value() == "grad(f1)"
+        drawer.get_by_label("Check dimensions").check()
+        drawer.get_by_text("Evaluate expression").click()
+        drawer.get_by_text("Boundary integral", exact=False).wait_for()
+        assert "K/m" in drawer.inner_text()
     drawer.get_by_label("Measurement", exact=True).select_option("Line")
     drawer.get_by_text("Evaluate expression").click()
     drawer.get_by_text("Line integral", exact=False).wait_for()
@@ -6161,7 +6202,12 @@ def test_sidebar_cards(page, volume):
         page.set_viewport_size({"width":width, "height":820})
         assert graph.evaluate("el=>el.scrollWidth <= el.clientWidth + 1")
     if volume:
-        assert graph.get_by_role("button", name="Current to Heat").is_disabled()
+        heating = graph.get_by_role("button", name="Current to Heat")
+        assert heating.is_enabled()
+        heating.click()
+        expect(heating).to_have_attribute("aria-pressed", "false")
+        heating.click()
+        expect(heating).to_have_attribute("aria-pressed", "true")
     feedback = graph.get_by_role("button", name="Heat to Current")
     before = feedback.get_attribute("aria-pressed")
     top = feedback.bounding_box()["y"]
@@ -7714,7 +7760,7 @@ def test_physics_review(page):
     assert "Shaft dynamics" in sheet.inner_text()
     assert "Blade surfaces" in sheet.inner_text()
     sheet.get_by_role("button", name="Gas mass flow").click()
-    assert page.get_by_label("Gas mass flow", exact=True).evaluate("e => e === document.activeElement")
+    expect(page.get_by_label("Gas mass flow", exact=True)).to_be_focused()
     page.get_by_role("button", name="Prescribed speed", exact=True).click()
     review.click()
     assert "Shaft drag" not in sheet.inner_text()
@@ -7732,3 +7778,137 @@ def test_physics_review(page):
     page.get_by_role("button", name="Current to Heat via Joule heating").click()
     review.click()
     assert "Joule heating" not in sheet.inner_text()
+
+
+def test_fitted_physics_switch(page):
+    """Change equations on a fitted solid, swap contacts, solve and restore the drive."""
+    page.set_default_timeout(45000)
+    page.goto(url + "&example=Jet%20turbine%20rotor")
+    page.locator("[data-view=physics]").click()
+    panel = page.locator(".studio-inspector:visible")
+    change = panel.get_by_role("button", name="Change physics")
+    change.click()
+    assert not panel.get_by_role("button", name="3D fluid flow").count()
+    panel.get_by_role("button", name="Joule heating", exact=True).click()
+    panel.get_by_role("button", name="Heat to Elasticity").click()
+    panel.get_by_role("button", name="Boundaries").click()
+    panel.get_by_role("button", name="Shaft bore", exact=True).first.click()
+    assert "Shaft bore" in panel.locator('[data-condition="terminal"]').inner_text()
+    assert "Blade tips" in panel.locator('[data-condition="ground"]').inner_text()
+    assert not panel.get_by_text("Reset surfaces").count()
+    page.locator(".bar .primary").click()
+    page.locator("[data-view=result][aria-pressed=true]").wait_for()
+    panel.get_by_role("button", name="Deformation", exact=True).wait_for()
+    page.locator("[data-view=physics]").click()
+    panel.get_by_role("button", name="Model", exact=True).click()
+    change.click()
+    panel.get_by_role("button", name="Solid mechanics", exact=True).click()
+    assert panel.get_by_label("Load model", exact=True).input_value() == "axialStage"
+    panel.get_by_text("Coupling map", exact=True).click()
+    swirl = panel.get_by_role("button", name="Stator to Rotor")
+    swirl.click()
+    assert panel.get_by_label("Load model", exact=True).input_value() == "swirlDrive"
+    swirl.click()
+    assert panel.get_by_label("Load model", exact=True).input_value() == "axialStage"
+
+
+@pytest.mark.parametrize("volume", [True, False])
+def test_workspace_library(page, tmp_path, volume):
+    """Reuse a saved display after changing the palette and reopening an archive."""
+    page.set_default_timeout(45000)
+    base = url.split("?")[0]
+    page.goto(url + "&example=Thermal%20vias" if volume else base + "?example=Twin%20heaters")
+    toggle = page.get_by_role("button", name="Model tree", exact=True)
+    toggle.click()
+    tree = page.locator(".model-tree")
+    tree.locator("summary", has_text="Study setups").click()
+    tree.get_by_label("Name study setup").fill("Baseline")
+    tree.get_by_label("Save study setup").click()
+    tree.locator("summary", has_text="Selection rules").click()
+    tree.get_by_label("Match parts by").select_option("op")
+    tree.get_by_label("Selection value").select_option("layer")
+    tree.get_by_label("Name selection rule").fill("Material regions")
+    tree.get_by_label("Save selection rule").click()
+    if volume:
+        page.locator("[data-view=physics]").click()
+        page.get_by_role("button", name="Boundaries", exact=True).click()
+        page.get_by_label("Name surface", exact=True).fill("Anchor")
+        page.get_by_label("Save surface", exact=True).click()
+    page.locator(".bar .primary" if volume else "#solve").click()
+    page.locator('[data-result-field="Temperature"]').first.wait_for()
+    palette = page.get_by_label("Palette" if volume else "Color map", exact=True)
+    palette.select_option("Gray")
+    tree.get_by_label("Name plot group").fill("Grayscale")
+    tree.get_by_label("Save plot group").click()
+    palette.select_option("Thermal")
+    tree.get_by_role("button", name="Grayscale", exact=True).click()
+    expect(palette).to_have_value("Gray")
+    with page.expect_download() as save:
+        page.get_by_title("Save 3D project" if volume else "Save project", exact=True).click()
+    file = tmp_path / "library.ofem"
+    save.value.save_as(file)
+    payload = json.loads(gzip.decompress(file.read_bytes()))
+    library = payload["state"]["library"]
+    assert library["setups"][0]["name"] == "Baseline"
+    assert library["rules"][0]["name"] == "Material regions"
+    if volume:
+        assert library["surfaces"][0]["name"] == "Anchor"
+    page.goto(base)
+    page.locator("input[type=file]").first.set_input_files(file)
+    page.locator('[data-result-field="Temperature"]').first.wait_for()
+    toggle.click()
+    tree.get_by_role("button", name="Grayscale", exact=True).wait_for()
+    tree.locator("summary", has_text="Study setups").click()
+    tree.get_by_role("button", name="Baseline", exact=True).click()
+    page.locator("[data-view=study][aria-pressed=true]").wait_for()
+
+
+def test_rotating_heat_coupling(page):
+    """Build the blade study from an empty domain and keep heat when changing gas loads."""
+    page.set_default_timeout(60000)
+    page.goto(url + "&example=Blank%20volume")
+    page.get_by_label("Fitted solid", exact=True).select_option("blisk")
+    page.locator("[data-view=physics]").click()
+    panel = page.locator(".studio-inspector:visible")
+    panel.get_by_text("Coupling map", exact=True).click()
+    panel.get_by_role("button", name="Heat to Elasticity").click()
+    power = panel.get_by_label("Heat generation", exact=True)
+    power.fill("10000")
+    power.press("Enter")
+    gas = panel.get_by_role("button", name="Gas to Rotor via Angular momentum")
+    gas.click()
+    expect(panel.get_by_label("Load model", exact=True)).to_have_value("rotation")
+    gas.click()
+    expect(panel.get_by_label("Load model", exact=True)).to_have_value("swirlDrive")
+    panel.get_by_role("button", name="Stator to Rotor").click()
+    expect(panel.get_by_label("Load model", exact=True)).to_have_value("axialStage")
+    page.locator(".bar .primary").click()
+    page.locator("[data-view=result][aria-pressed=true]").wait_for()
+    select_plot_field(page, "Temperature")
+    page.locator('[data-result-field="Temperature"]').first.wait_for()
+    select_plot_field(page, "Von Mises stress")
+    page.locator('[data-result-field="Von Mises stress"]').first.wait_for()
+
+
+def test_parametric_design(*, page, tmp_path):
+    """Build, mesh and reopen a patterned plate without retaining stale geometry."""
+    pytest.importorskip("gmsh")
+    pytest.importorskip("OptiFEM.cad_import")
+    page.goto(url + "&example=Blank%20volume")
+    page.get_by_role("button", name="Assembly", exact=True).click()
+    panel = page.get_by_role("region", name="STEP inspection")
+    panel.get_by_text("Parametric design", exact=False).first.click()
+    panel.get_by_role("button", name="Build & inspect").click()
+    panel.get_by_text("1 solid · No repairs").wait_for(timeout=30000)
+    panel.get_by_label("Solid 1 material", exact=True).select_option(label="Copper")
+    panel.get_by_role("button", name="Generate tetrahedra").click()
+    panel.get_by_label("STEP surface triangles").wait_for(timeout=45000)
+    with page.expect_download() as saved:
+        panel.get_by_role("button", name="Save design").click()
+    path = tmp_path / "plate.json"
+    saved.value.save_as(path)
+    panel.get_by_role("button", name="Remove", exact=True).click()
+    assert not panel.get_by_label("STEP surface triangles").count()
+    panel.get_by_label("Design file").set_input_files(path)
+    panel.get_by_text("1 solid · No repairs").wait_for(timeout=30000)
+    assert panel.get_by_role("button", name="2 · Cylinder").count() == 1

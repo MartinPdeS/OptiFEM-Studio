@@ -463,3 +463,58 @@ def test_chargepad_boundaries(level):
         areas = mesh.boundary_measures * 1e6
         assert areas[fixed].sum() == pytest.approx(np.pi * (2 * (80**2 - 77**2) + 2 * 80 * 8), rel=0.01)
         assert areas[driven].sum() == pytest.approx(np.pi * (62**2 - 22**2), rel=0.01)
+
+
+@pytest.mark.parametrize("mode", ["heat", "current", "static", "joule"])
+def test_fitted_transport(mode):
+    """Reuse a rotor mesh with the shaft and tip patches in different roles."""
+    project = dict(models["blisk"], name="User solid", grid=[8]*3, physics=mode, sink="z_min")
+    project.pop("analysis", None)
+    if mode != "heat":
+        project["contacts"] = {"terminal": "y_min", "ground": "z_min"}
+    if mode == "heat":
+        project["bg"] = dict(project["bg"], q=1000)
+    if mode == "joule":
+        project["structural"] = dict(young=205, poisson=0.3, clamp="y_min", expansion=12)
+    result = calculate(project=project, solve=True)
+    shaft, tips = (np.unique(result["hardwarePatches"][key]) for key in ("y_min", "z_min"))
+    fields = {field["name"]: np.asarray(field["values"]) for field in result["fields"]}
+    if mode != "heat":
+        np.testing.assert_allclose(fields["Potential"][shaft], project["voltage"], atol=1e-8)
+        np.testing.assert_allclose(fields["Potential"][tips], 0, atol=1e-8)
+    if mode in ("heat", "joule"):
+        np.testing.assert_allclose(fields["Temperature"][tips], project["temperature"], atol=1e-7)
+        assert fields["Temperature"].max() > project["temperature"]
+    if mode == "joule":
+        np.testing.assert_allclose(np.asarray(result["displacementNm"])[shaft], 0, atol=1e-7)
+        assert np.max(np.abs(result["displacementNm"])) > 0
+
+
+def test_fitted_incompatible_boundaries():
+    project = dict(models["blisk"], physics="current", contacts={"terminal":"y_min", "ground":"y_min"})
+    project.pop("analysis", None)
+    with pytest.raises(ValueError, match="different fitted surfaces"):
+        calculate(project=project, solve=False)
+    # The wind rotor has shared nodes between the support and loading patches.
+    project.update(hardware="windwheel", contacts={"terminal":"y_min", "ground":"z_min"})
+    with pytest.raises(ValueError, match="hardware physics"):
+        calculate(project=project, solve=False)
+
+
+def test_rotating_thermal_strain():
+    """Combine the two vector loads before evaluating equivalent stress."""
+    project = dict(catalog["Jet turbine rotor"]["model"], grid=[8]*3)
+    load = dict(power=1e5, conductivity=15, reference=300, expansion=12)
+    cold = calculate(project=project, solve=True)
+    hot = calculate(project=dict(project, thermalLoad=load), solve=True)
+    passive = calculate(project=dict(project, thermalLoad=dict(load, expansion=0)), solve=True)
+    temperature = np.asarray(next(f["values"] for f in hot["fields"] if f["name"] == "Temperature"))
+    shaft = np.unique(hot["hardwarePatches"]["y_min"])
+    np.testing.assert_allclose(temperature[shaft], 300)
+    assert temperature.max() > 300
+    np.testing.assert_allclose(passive["displacementNm"], cold["displacementNm"])
+    np.testing.assert_allclose(np.asarray(hot["displacementNm"])[shaft], 0, atol=1e-8)
+    assert dict(hot["metrics"])["Peak temperature (K)"] == pytest.approx(temperature.max())
+    assert dict(hot["metrics"])["Peak von Mises (MPa)"] != pytest.approx(dict(cold["metrics"])["Peak von Mises (MPa)"])
+    with pytest.raises(ValueError):
+        calculate(project=dict(project, thermalLoad=dict(load, conductivity=-1)), solve=False)

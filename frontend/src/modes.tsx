@@ -4,7 +4,7 @@ import { ActivityTabs } from "./studies";
 import { ContextHelp } from "./contextHelp";
 import type { Project } from "./model";
 import {
-  ShieldCheck, Waves,
+  ShieldCheck, Waves, Network,
   Zap,
   Flame,
   Cable,
@@ -24,6 +24,7 @@ const views = {
   Results: {key:"result", icon:"results", section:"Analyze"},
 } as const;
 export function Modes({
+  tree, toggleTree,
   mode,
   go,
   busy,
@@ -32,6 +33,7 @@ export function Modes({
   reveal,
   children,
 }: {
+  tree?:boolean; toggleTree?:()=>void;
   children?: React.ReactNode;
   mode: Mode;
   go: (m: Mode) => void;
@@ -61,6 +63,10 @@ export function Modes({
           reveal?.(next);
           if (next !== mode) go(next);
         }}>
+      {toggleTree && <button type="button" data-studio-nav="" aria-label="Model tree" aria-pressed={tree}
+        data-help="Search the model, save study setups and reuse plot groups." onClick={toggleTree}>
+        <Network className="icon" size={17}/><span>Model tree</span>
+      </button>}
       {solved && verify && <button type="button" data-studio-nav="" data-view="verification" aria-label="Verification" aria-pressed={!!verifying} title="Verification"
         disabled={busy} data-help="Review the solved run, compare meshes and export numerical evidence."
         onClick={()=>{if(mode!=="Results")go("Results");verify()}}>

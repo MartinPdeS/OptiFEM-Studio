@@ -144,3 +144,23 @@ cell vectors and a nodal flag. A volume callable receives
 *kind, options, mesh, context* and calls **context.display** before
 returning its readings. Keep numerical solvers in OptiFEM. Projects select
 known analyses by identifier.
+
+Studio checks the registered callable's signature when loading an
+external adapter. Section adapters accept six positional arguments
+and volume adapters accept four. Each reading must convert to one
+finite number. The number of readings must match the manifest's
+metric list exactly. Test both a normal case and an invalid model
+before distributing an adapter.
+
+For example, a trusted installation can declare this entry point in
+its package configuration.
+
+.. code-block:: toml
+
+   [project.entry-points."optifem_studio.analysis"]
+   thermal_review = "my_studies.thermal:review"
+
+Use the same adapter name in the packaged manifest. Duplicate entry
+points are rejected. A project cannot register or install executable
+code. To distribute geometry alone, use the JSON design format in
+the volume guide.

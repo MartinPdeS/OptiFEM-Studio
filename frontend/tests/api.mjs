@@ -18,6 +18,7 @@ const built = await build({
       export * from "./src/motion";
       export * from "./src/physicsPlots";
       export { physicsPlan } from "./src/physicsPlan";
+      export * from "./src/workspaceLibrary";
       export { physicsLinks } from "./src/physicsLinks";
       export { engineeringIssue, selectEngineeringModel, engineeringChoices } from "./src/engineeringModel";
       export * from "./src/plotDistribution";
@@ -48,6 +49,8 @@ const built = await build({
       export * from "./src/measureStudy";
       export * from "./src/inspection";
       export * from "./src/stepBoxes";
+      export {projectStepField} from "./src/stepField";
+      export {resolvePorts} from "./src/stepStudy";
       export {isosurface,volumeFigure} from "./src/volumeView";
       export * from "./src/fieldScale";
       export * from "./src/quantities";
@@ -73,7 +76,7 @@ const built = await build({
   write: false,
 });
 export const {
-  physicsPlan, physicsLinks, engineeringIssue, selectEngineeringModel, engineeringChoices,
+  captureSetup, applySetup, physicsPlan, physicsLinks, engineeringIssue, selectEngineeringModel, engineeringChoices,
   plotHistogram, percentileRange, propagationLimit, metallicScattering, recommendedPlot, physicsPlot, analysisPlots, physicsKey, defaultPlot,
   assessment, refineStudy, correlation, insideBrush, gridEffects, interpolateGrid, robustCandidate,
   StudyReuse, projectView, requestedViews, resolveStudyView, viewBytes, readingLabel, splitStudyPlan,
@@ -85,7 +88,7 @@ export const {
   sampledOptimum, designCases, scoreDesign, constrainProfile, validProfile, extendEnd, nextDesign, finishVertex, cornerProfile, volumeAbove, parseSpectrum, opticalSample, rankDesigns, dispersionRows, tolerancePairs, importLayout, exportLayout, readNetwork, writeNetwork, polygonBounds,
   designSolid, body: designBody,
   studyReading, appendReading, studyDefaults, cellAt, traceFlow, flowTexture, checks, solveTiming, budgetGuide, previewRefinement, openArchive, readDrawings, writeDrawings, recoverVolume, saveDraft, runJob,
-  sameStepSolids, stepMaterials, importBoxes, checkBoxMesh, sphereVolumes,pattern,probeTriangle,regionStats,alignment,isosurface,volumeFigure,displayQuantity, formatQuantity, parseQuantity, phaseSamples, companionVector, fieldRange, peakMagnitude, recoverCorners, fraction, crossing, levels, automaticPalette, palettes,
+  projectStepField, resolvePorts, sameStepSolids, stepMaterials, importBoxes, checkBoxMesh, sphereVolumes,pattern,probeTriangle,regionStats,alignment,isosurface,volumeFigure,displayQuantity, formatQuantity, parseQuantity, phaseSamples, companionVector, fieldRange, peakMagnitude, recoverCorners, fraction, crossing, levels, automaticPalette, palettes,
   coreSegments, bodySurfaces, opacityField, layerField, velocityFields, polygonTarget, blank, item, frameAtTime, sampleSeries, sectionFrame, MotionClock, clipSeconds, rotorState, drivenShaft, referenceSamples,
   extremePoint,
   pathSample,

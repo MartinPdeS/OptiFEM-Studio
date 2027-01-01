@@ -8,6 +8,7 @@ returned fields to the native section or volume result contract.
 from pathlib import Path
 import json
 from importlib.metadata import entry_points
+from inspect import signature
 from functools import lru_cache
 import numpy as np
 import OptiFEM as fem
@@ -243,7 +244,7 @@ def section_analysis(project, mesh, labels, result, progress):
             ]
             series.append(series[0])
             result["timeline"] = dict(duration=1e9 / frequency, samples=[series], ranges=[[-peak, peak]], harmonic=True)
-    result["observables"] = [[name, float(v)] for name, v in zip(spec["metrics"], values, strict=True)]
+    result["observables"] = analysis_metrics(kind, values)
     result["metrics"] = [[name, f"{v:.6g}"] for name, v in result["observables"]]
 
 
@@ -475,7 +476,27 @@ def registered_adapter(kind):
     adapter = matches[0].load()
     if not callable(adapter):
         raise ValueError(f"The analysis adapter for {name} must be callable.")
+    count = 6 if manifest["models"][kind]["dimension"] == 2 else 4
+    try:
+        signature(adapter).bind(*([None] * count))
+    except (TypeError, ValueError) as error:
+        raise ValueError(f"Adapter {name} must accept {count} positional arguments for {kind}.") from error
     return adapter
+
+
+def analysis_metrics(kind, readings):
+    """Match scalar outputs to their manifest labels before displaying or ranking them."""
+    names = manifest["models"][kind]["metrics"]
+    try:
+        values = [float(value) for value in readings]
+    except (TypeError, ValueError, OverflowError) as error:
+        raise ValueError(f"Analysis {kind} must return scalar metrics.") from error
+    if len(values) != len(names):
+        raise ValueError(f"Analysis {kind} returned {len(values)} metrics. Expected {len(names)}.")
+    for name, value in zip(names, values, strict=True):
+        if not np.isfinite(value):
+            raise ValueError(f"Analysis {kind} returned a non-finite value for {name}.")
+    return [[name, value] for name, value in zip(names, values, strict=True)]
 
 
 def volume_analysis(context, kind, options):
@@ -486,7 +507,7 @@ def volume_analysis(context, kind, options):
     if context.progress:
         context.progress(stage=spec["title"])
     readings = registered_adapter(kind)(kind, options, context.mesh, context)
-    context.result["metrics"] = [[name, float(value)] for name, value in zip(spec["metrics"], readings, strict=True)]
+    context.result["metrics"] = analysis_metrics(kind, readings) + context.result["metrics"]
     if "sources" in spec:
         sources = dict(spec["sources"])
         if options.get("prescribeSpeed"):

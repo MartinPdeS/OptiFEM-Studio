@@ -47,6 +47,10 @@ export function equationRows(model: Project | Volume) {
     const joule = heat && current && (model.format === 3 || model.coupling?.joule !== false);
     const ac = model.format === 3 && model.ac;
     if (model.format===3 && (model.physics==="fluid" || model.physics==="solid")) {
+      if (model.thermalLoad) {
+        rows.push(["heat","Steady conduction · FEM","−∇·(k∇T) = Q"]);
+        rows.push(["equations","Thermal strain","εₜₕ = α(T − T₀)I"]);
+      }
       const steps=analysisSteps(model.analysis);
       if(steps.length){
         for(const [icon,title,method,equation] of steps)

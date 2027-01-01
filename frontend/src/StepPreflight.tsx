@@ -1,6 +1,8 @@
 type Pair = [number, number, number];
 export type Preflight = {
   minSpacing: number;
+  shortestEdge?: number;
+  edgeSolid?: number;
   contacts: Pair[];
   gaps: Pair[];
   touching: [number, number][];

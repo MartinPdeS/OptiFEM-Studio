@@ -16,6 +16,10 @@ def preflight(model):
     scale = model.cad.unit * 1e6
     floor = minimum_spacing(model) * 1e6
     report = dict(minSpacing=floor, contacts=[], gaps=[], touching=[])
+    edges = [(length, i) for i, part in enumerate(model.after, 1) for length in part["edge_lengths_m"] if length > 0]
+    if edges:
+        length, solid = min(edges)
+        report.update(shortestEdge=length * 1e6, edgeSolid=solid)
     if len(model.tags) == 1:
         return report
     groups = [[tag] for tag in model.tags]

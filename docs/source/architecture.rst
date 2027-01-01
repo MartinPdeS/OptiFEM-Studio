@@ -24,7 +24,7 @@ arrays. Closing the review discards it.
 
 .. code-block:: text
 
-   2D or 3D project + physics.json
+   2D or 3D project + physics.json + hardware.json
         |
         +-- engineeringModel.ts     compatible choices, edits and checks
         +-- physicsRegistry.ts      defaults, conditional inputs and steps
@@ -35,6 +35,40 @@ arrays. Closing the review discards it.
         +-- physicsPlan.ts  -->  Physics review
 
    Project snapshot  -->  Python validation and adapters  -->  OptiFEM
+
+   Project archive
+        +-- model                   current geometry, materials and inputs
+        +-- state.library           study setups, rules, surfaces, plot groups
+        +-- state.plans             parameter studies
+        +-- state.runs              solved snapshots
+
+For a fitted domain, ``hardware.json`` lists the supported studies and
+boundary identifiers. The editor filters physics choices with that list.
+Python checks the same list and validates the assignments before solving.
+A fitted identifier such as ``y_min`` can denote the shaft bore. The
+viewport and solver both use the mesh facets for that selection. Cartesian
+box adjacency rules apply only to ordinary planes.
+
+When switching from a drive to transport, Studio keeps its settings in
+``savedDrive`` for the return to mechanics. Only ``analysis`` activates a
+drive. The coupling map edits the project through the same actions as the
+physics and load selectors. Each solver adapter determines the order of
+its dependent steps.
+
+The rotating adapter accepts an optional ``thermalLoad``. OptiFEM solves
+conduction on the same mesh. Studio passes the cell mean temperature
+rise in kelvin, expansion in inverse kelvin and nodal forces in newtons
+to one elastic solve. The engine computes equivalent stress from the
+combined solution. Scalar load edits can reuse an unsolved mesh preview.
+They invalidate solved fields.
+
+Study setups store an explicit list of study-owned inputs in
+``workspaceLibrary.ts``. This avoids duplicating the mesh, result arrays
+or geometry for each setup. Restoring replaces study-owned keys, drops
+obsolete refinement history and runs the normal model parser. Archives
+without a library open with an empty one. The catalog test reconstructs
+each planar and volume study on renamed geometry and compares its physics
+plan, including boundary assignments and measurements.
 
 For example, choosing **Prescribed speed** replaces the shaft balance
 with a fixed speed in the rotor equations. The inspector and study axes
