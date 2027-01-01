@@ -50,7 +50,7 @@ export function ResultsPanel({children,run,onMotion}:{children:ReactNode;run?:nu
             e.preventDefault();
             choose(tabs[next]);
             document.getElementById(id+tabs[next])?.focus();
-          }}>{name==="Motion"?<Film size={16}/>:name==="Export"?<Download size={16}/>:name}</button>)}
+          }}>{name==="Motion"?<><Film size={16}/><span>Motion</span></>:name==="Export"?<><Download size={16}/><span>Export</span></>:name}</button>)}
       </div>
     </header>
     {tabs.map(name=><div role="tabpanel" className={name==="Plot"?"plot-inspector":undefined} key={name} aria-labelledby={id+name} id={id+name+"Panel"} hidden={tab!==name}>

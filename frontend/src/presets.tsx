@@ -172,7 +172,7 @@ export function Preset({
             }}/>, actions)}
         </div>
         <main className="float-host">
-          <StudioInspector navigate={next=>{show(true,next);go(next)}} panel="section-panel" mode={mode} open={open} toggle={()=>show(!open)}
+          <StudioInspector panel="section-panel" mode={mode} open={open} toggle={()=>show(!open)}
             left={left} busy={busy} count={triangles ? Number(triangles.replaceAll(",","")) : undefined}
             meshHint="Solve to build the mesh">
             <div className="model2 dock inspector-scroll" id={active ? "section-panel" : undefined}>

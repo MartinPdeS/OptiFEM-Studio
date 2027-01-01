@@ -1,5 +1,4 @@
 import { WorkspaceNavigation, type NavigationItem } from "../vendor/scientific-studio/components";
-import { modeLabel, workspaces } from "./modeLabel";
 import "./workspaces.css";
 import { ActivityTabs } from "./studies";
 import { ContextHelp } from "./contextHelp";
@@ -14,7 +13,7 @@ import {
   Layers,
   Orbit,
 } from "lucide-react";
-export const modes = ["Geometry", "Physics", "Materials", "Mesh", "Study", "Results"] as const;
+export const modes = ["Geometry", "Materials", "Physics", "Mesh", "Study", "Results"] as const;
 export type Mode = (typeof modes)[number] | "Series";
 // Keep the editor keys stable for saved projects, diagnostics and deep links.
 const views = {
@@ -25,8 +24,6 @@ const views = {
   Mesh: {key:"mesh", icon:"mesh"},
   Results: {key:"result", icon:"results"},
 } as const;
-const destinations=workspaces.flatMap(({title,editors})=>
-  editors.map((mode,index)=>({mode,label:index===0?title:modeLabel(mode)})));
 export function Modes({
   tree, toggleTree,
   mode,
@@ -49,8 +46,8 @@ export function Modes({
 }) {
   return (
     <WorkspaceNavigation active={verifying || mode==="Series"?"":views[mode].key}
-        items={destinations.map(({mode:name,label}):NavigationItem=>({
-          ...views[name], label,
+        items={modes.map((name):NavigationItem=>({
+          ...views[name], label:name,
           disabled:busy || (name==="Results"&&!solved),
           help:{
             Geometry:"Build geometry. Set the domain size and draw or edit regions.",

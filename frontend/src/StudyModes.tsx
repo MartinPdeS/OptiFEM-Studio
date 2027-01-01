@@ -1,4 +1,10 @@
 import { Clock, Play, Target, LineChart } from "lucide-react";
+import { coolingModel } from "./hardware";
+import type { Volume } from "./solid";
+
+export function supportsVolumeTime(model: Volume) {
+  return !model.equations && !coolingModel(model.hardware) && ["heat", "joule"].includes(model.physics);
+}
 
 const modes = {
   single: [Play, "Solve the current model once."],

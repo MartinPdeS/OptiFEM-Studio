@@ -50,11 +50,12 @@ export function VolumePhysics({ state }: { state: Props }) {
           onClick={()=>showLoads(!loads)}>Loads · {plan.conditions.length}</button>}
         <button type="button" onClick={event=>{
           showLoads(false);
-          const description=event.currentTarget.closest(".inspector-scroll")?.querySelector<HTMLElement>(".engineering-inputs");
-          const group=description?.closest("details");
-          if(group) group.open=true;
-          description?.focus({preventScroll:true});
-          description?.scrollIntoView({block:"start"});
+          const group=event.currentTarget.closest(".inspector-scroll")?.querySelector<HTMLDetailsElement>(".engineering-inputs");
+          if (group) {
+            group.open=true;
+            group.querySelector("summary")?.focus({preventScroll:true});
+            group.scrollIntoView({block:"start"});
+          }
         }}>Inputs</button>
       </div>
       {loads&&<div className="load-list">{plan.conditions.map((row,i)=>
@@ -65,10 +66,11 @@ export function VolumePhysics({ state }: { state: Props }) {
         }}>{row.label}<small>{row.target} · {row.value}</small></button>
       )}</div>}
     </div>}
+    {mode === "Physics" && !boundaries && hasEngineeringChoice(p) &&
+      <EngineeringModelChoice model={p} edit={edit} />}
     {mode === "Physics" && (
       <ModelEquations
         model={p}
-        modelChoice={hasEngineeringChoice(p) && <EngineeringModelChoice model={p} edit={edit} />}
         editor={
           boundaries
             ? undefined

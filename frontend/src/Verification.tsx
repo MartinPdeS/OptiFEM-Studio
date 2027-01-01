@@ -4,7 +4,7 @@ import { ConvergenceGraph } from "./ConvergenceGraph";
 import { Play } from "lucide-react";
 import { NewtonHistory } from "./NewtonHistory";
 import { useEffect, useRef, useState } from "react";
-import { NumberBox } from "./controls";
+import { Check, NumberBox } from "./controls";
 import { Options } from "./options";
 import { adaptiveQuantity } from "./model";
 import type { Project, Result } from "./model";
@@ -202,10 +202,8 @@ export function Verification({tab,children,restoreRun,onSettings,drawer,passed,m
       {parentRun!=null && <button className="verify-again" onClick={()=>restoreRun(parentRun)}>← Return to study · Run {parentRun}</button>}
       {!unavailable && <div className="mesh-action">
         {Number.isFinite(baselineValue) && <div className="verify-value"><small>{quantity}</small><strong>{+baselineValue!.toPrecision(6)}</strong></div>}
-        {repairable && <label className="verify-repair">
-          <input type="checkbox" checked={repair} onChange={event=>setRepair(event.target.checked)}/>
-          Try repairing flagged triangles before checking
-        </label>}
+        {repairable && <Check label="Repair flagged triangles" value={repair} onChange={setRepair}
+          help="Try up to two additional mesh repair passes before checking convergence. Some poor-quality triangles may remain."/>}
         {uniform && <small>Uniform study · {uniformGrid?.join(" × ") ?? startRes ?? "current grid"} to start</small>}
         {runButton}
         {disabled ? <small>Solve the current model and resolve blocking errors first.</small> :
@@ -258,7 +256,7 @@ export function Verification({tab,children,restoreRun,onSettings,drawer,passed,m
           </> : <p>{error}</p>}
         <button onClick={()=>{fail("");update([]);onSettings()}}>Back to settings</button>
       </> : <>
-        {uniformEligible(model) && <label><input type="checkbox" checked={uniform} onChange={e=>setUniform(e.target.checked)}/> Uniform grid uncertainty study</label>}
+        {uniformEligible(model) && <Check label="Uniform grid uncertainty study" value={uniform} onChange={setUniform}/>}
         {uniform && <small>Four grids, doubling intervals per axis. The solver checks memory before each solve.</small>}
         {study && <small>Settings for the next study</small>}
         <label className="monitor-label">Monitor</label>

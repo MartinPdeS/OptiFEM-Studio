@@ -2,10 +2,19 @@ import type { Project } from "./model";
 import { physics, type Volume } from "./solid";
 import { analysisSteps } from "./physicsRegistry";
 
-type EquationKind = Volume["physics"] | "equations";
+type EquationKind = keyof typeof import("./modes").physicsMarks;
 
 export function equationRows(model: Project | Volume) {
   const rows: [EquationKind, string, string, step?:string][] = [];
+  if (model.format === 3 && model.thermalLoad) {
+    rows.push(["heat","Steady conduction · FEM","−∇·(k∇T) = Q"]);
+    rows.push(["equations","Thermal strain","εₜₕ = α(T − T₀)I"]);
+  }
+  if (model.analysis) {
+    for (const [icon, title, method, equation] of analysisSteps(model.analysis))
+      rows.push([icon as EquationKind, title + " · " + method, equation, title]);
+    return rows;
+  }
   if (model.format === 2 && model.flow) {
     const flow = model.flow;
     if (flow.wake) rows.push(["fluid", "Unsteady wake · Smagorinsky", "νₜ = (Cₛ Δ)² |S|"]);
@@ -47,15 +56,7 @@ export function equationRows(model: Project | Volume) {
     const joule = heat && current && (model.format === 3 || model.coupling?.joule !== false);
     const ac = model.format === 3 && model.ac;
     if (model.format===3 && (model.physics==="fluid" || model.physics==="solid")) {
-      if (model.thermalLoad) {
-        rows.push(["heat","Steady conduction · FEM","−∇·(k∇T) = Q"]);
-        rows.push(["equations","Thermal strain","εₜₕ = α(T − T₀)I"]);
-      }
-      const steps=analysisSteps(model.analysis);
-      if(steps.length){
-        for(const [icon,title,method,equation] of steps)
-          rows.push([icon as EquationKind,title+" · "+method,equation,title]);
-      } else if(model.physics==="fluid") rows.push(["fluid",physics.fluid,"∇·u = 0, ρ Du/Dt = −∇p + ∇·(2μₑ S) − αu"]);
+      if (model.physics==="fluid") rows.push(["fluid",physics.fluid,"∇·u = 0, ρ Du/Dt = −∇p + ∇·(2μₑ S) − αu"]);
       else if (model.solid?.freestanding) rows.push(["solid","Freestanding elasticity","∇·σ + f = 0, ε = sym ∇u"]);
       else rows.push(["solid",physics.solid,"Div P = 0, F = I + ∇u"]);
     }

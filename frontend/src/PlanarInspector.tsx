@@ -6,7 +6,6 @@ import { FieldSolver } from "./FieldGraph";
 import { StudyOverview } from "./StudyOverview";
 import { ResultSlot, ResultsPanel } from "./ResultsPanel";
 import { hasEngineeringChoice } from "./engineeringModel";
-import { analyses } from "./physicsRegistry";
 import { EngineeringControls, EngineeringModelChoice } from "./EngineeringControls";
 import { StreamlineControls } from "./StreamlineControls";
 import { CouplingGraph } from "./CouplingGraph";
@@ -44,6 +43,7 @@ export function PlanarInspector({ state }: { state: Props }) {
   } = state;
   const {lab, openLab} = state.book;
   const [sensitivity, check] = useState(false);
+  const refinement = p.items[target]?.refinement ?? 1;
   const previousTime = useRef(p.transient);
   const solved = studies.runs.find(r => r.run === runId)?.project ?? p;
   useEffect(() => { if (mode !== "Geometry") check(false); }, [mode]);
@@ -70,11 +70,9 @@ export function PlanarInspector({ state }: { state: Props }) {
         </div>
       )}
       {node === "physics" && hasEngineeringChoice(p) && (
-        <section className="physics-setup">
-          <EngineeringModelChoice model={p} edit={edit} />
-        </section>
+        <EngineeringModelChoice model={p} edit={edit} />
       )}
-      {!p.analysis && (node === "physics" || node === "boundary") && (
+      {(node === "physics" || node === "boundary") && (
         <ModelEquations
           model={p}
           editor={
@@ -101,17 +99,12 @@ export function PlanarInspector({ state }: { state: Props }) {
                 }
           }
         >
-          {node === "physics" && <CouplingGraph model={p} edit={edit}/>}
+          {node === "physics" && !p.analysis && !p.flow && <CouplingGraph model={p} edit={edit}/>}
         </ModelEquations>
       )}
       {p.composition && (node==="physics" || node==="study" || node==="mesh") && !p.analysis && !p.equations &&
         <Composition p={p} panel={node} result={result} edit={edit}/>}
-      {node === "physics" && p.analysis && <>
-        <InspectorCard title="Active physics" tone="field">
-          <p>{analyses[p.analysis.kind].description}</p>
-        </InspectorCard>
-        <EngineeringControls model={p} edit={edit} />
-      </>}
+      {node === "physics" && p.analysis && <EngineeringControls model={p} edit={edit} />}
       {mode === "Materials" && !p.flow && (
         <InspectorCard title="Material regions" className="region-card">
         <SectionRegions p={p} ids={ids} select={(id, append) => id === -1 ? choose("domain") : pick([id], append)} />
@@ -269,11 +262,15 @@ export function PlanarInspector({ state }: { state: Props }) {
             <section className="mesh-block group" data-help="Click a triangle to select its region. Refine the grid strips spanning this shape.">
               <h3>{p.items[target].name}</h3>
               <div className="option-row">Refinement
-                <div className="row">
-                  <button aria-label="Less local refinement" disabled={busy || (p.items[target].refinement ?? 1) <= 1}
+                <div className="row refinement-steps">
+                  <button aria-label="Less local refinement" disabled={busy || refinement <= 1}
+                    data-help={refinement <= 1 ? "Minimum refinement reached (1×). Choose a coarser base mesh for larger cells." :
+                      busy ? "Wait for the current calculation to finish." : "Reduce refinement to " + (refinement - 1) + "× in the grid strips crossing this region."}
                     onClick={() => sizeMesh(d => { const s = d.items[target]; if (s.refinement === 2) delete s.refinement; else s.refinement = (s.refinement ?? 2) - 1; })}><Minus/></button>
-                  <output>{p.items[target].refinement ?? 1}×</output>
-                  <button aria-label="More local refinement" disabled={busy || (p.items[target].refinement ?? 1) >= 4}
+                  <output>{refinement}×</output>
+                  <button aria-label="More local refinement" disabled={busy || refinement >= 4}
+                    data-help={refinement >= 4 ? "Maximum local refinement reached (4×). Choose a finer base mesh for smaller cells." :
+                      busy ? "Wait for the current calculation to finish." : "Increase refinement to " + (refinement + 1) + "× in the grid strips crossing this region."}
                     onClick={() => sizeMesh(d => d.items[target].refinement = (d.items[target].refinement ?? 1) + 1)}><Plus/></button>
                 </div>
               </div>

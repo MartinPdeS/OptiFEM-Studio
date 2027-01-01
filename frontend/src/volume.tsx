@@ -1665,7 +1665,7 @@ export function VolumeStudio(props: { initial?: { model: Volume; state?: VolumeS
            }
            d.items[i].name=name;d.items[i].folder=folder;
           })}/>}
-        <StudioInspector navigate={next=>{if(verification.active)verification.close();toggleLeft(true,next);go(next)}} panel="volume-panel"
+        <StudioInspector panel="volume-panel"
           selection={mode === "Physics" ? <PhysicsReview model={draft} meshId={mesh?.meshId} findings={panels.VolumeMeshingStudy.findings} go={go}/> :
             mode==="Geometry" || mode==="Materials" ? (mode==="Materials" ? draft.fittedRegions?.[selected]?.name : undefined) ?? draft.items[selected]?.name ?? "Domain" : undefined} mode={mode} open={left} toggle={()=>toggleLeft(!left)}
           ratios={mesh?.ratios} limitReason={mesh?.limitReason} ram={draft.ramPercent ?? 40}

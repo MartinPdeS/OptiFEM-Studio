@@ -1,3 +1,4 @@
+import { InspectorCard } from "./InspectorCard";
 import { assignments, engineeringChoices, selectEngineeringModel, requiresStandardLoading } from "./engineeringModel";
 import { engineeringHelp, rotationHelp } from "./engineeringHelp";
 import { Choice, NumberBox, Check, Group } from "./controls";
@@ -11,10 +12,11 @@ export function EngineeringModelChoice<M extends Model>({ model, edit }: {
   edit: (change: (m: M) => void) => void;
 }) {
   const { label, help, standard, groups } = engineeringChoices(model);
+  const description = model.analysis ? analyses[model.analysis.kind].description : help;
   return (
-    <label className="engineering-choice" data-field={label} data-help={help}>
-      <span>{label}</span>
-      <select aria-label={label} aria-description={help} value={model.analysis?.kind ?? "standard"}
+    <InspectorCard title={label} className="model-choice" help={help}
+      status={model.analysis ? analyses[model.analysis.kind].title : standard}>
+      <select data-field={label} aria-label={label} data-help={description} aria-description={description} value={model.analysis?.kind ?? "standard"}
         onChange={event => {
           const value = event.currentTarget.value;
           edit(d => selectEngineeringModel(d, value));
@@ -27,7 +29,7 @@ export function EngineeringModelChoice<M extends Model>({ model, edit }: {
           </optgroup>
         ))}
       </select>
-    </label>
+    </InspectorCard>
   );
 }
 
@@ -57,8 +59,7 @@ export function EngineeringControls<M extends Model>({
   const magnetic = spec.adapter === "magnetic";
   const load = "surfaceLoad" in spec ? spec : undefined;
   return (
-    <Group name={model.format === 2 ? "Model parameters" : spec.title}>
-      {model.format === 3 && <p className="engineering-inputs" tabIndex={-1}>{spec.description}</p>}
+    <InspectorCard className="group engineering-inputs" title={model.format === 2 ? "Model parameters" : spec.title} help={spec.description}>
       {machine && !domain && <p className="reading">Equivalent torque acts on the loaded face about Z. Centrifugal loading uses the mesh and rotor density.</p>}
       {solid && domain && load && <p className="reading" tabIndex={0} data-condition="surface-load" data-field="surface-load"
         data-help="This equivalent mechanical load acts on the highlighted mesh faces. Its magnitude is calculated from the drive settings.">
@@ -219,6 +220,6 @@ export function EngineeringControls<M extends Model>({
           })}
         </>
       )}
-    </Group>
+    </InspectorCard>
   );
 }

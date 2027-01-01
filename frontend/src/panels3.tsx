@@ -1,10 +1,9 @@
-import { coolingModel } from "./hardware";
 import { fittedDomain } from "./solid";
 import { ScientificPlot } from "../vendor/scientific-studio/plots";
 import studyLimits from "../../optifem_studio/limits.json";
 import { InspectorCard } from "./InspectorCard";
 import { LocalRefinement, MeshSlot } from "./StudioInspector";
-import { StudyModes } from "./StudyModes";
+import { StudyModes, supportsVolumeTime } from "./StudyModes";
 import { formatIntegral, formatQuantity } from "./quantities";
 import { parameterInputs } from "./parameters";
 import { MeshPresets } from "./meshPanel";
@@ -401,8 +400,14 @@ export function Sizing({
             // Axis-aligned boxes have no extra automatic target. Start at the base spacing.
             const target = solid.meshSize || targets?.[i] || spacing;
             const pending = !solid.meshSize && targets?.[i] === undefined;
-            const coarser = Math.min(spacing, target * 1.25);
-            const finer = target / 1.25;
+            const coarser = +Math.min(1e4, spacing, target * 1.25).toPrecision(12);
+            const finer = +(target / 1.25).toPrecision(12);
+            const waiting = pending || checking ? "Waiting for the mesh preview to calculate local spacing." : "";
+            const lowerLimit = waiting || (coarser <= target
+              ? target >= 1e4 ? "Maximum local spacing reached (10 mm)." : "Already at the base mesh spacing. Choose a coarser base mesh for larger cells."
+              : "");
+            const upperLimit = waiting || (finer < 1e-6 ? "The next step would go below the minimum spacing of 1 pm."
+              : notice?.region === i && notice.limited ? "Mesh budget reached. Coarsen another region or the base grid to allow more refinement." : "");
             return (
               <div className="refinement" role="group" aria-label={solid.name + " refinement"} key={i}>
                 <button
@@ -429,12 +434,12 @@ export function Sizing({
                     <RotateCcw />
                   </button>
                 )}
-                <div>
+                <div className="refinement-steps">
                   <button
                     aria-label={"Less refinement for " + solid.name}
-                    data-help="Increase local spacing by up to 25%, limited by the base spacing."
-                    disabled={pending || coarser <= target}
-                    onClick={() => edit((d) => (d.items[i].meshSize = +coarser.toPrecision(12)), i)}
+                    data-help={lowerLimit || "Increase local spacing by up to 25%, limited by the base spacing."}
+                    disabled={!!lowerLimit}
+                    onClick={() => edit((d) => (d.items[i].meshSize = coarser), i)}
                   >
                     <Minus />
                   </button>
@@ -444,13 +449,9 @@ export function Sizing({
                   </output>
                   <button
                     aria-label={"More refinement for " + solid.name}
-                    data-help={
-                      notice?.region === i && notice.limited
-                        ? "Coarsen another region or the base grid to allow more refinement."
-                        : "Reduce spacing by up to 20%. Studio checks the mesh budget before applying a change."
-                    }
-                    disabled={pending || finer < 1e-6 || (notice?.region === i && notice.limited)}
-                    onClick={() => edit((d) => (d.items[i].meshSize = +finer.toPrecision(12)), i)}
+                    data-help={upperLimit || "Reduce spacing by up to 20%. Studio checks the mesh budget before applying a change."}
+                    disabled={!!upperLimit}
+                    onClick={() => edit((d) => (d.items[i].meshSize = finer), i)}
                   >
                     <Plus />
                   </button>
@@ -628,7 +629,7 @@ export function Study3({ p, study, setStudy, edit, openDesign, series }: { serie
     scattering:["Scattering (µm²)","Absorption (µm²)","Extinction (µm²)"],
   }[p.physics];
   const previousTime = useRef(p.transient);
-  const timed = !p.equations && !coolingModel(p.hardware) && ["heat","joule"].includes(p.physics);
+  const timed = supportsVolumeTime(p);
   const params = parameters(p);
   const key = study.key in params ? study.key : Object.keys(params)[0];
   function update(k: string, kind: StudyKind) {
@@ -637,6 +638,7 @@ export function Study3({ p, study, setStudy, edit, openDesign, series }: { serie
     const delta = Math.abs(v) * (kind === "sensitivity" ? 0.01 : 0.1) || 0.01;
     setStudy({ ...study, second:undefined, key: k, kind, ...(kind==="optimization" && study.kind!==kind ? {objective:objectives[0],goal:p.physics==="heat" || p.physics==="joule"?"min":"max",robust:false,count:5} : {}), start: v - delta, end: v + delta });
   }
+  if (!series && !timed) return null;
   return (
     <Group name="Study type">
       {(series || timed) && <StudyModes
@@ -657,9 +659,6 @@ export function Study3({ p, study, setStudy, edit, openDesign, series }: { serie
         }}
       />}
       {series && study.kind==="single" && <small>Choose Sweep or Optimize to configure a series of field solutions.</small>}
-      {!series && study.kind==="single" && !timed && <div className="metric">
-        Solution <b>{p.equations?.[0]?.evolution || p.fluid?.duration ? "Transient" : p.analysis?.kind==="modes" ? "Eigenmodes" : p.equations ? "Stationary" : ["wave","scattering"].includes(p.physics) ? "Frequency domain" : "Steady state"}</b>
-      </div>}
       {!p.equations && p.physics==="wave" && !p.twoPort && !p.guidedMode && (study.kind==="sweep" || study.kind==="pml") &&
         <Choice label="Vary" value={study.kind} choices={{sweep:"Parameter", pml:"PML layers"}}
           onChange={kind=>update(key,kind as StudyKind)}/>}

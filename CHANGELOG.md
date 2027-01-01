@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+- Navigate directly between Geometry, Materials, Physics, Mesh, Study and Results. See solver warnings before expanding the calculation sequence and resource estimates.
+- Review active physics, governing equations and measurement sources for 19 planar engineering models. Create and edit custom equations from a dedicated Physics card.
+- See why local refinement stops at a limit, and switch triangle repair on or off before running a mesh check.
+- Build parametric STEP features, export meshes and inspect coupled fields with the expanded modeling and analysis tools.
+
 ## [0.47.0] - 2027-01-01
 
 - Inspect fitted supports in blue and loads in orange. Reveal hidden faces from the Physics inspector and follow leader lines to the assigned mesh.

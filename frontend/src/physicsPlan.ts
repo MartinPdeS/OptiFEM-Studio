@@ -12,7 +12,7 @@ import { studyMetrics } from "./studyMetrics";
 export function physicsPlan(model: Project | Volume, meshId?: string) {
   const analysis = model.analysis;
   const spec = analysis && analyses[analysis.kind];
-  const sources: Record<string, string> = spec && "sources" in spec ? { ...spec.sources } : {};
+  const sources: Record<string, string> = { ...spec?.sources };
   if (analysis?.options.prescribeSpeed && "Rotor speed (rpm)" in sources)
     sources["Rotor speed (rpm)"] = "Prescribed";
   const channel = model.format === 2 && model.flow;

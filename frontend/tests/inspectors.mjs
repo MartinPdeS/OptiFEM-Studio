@@ -44,7 +44,11 @@ for (const {model,name,kind} of exampleData) {
     const context = name+" · "+mode;
     assert.ok(html.includes("inspector-card"),context);
     if (mode==="Geometry") assert.ok(html.includes("geometry-card"),context);
-    if (mode==="Physics" && !p.analysis) assert.ok(html.includes("Active physics") || html.includes("Custom equations"),context);
+    if (mode==="Physics") {
+      assert.ok(html.includes("Active physics"),context);
+      if (p.analysis || p.flow) assert.ok(html.includes("model-equations"),context);
+      if (p.equations) assert.ok(html.includes("Custom equations"),context);
+    }
     if (mode==="Mesh") assert.ok(html.includes('aria-label="Mesh density"'),context);
     const copy = {...p,name:"Renamed project"};
     const renamed = renderToStaticMarkup(createElement(View,{state:{...state,p:copy,draft:copy}}));

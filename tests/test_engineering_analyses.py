@@ -12,9 +12,8 @@ from optifem_studio.physics import manifest, settings, registered_adapter
 def test_registry():
     for kind, spec in manifest["models"].items():
         assert callable(registered_adapter(kind))
-        if "steps" in spec:
-            assert set(spec["steps"]) <= manifest["components"].keys()
-            assert set(spec["sources"]) == set(spec["metrics"])
+        assert spec["steps"] and set(spec["steps"]) <= manifest["components"].keys()
+        assert set(spec["sources"]) == set(spec["metrics"])
         if "loadInput" in spec:
             assert spec["surfaceLoad"]
             assert spec["loadInput"] in spec["loadControls"]

@@ -24,7 +24,7 @@ import {
   RotateCw,
   X,
 } from "lucide-react";
-import { adaptiveQuantity, supportsTime, Project, Selection, Result, Material, faces, title, numeric } from "./model";
+import { adaptiveQuantity, Project, Selection, Result, Material, faces, title, numeric } from "./model";
 
 export function MaterialSlope({fallback,value,set}:{fallback:number;value?:number;set:(v?:number)=>void}) {
   return <>
@@ -620,81 +620,72 @@ export function Properties({ materialsOnly, edge, p, node, edit, remove, duplica
       </>
     );
   }
-  if (node === "study" && supportsTime(p)) return null;
-  if (node === "study")
+  if (node === "study" && physics.optical)
     return (
-      <>
-      <Group name={physics.optical ? "Mode search" : "Solver settings"}>
-        {physics.optical ? (
+      <Group name="Mode search">
+        <NumberBox
+          label="Wavelength"
+          unit="nm"
+          min={1}
+          value={study.wavelength}
+          onChange={(v) => edit((d) => (d.study.wavelength = v))}
+        />
+        {!p.composition && <Check
+          label="Bent guide with PML"
+          help="The bend faces +X. Vary the domain size and absorbing layer (PML) thickness to check attenuation."
+          value={!!p.bend}
+          onChange={(v) =>
+            edit((d) => {
+              if (v) d.bend = { radius: 5, absorber: Math.min(p.w, p.h) * 0.15 };
+              else delete d.bend;
+            })
+          }
+        />}
+        {p.bend && (
           <>
             <NumberBox
-              label="Wavelength"
-              unit="nm"
-              min={1}
-              value={study.wavelength}
-              onChange={(v) => edit((d) => (d.study.wavelength = v))}
+              label="Bend radius"
+              unit="mm"
+              min={0.001}
+              value={p.bend.radius}
+              onChange={(v) => edit((d) => (d.bend!.radius = v))}
             />
-            {!p.composition && <Check
-              label="Bent guide with PML"
-              help="The bend faces +X. Vary the domain size and absorbing layer (PML) thickness to check attenuation."
-              value={!!p.bend}
-              onChange={(v) =>
-                edit((d) => {
-                  if (v) d.bend = { radius: 5, absorber: Math.min(p.w, p.h) * 0.15 };
-                  else delete d.bend;
-                })
-              }
-            />}
-            {p.bend && (
-              <>
-                <NumberBox
-                  label="Bend radius"
-                  unit="mm"
-                  min={0.001}
-                  value={p.bend.radius}
-                  onChange={(v) => edit((d) => (d.bend!.radius = v))}
-                />
-                <NumberBox
-                  label="PML thickness"
-                  unit="µm"
-                  min={0.0001}
-                  value={p.bend.absorber}
-                  onChange={(v) => edit((d) => (d.bend!.absorber = v))}
-                />
-              </>
-            )}
             <NumberBox
-              label="Modes"
-              min={1}
-              max={studyLimits.modeMax}
-              integer
-              value={study.count}
-              onChange={(v) => edit((d) => (d.study.count = v))}
+              label="PML thickness"
+              unit="µm"
+              min={0.0001}
+              value={p.bend.absorber}
+              onChange={(v) => edit((d) => (d.bend!.absorber = v))}
             />
-            <details className="advanced-settings">
-              <summary>Advanced settings <small>{["", "Linear", "Quadratic", "Cubic"][study.order]} order</small></summary>
-              <NumberBox
-                label="Target index"
-                help="Set the index near the desired mode. Zero uses 97% of the largest active index."
-                min={0}
-                max={100}
-                value={study.target}
-                onChange={(v) => edit((d) => (d.study.target = v))}
-              />
-              <Choice
-                label="Field order"
-                help="Higher orders resolve smoother fields with more unknowns per triangle. Check mode splitting on successive meshes."
-                choices={result?.opticalOrders?.includes(3) || study.order===3 ? {1:"Linear",2:"Quadratic",3:"Cubic"} : {1:"Linear",2:"Quadratic"}}
-                value={String(study.order)}
-                onChange={(v) => edit((d) => (d.study.order = Number(v)))}
-              />
-            </details>
           </>
-        ) : (
-          <div className="metric">Solution <b>Stationary</b></div>
         )}
+        <NumberBox
+          label="Modes"
+          min={1}
+          max={studyLimits.modeMax}
+          integer
+          value={study.count}
+          onChange={(v) => edit((d) => (d.study.count = v))}
+        />
+        <details className="advanced-settings">
+          <summary>Advanced settings <small>{["", "Linear", "Quadratic", "Cubic"][study.order]} order</small></summary>
+          <NumberBox
+            label="Target index"
+            help="Set the index near the desired mode. Zero uses 97% of the largest active index."
+            min={0}
+            max={100}
+            value={study.target}
+            onChange={(v) => edit((d) => (d.study.target = v))}
+          />
+          <Choice
+            label="Field order"
+            help="Higher orders resolve smoother fields with more unknowns per triangle. Check mode splitting on successive meshes."
+            choices={result?.opticalOrders?.includes(3) || study.order===3 ? {1:"Linear",2:"Quadratic",3:"Cubic"} : {1:"Linear",2:"Quadratic"}}
+            value={String(study.order)}
+            onChange={(v) => edit((d) => (d.study.order = Number(v)))}
+          />
+        </details>
       </Group>
-      </>
     );
   return null;
 }

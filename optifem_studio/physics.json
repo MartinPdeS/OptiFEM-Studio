@@ -183,6 +183,30 @@
     "Normal reflection": ["Mirror", "Optics", "Surface displacement · m"]
   },
   "components": {
+    "Electron transport": ["junction", "Drift–diffusion", "∇·(μn∇V − D∇n) = 0"],
+    "Magnetostatics": ["magnetic", "Axial potential", "−∇·(μ⁻¹∇A_z) = J_z"],
+    "Copper heating": ["heat", "Steady", "−∇·(k∇T) = ρₑ(T)J²"],
+    "Loaded elasticity": ["solid", "Static", "∇·σ + f = 0, εₜₕ = αΔT I"],
+    "Cavity modes": ["acoustic", "Rigid walls", "−∇²p = (ω/c)²p"],
+    "Lithium transport": ["electrode", "Diffusion", "∂c/∂t = ∇·(D∇c)"],
+    "Charge transfer": ["electrode", "Butler–Volmer", "j = 2j₀ sinh(Fη/(2RT))"],
+    "Electrode heating": ["heat", "Lumped", "Cₐ dT/dt = jη + j²ρₑL − h(T − Tₐ)"],
+    "Induction": ["induction", "Rotor frame", "−∇·(μ₀⁻¹∇A_z) = iωₛσA_z"],
+    "Darcy flow": ["flow", "Saturated", "u = −(κ/μ)∇p, ∇·u = 0"],
+    "Radiative cooling": ["heat", "Thin panel", "−∇·(kt∇T) = qᵢₙ − εσ(T⁴ − Tₛ⁴)"],
+    "Thermoelectric transport": ["electrothermal", "Steady", "−∇·(k∇T) = J²/σ, q = STJ − k∇T"],
+    "Junction potential": ["junction", "Equilibrium", "−∇·(ε∇V) = q(p − n + Nᴅ − Nₐ)"],
+    "Plasma screening": ["sheath", "Boltzmann", "−ε₀∇²V = e n₀(1 − exp(V/Vₜ))"],
+    "Compressible flow": ["flow", "Quasi-1D", "ρuA = ṁ, h + u²/2 = h₀"],
+    "Surface gravity waves": ["flow", "Linear", "ω² = gk tanh(kh)"],
+    "Acoustic propagation": ["acoustic", "Lossy", "∇²p + (ω/c)²(1 + iη)p = 0"],
+    "Anti-plane shear": ["solid", "Mode III", "∇·(G[(1 − d)² + 10⁻⁶]∇u_z) = 0"],
+    "Crack growth": ["fracture", "Phase field", "−G_cℓ∇²d + (G_c/ℓ + H)d = H"],
+    "Rotor heating": ["heat", "Steady", "−∇·(k∇T) = Q − 2h(T − Tₐ)/L"],
+    "Parallel cells": ["current", "Common voltage", "V = Uᵢ + IᵢRᵢ(T), ΣIᵢ = I"],
+    "Cell heating": ["heat", "Transient", "ρc ∂T/∂t − ∇·(k∇T) = Q, Pᵢ = Iᵢ²Rᵢ"],
+    "Transducer motion": ["solid", "Damped oscillator", "x = d₃₃V/(1 − r² − ir/Q)"],
+    "Acoustic heating": ["heat", "Steady", "−∇·(k∇T) = ηω|p|²/(2ρc²)"],
     "Normal modes": ["solid", "FEM", "Kφ = ω²Mφ, f = ω/(2π)"],
     "Harmonic response": ["solid", "FEM", "[(1 + iη)K − ω²M]u = F"],
     "Linear buckling": ["solid", "FEM", "(K + λKσ)φ = 0"],
@@ -400,6 +424,8 @@
     "carrier": {
       "physics": "section", "adapter": "devices", "dimension": 2,
       "title": "Electron drift through a constriction",
+      "steps": ["Electron transport"],
+      "sources": {"Peak current density (A/m²)": "Electron transport", "Peak electron density (1/m³)": "Electron transport"},
       "controls": ["contactBias", "electronMobility", "barrierRatio", "carrierDensity", "ambient"],
       "metrics": ["Peak current density (A/m²)", "Peak electron density (1/m³)"],
       "description": "Steady electron drift and diffusion under a prescribed linear bias. Draw low-mobility layers between equal-density contacts. No space charge feedback or recombination."
@@ -409,6 +435,8 @@
       "adapter": "magnetic",
       "title": "Wound rotor motor",
       "dimension": 2,
+      "steps": ["Magnetostatics", "Copper heating", "Loaded elasticity", "Normal modes"],
+      "sources": {"Copper loss (W)": "Copper heating", "Peak flux density (T)": "Magnetostatics", "Peak temperature (K)": "Copper heating", "Stator travel (µm)": "Loaded elasticity", "Stator mode 1 (Hz)": "Normal modes", "Peak stress (MPa)": "Loaded elasticity"},
       "controls": ["current", "length", "ambient", "slope", "young", "density", "expansion"],
       "metrics": ["Copper loss (W)", "Peak flux density (T)", "Peak temperature (K)", "Stator travel (µm)", "Stator mode 1 (Hz)", "Peak stress (MPa)"],
       "description": "A locked rotor at one current instant. Magnetic forces and temperature-dependent copper losses load a bonded stator fixed at its rear. Frequencies use unstressed stiffness. The outer box is cooled. No induction or saturation."
@@ -418,6 +446,8 @@
       "adapter": "magnetic",
       "title": "DC magnetostatics",
       "dimension": 2,
+      "steps": ["Magnetostatics"],
+      "sources": {"Peak flux density (T)": "Magnetostatics", "Net axial current (A)": "Magnetostatics"},
       "controls": ["current"],
       "metrics": ["Peak flux density (T)", "Net axial current (A)"],
       "description": "Axial currents generate in-plane flux. The outer boundary has zero magnetic potential. Each winding multiplier scales the signed current density."
@@ -427,6 +457,8 @@
       "adapter": "acoustics",
       "title": "Acoustic cavity modes",
       "dimension": 2,
+      "steps": ["Cavity modes"],
+      "sources": {"Resonance (Hz)": "Cavity modes", "Relative residual": "Cavity modes"},
       "controls": ["frequency", "sound", "rigid"],
       "metrics": ["Resonance (Hz)", "Relative residual"],
       "description": "Find a rigid-wall mode near the target frequency. Enable rigid inserts to exclude drawn regions from the air cavity. The pressure cycle shows the normalized mode."
@@ -436,6 +468,8 @@
       "adapter": "acoustics",
       "title": "Driven acoustic cavity",
       "dimension": 2,
+      "steps": ["Acoustic propagation"],
+      "sources": {"Peak pressure (Pa)": "Acoustic propagation", "Pressure gain": "Acoustic propagation", "Spatial RMS amplitude (Pa)": "Acoustic propagation"},
       "controls": ["frequency", "sound", "pressure", "loss", "rigid", "radiating"],
       "metrics": ["Peak pressure (Pa)", "Pressure gain", "Spatial RMS amplitude (Pa)"],
       "description": "Drive the left wall of a homogeneous cavity. The right wall can radiate outgoing waves. Other walls are rigid. Enable rigid inserts to scatter waves from drawn regions. Play the steady pressure cycle or inspect the amplitude."
@@ -656,6 +690,8 @@
       "adapter": "devices",
       "title": "Lithium insertion under load",
       "dimension": 2,
+      "steps": ["Lithium transport", "Charge transfer", "Electrode heating"],
+      "sources": {"Mean filling (%)": "Lithium transport", "Surface overpotential (mV)": "Charge transfer", "Final temperature (K)": "Electrode heating", "Peak filling (%)": "Lithium transport"},
       "controls": ["chargeFlux", "chargeTime", "initialFill", "liDiffusion", "diffusionRatio", "sites", "exchange", "resistivity", "cooling", "ambient"],
       "metrics": ["Mean filling (%)", "Surface overpotential (mV)", "Final temperature (K)", "Peak filling (%)"],
       "description": "Current enters at +X. Draw layers for slower diffusion. One electrode with symmetric Butler–Volmer kinetics and lumped heating. No full-cell voltage or ageing."
@@ -665,6 +701,8 @@
       "adapter": "devices",
       "title": "Induction rotor at slip",
       "dimension": 2,
+      "steps": ["Induction"],
+      "sources": {"Rotor loss (W)": "Induction", "Torque (N·m)": "Induction", "Shaft power (W)": "Induction", "Slip (%)": "Induction"},
       "controls": ["rotorRate", "supplyHz", "appliedFlux", "rotorSigma", "length"],
       "metrics": ["Rotor loss (W)", "Torque (N·m)", "Shaft power (W)", "Slip (%)"],
       "description": "Draw conducting rotor layers in air. A rotating two-pole field drives axial currents at slip frequency. Rotor-frame phasors with ideal end connections and no saturation."
@@ -674,6 +712,8 @@
       "adapter": "devices",
       "title": "Porous filter cartridge",
       "dimension": 2,
+      "steps": ["Darcy flow"],
+      "sources": {"Discharge (m²/s)": "Darcy flow", "Peak Darcy speed (m/s)": "Darcy flow"},
       "controls": ["drop", "permDarcy", "permRatio", "viscosity"],
       "metrics": ["Discharge (m²/s)", "Peak Darcy speed (m/s)"],
       "description": "Pressure drives saturated Darcy flow from −X to +X. Draw layers to change permeability. Discharge is per unit depth."
@@ -683,6 +723,8 @@
       "adapter": "devices",
       "title": "Spacecraft radiator panel",
       "dimension": 2,
+      "steps": ["Radiative cooling"],
+      "sources": {"Peak temperature (K)": "Radiative cooling", "Radiated power (W)": "Radiative cooling"},
       "controls": ["solar", "dissipation", "emittance", "sky", "sheetK", "sheetDepth"],
       "metrics": ["Peak temperature (K)", "Radiated power (W)"],
       "description": "One grey emitting face radiates to uniform surroundings. Draw layers for electronics that add heat to the uniformly illuminated panel."
@@ -692,6 +734,8 @@
       "adapter": "devices",
       "title": "Peltier cooling leg",
       "dimension": 2,
+      "steps": ["Thermoelectric transport"],
+      "sources": {"Cold junction (K)": "Thermoelectric transport", "Temperature lift (K)": "Thermoelectric transport", "Voltage (mV)": "Thermoelectric transport"},
       "controls": ["legFlux", "thermopower", "legSigma", "legK", "hotSide", "coldLoad"],
       "metrics": ["Cold junction (K)", "Temperature lift (K)", "Voltage (mV)"],
       "description": "Constant-property thermoelectric leg with Joule heating and a Peltier boundary at −X. The +X heat sink has fixed temperature. Homogeneous rectangle."
@@ -701,6 +745,8 @@
       "adapter": "devices",
       "title": "Silicon junction at equilibrium",
       "dimension": 2,
+      "steps": ["Junction potential"],
+      "sources": {"Built-in voltage (V)": "Junction potential", "Peak field (V/m)": "Junction potential"},
       "controls": ["dopant", "intrinsic", "ambient"],
       "metrics": ["Built-in voltage (V)", "Peak field (V/m)"],
       "description": "Draw n-type regions in a p-type silicon background. Boltzmann electrons and holes couple to Poisson at equilibrium. The contacts are neutral. No applied bias."
@@ -710,6 +756,8 @@
       "adapter": "devices",
       "title": "Plasma sheath at a biased wall",
       "dimension": 2,
+      "steps": ["Plasma screening"],
+      "sources": {"Peak electric field (V/m)": "Plasma screening", "Minimum electron density (1/m³)": "Plasma screening"},
       "controls": ["wallBias", "electronTemp", "ionDensity"],
       "metrics": ["Peak electric field (V/m)", "Minimum electron density (1/m³)"],
       "description": "Boltzmann electrons respond to a negative wall at −X with a uniform ion background and a grounded opposite edge. Electrostatic screening only."
@@ -719,6 +767,8 @@
       "adapter": "devices",
       "title": "Normal shock in a nozzle",
       "dimension": 2,
+      "steps": ["Compressible flow"],
+      "sources": {"Upstream Mach": "Compressible flow", "Outlet pressure (kPa)": "Compressible flow", "Total pressure recovery (%)": "Compressible flow"},
       "controls": ["shockAt", "areaRatio", "totalPressure", "totalTemp"],
       "metrics": ["Upstream Mach", "Outlet pressure (kPa)", "Total pressure recovery (%)"],
       "description": "Quasi-one-dimensional ideal air with a parabolic area profile. The throat is at mid-length. Shock position sets back pressure. The vertical axis is normalized cross-section position."
@@ -728,6 +778,8 @@
       "adapter": "devices",
       "title": "Liquid tank sloshing",
       "dimension": 2,
+      "steps": ["Surface gravity waves"],
+      "sources": {"Natural frequency (Hz)": "Surface gravity waves", "Pressure amplitude (Pa)": "Surface gravity waves"},
       "controls": ["crest", "mode", "liquid"],
       "metrics": ["Natural frequency (Hz)", "Pressure amplitude (Pa)"],
       "description": "Linear standing gravity wave in a rectangular tank. The upper edge is the mean free surface. Playback shows dynamic pressure over one period."
@@ -737,6 +789,8 @@
       "adapter": "devices",
       "title": "Steered ultrasound array",
       "dimension": 2,
+      "steps": ["Acoustic propagation"],
+      "sources": {"Peak pressure (Pa)": "Acoustic propagation", "Pressure gain": "Acoustic propagation"},
       "controls": ["steering", "arrayHz", "arraySpeed", "arrayCount", "focusDepth", "pressure", "loss"],
       "metrics": ["Peak pressure (Pa)", "Pressure gain"],
       "description": "A segmented pressure array at −X focuses into a homogeneous lossy cavity. The other walls reflect. The drive is prescribed independently of transducer mechanics."
@@ -746,6 +800,8 @@
       "adapter": "devices",
       "title": "Notched shear fracture",
       "dimension": 2,
+      "steps": ["Anti-plane shear", "Crack growth"],
+      "sources": {"Damaged area (mm²)": "Crack growth", "Peak shear (MPa)": "Anti-plane shear"},
       "controls": ["shearOffset", "notch", "shearK", "criticalG", "damageScale"],
       "metrics": ["Damaged area (mm²)", "Peak shear (MPa)"],
       "description": "Mode III phase-field fracture. A left-edge precrack grows under opposed out-of-plane displacement. Damage is irreversible. Resolve the length scale with the mesh."
@@ -788,6 +844,8 @@
       "adapter": "coupled_devices",
       "title": "Cooled induction drive",
       "dimension": 2,
+      "steps": ["Induction", "Rotor heating", "Loaded elasticity", "Normal modes"],
+      "sources": {"Shaft power (W)": "Induction", "Torque (N·m)": "Induction", "Rotor loss (W)": "Induction", "Peak temperature (K)": "Rotor heating", "Peak stress (MPa)": "Loaded elasticity", "First frequency (Hz)": "Normal modes"},
       "controls": ["rotorRate", "supplyHz", "appliedFlux", "rotorSigma", "length", "jacket", "ambient"],
       "metrics": ["Shaft power (W)", "Torque (N·m)", "Rotor loss (W)", "Peak temperature (K)", "Peak stress (MPa)", "First frequency (Hz)"],
       "description": "Two-pole induction heats an aluminium rotor cooled on its end faces. Conductivity feeds back into the field. The rear support carries thermal, centrifugal and magnetic loads. Modes use the unstressed stiffness."
@@ -797,6 +855,8 @@
       "adapter": "coupled_devices",
       "title": "Twelve-cell cooling jacket",
       "dimension": 2,
+      "steps": ["Parallel cells", "Cell heating"],
+      "sources": {"Peak temperature (K)": "Cell heating", "Mean charge (%)": "Parallel cells", "Bus voltage (V)": "Parallel cells", "Current spread (A)": "Parallel cells", "Peak fade indicator (ppm)": "Temperature-dependent fade"},
       "controls": ["busCurrent", "chargeTime", "initialFill", "ampHours", "packDepth", "cellResistance", "fadeRate", "jacket", "ambient"],
       "metrics": ["Peak temperature (K)", "Mean charge (%)", "Bus voltage (V)", "Current spread (A)", "Peak fade indicator (ppm)"],
       "description": "Each drawn layer is a parallel cell in a cooled enclosure. Current redistributes with temperature and charge. The temperature-dependent fade indicator uses illustrative coefficients."
@@ -806,6 +866,8 @@
       "adapter": "coupled_devices",
       "title": "Piezoelectric focusing tank",
       "dimension": 2,
+      "steps": ["Transducer motion", "Acoustic propagation", "Acoustic heating"],
+      "sources": {"Peak pressure (Pa)": "Acoustic propagation", "Absorbed power (W/m)": "Acoustic heating", "Peak temperature (K)": "Acoustic heating", "Peak piston travel (nm)": "Transducer motion"},
       "controls": ["arrayVoltage", "steering", "arrayHz", "arraySpeed", "arrayCount", "focusDepth", "resonator", "mechanicalQ", "d33", "impedance", "liquid", "loss", "liquidK", "ambient"],
       "metrics": ["Peak pressure (Pa)", "Absorbed power (W/m)", "Peak temperature (K)", "Peak piston travel (nm)"],
       "description": "Voltage drives a phased array of thickness oscillators at −X. Fluid impedance loads the pistons. Acoustic attenuation heats the tank with an isothermal perimeter. Temperature is steady."

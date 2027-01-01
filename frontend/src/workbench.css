@@ -40,31 +40,14 @@
   min-width: 0;
   max-width: 175px;
 }
-.inspector-scroll .physics-setup {
-  padding: 14px 16px;
-  border-bottom: 1px solid var(--line);
+.inspector-scroll .model-choice[open] .card-status {display:none}
+.inspector-scroll .model-choice .card-status {
+  overflow:hidden;
+  text-overflow:ellipsis;
+  white-space:nowrap;
+  min-width:0;
 }
-.inspector-scroll .physics-setup .physics-actions {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 6px;
-  padding: 8px 0 0;
-  border: 0;
-  margin: 0;
-}
-.inspector-scroll .physics-setup .physics-actions:first-child { padding-top: 0; }
-.inspector-scroll .physics-actions + .engineering-choice { padding-top: 10px; }
-.physics-setup .physics-actions > [role="group"],
-.physics-setup .physics-actions > .choose-physics:only-of-type { grid-column: 1 / -1; }
-.inspector-scroll .physics-setup .engineering-choice {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  justify-items: stretch;
-  gap: 7px;
-  margin: 0;
-  font-size: 13px;
-  font-weight: 600;
-}
-.inspector-scroll .physics-setup .engineering-choice select,
+.inspector-scroll .model-choice select,
 .work3 .v-left select[aria-label="Convergence quantity"],
 .work3 .v-left select[aria-label="3D physics"] {
   max-width: none;

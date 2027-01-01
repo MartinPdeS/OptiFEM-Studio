@@ -75,7 +75,7 @@ export function machineModel(analysis?: Analysis) {
 
 export function analysisSteps(analysis?: Analysis) {
   const spec = analysis && analyses[analysis.kind];
-  if (!spec || !("steps" in spec)) return [];
+  if (!spec) return [];
   return spec.steps.map(step => {
     const title = step === "Shaft dynamics" && analysis?.options.prescribeSpeed ? "Fixed speed" : step;
     const [icon, method, equation] = catalog.components[title as keyof typeof catalog.components];

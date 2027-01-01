@@ -1,66 +1,59 @@
 #root .studio-body {flex-direction:column}
 #root .studio-navigation {
   flex:0 0 48px;display:flex;flex-direction:row;align-items:center;width:100%;height:48px;
-  min-height:0;padding:0 12px;gap:4px;background:var(--panel);border:0;border-bottom:1px solid var(--line);
+  min-height:0;padding:0 12px;gap:3px;background:var(--panel);border:0;border-bottom:1px solid var(--line);
   overflow-x:auto;scrollbar-width:thin;
 }
 #root .studio-navigation .studio-navigation-actions {
   flex-direction:row;align-items:center;gap:2px;flex:none;width:auto;margin:0;padding:0;border:0;
+}
+#root .studio-navigation-actions::before {
+  content:"";height:20px;width:1px;background:var(--line);margin:0 7px;
 }
 #root .studio-navigation > button,
 #root .studio-navigation .studio-navigation-actions>button {
   flex:none;width:auto;gap:8px;font-size:12.5px;min-width:32px;min-height:32px;height:32px;padding:0 9px;white-space:nowrap;justify-content:center;
 }
 #root .studio-navigation>button[aria-label="Model tree"] {margin-left:auto}
-#root .studio-navigation>button:is([data-view=design],[data-view=physics],[data-view=study],[data-view=result]){
-  font-size:14px;font-weight:550;height:42px;padding:0 14px;gap:9px;
+#root .studio-navigation>button:is([data-view=design],[data-view=materials],[data-view=physics],[data-view=mesh],[data-view=study],[data-view=result]) {
+  font-size:13px;font-weight:550;height:34px;padding:0 12px;border-radius:7px;
 }
-#root .studio-navigation>button:is([data-view=design],[data-view=physics],[data-view=study],[data-view=result]) svg {display:none}
-#root .studio-navigation>button[data-view=design]::before {content:"1"}
-#root .studio-navigation>button[data-view=physics]::before {content:"2"}
-#root .studio-navigation>button[data-view=study]::before {content:"3"}
-#root .studio-navigation>button[data-view=result]::before {content:"4"}
-#root .studio-navigation>button[data-view]::before {
-  border:1px solid currentColor;opacity:.8;border-radius:5px;font:11px/17px system-ui;width:18px;
+#root .studio-navigation>button[aria-pressed=true] {
+  color:var(--accent);background:var(--tint);box-shadow:none;
+  border-color:color-mix(in srgb,var(--accent) 25%,transparent);
 }
-#root .studio-navigation>button:is([data-view=mesh],[data-view=materials]) {margin:0 5px 0 -7px;padding:0 6px}
-#root .studio-navigation>button:is([data-view=mesh],[data-view=materials]) span {display:none}
-#root .studio-navigation>button:is([data-view=mesh],[data-view=materials]) svg {width:15px;height:15px}
-#root .studio-navigation>button[data-view][aria-pressed=true],
-#root .studio-navigation:has(>[data-view=materials][aria-pressed=true])>[data-view=design],
-#root .studio-navigation:has(>[data-view=mesh][aria-pressed=true])>[data-view=study] {
-  color:var(--accent);background:var(--tint);box-shadow:inset 0 -2px var(--accent);
-}
-#root .workspace-sections {display:flex;flex:none;gap:3px;background:var(--area);border-radius:7px;margin:10px 14px 5px;padding:3px}
+#root .studio-navigation>button[aria-pressed=true] svg {color:inherit}
+#root .workspace-sections {display:flex;flex:none;gap:3px;background:var(--area);border-radius:7px;padding:3px}
 #root .workspace-sections button {flex:1;padding:7px;background:transparent;color:var(--mute);border:0;font:500 13px system-ui;border-radius:5px}
 #root .workspace-sections button:hover {background:var(--raised)}
-#root .workspace-sections button[aria-pressed=true] {background:var(--tint);color:var(--accent)}
-@media(max-width:1300px){
-  #root .studio-navigation .studio-navigation-actions>button span,
+@media(max-width:1439px){
+  #root .studio-navigation .studio-navigation-actions>button span {display:none}
+}
+@media(max-width:1200px){
   #root .studio-navigation>button:is([data-view=verification],[data-view=create-study],[aria-label="Model tree"]) span {display:none}
+}
+@media(max-width:1100px){
+  #root .studio-navigation>button[data-view] {padding-inline:7px;gap:5px}
 }
 .studio-compact #root .studio-navigation {height:38px;flex-basis:38px;padding:0 6px}
 .studio-compact #root .studio-navigation>button[data-view] {height:32px;margin:0;padding:0 6px}
-.studio-compact #root .studio-navigation>button[data-view]::before {display:none}
-.studio-compact #root .studio-navigation>button[data-view] svg.icon {display:block}
-#root .selected-fields>div {min-width:0;gap:4px;padding-block:3px}
-#root .selected-fields .calculation {margin:0;padding:0;min-width:0;flex:1;background:var(--area);border:1px solid var(--line);border-radius:7px;overflow-wrap:anywhere}
-#root .calculation>summary {display:flex;align-items:center;text-align:left;gap:9px;margin:0;padding:8px 10px;cursor:pointer;color:var(--ink);font-size:13px;font-weight:520;line-height:1.45}
+#root .selected-fields>div {min-width:0;gap:4px;padding:0;border-bottom:1px solid var(--line)}
+#root .selected-fields .calculation {margin:0;padding:0;min-width:0;flex:1;background:transparent;border:0;overflow-wrap:anywhere}
+#root .calculation>summary {display:flex;align-items:center;text-align:left;gap:9px;margin:0;padding:9px 3px;cursor:pointer;color:var(--ink);font-size:13px;font-weight:520;line-height:1.45}
 #root .calculation>summary:hover {background:var(--raised)}
 #root .calculation>summary>span {min-width:0}
 #root .calculation>summary small {display:block;font:12px/1.5 system-ui;color:var(--mute)}
 #root .calculation>summary::after {content:"›";margin-left:auto;color:var(--mute)}
 #root .calculation[open]>summary::after {transform:rotate(90deg)}
-#root .calculation-formula {padding:8px 12px;border-top:1px solid var(--line);font-size:14px;color:var(--accent)}
+#root .calculation-formula {padding:8px 12px;margin-bottom:8px;background:var(--area);border-radius:5px;font-size:14px;color:var(--accent)}
 #root .physics-shortcuts {position:sticky;top:0;background:var(--panel);z-index:3;padding:8px 14px}
-#root .physics-shortcuts .workspace-sections {margin:0}
 #root .physics-shortcuts button[aria-expanded=true] {background:var(--tint);color:var(--accent)}
 #root .load-list {display:grid;max-height:30vh;overflow:auto;gap:4px;margin-top:8px}
 #root .load-list button {display:grid;gap:4px;text-align:left;background:var(--area);padding:10px;font-size:13px;color:var(--ink);height:auto}
 #root .load-list button:hover {background:var(--raised);color:var(--accent)}
 #root .load-list small {color:var(--mute);font-size:12px}
 #root .engineering-inputs {scroll-margin-top:65px}
-#root .solve-sequence {font-size:13px;margin:12px 0;padding:10px 0;border-block:1px solid var(--line);overflow-wrap:anywhere}
+#root .solve-sequence {font-size:13px;margin:0;padding:9px 0;border-top:1px solid var(--line);overflow-wrap:anywhere}
 #root .solve-sequence summary {cursor:pointer;font-weight:550}
 #root .solve-sequence ol {padding-left:23px;margin:10px 0}
 #root .solve-sequence li {padding:4px 0}

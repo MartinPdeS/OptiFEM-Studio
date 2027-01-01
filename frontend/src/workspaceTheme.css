@@ -218,10 +218,9 @@
 #root .studio-inspector .material-regions button[draggable=true] {cursor:grab}
 #root .studio-inspector .material-regions button[draggable=true]:active {cursor:grabbing}
 .drag-material-hint {display:block;font-size:11.5px;line-height:1.45;color:var(--mute);padding-block:5px}
-#root .study-overview {padding:12px var(--gutter);border-bottom:var(--divider);font-size:12px}
+#root .study-overview {padding:0;border:0;font-size:12px}
 .study-overview small {display:block;color:var(--mute);line-height:1.45;font-size:11.5px;overflow-wrap:anywhere}
-.accuracy-plan {margin-bottom:10px;padding-bottom:12px;border-bottom:var(--divider)}
-.accuracy-plan strong {font-size:13px;font-weight:600}
+.solver-plan .card-status [data-warning=true] {color:var(--accent)}
 .accuracy-plan [role=group] {
   margin:10px 0 7px;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:2px;
   background:var(--area);border:var(--divider);padding:3px;border-radius:8px;
@@ -238,9 +237,14 @@
 }
 #root .overview-link>:last-child {margin-left:auto;color:var(--mute)}
 #root .studio-inspector .overview-link:hover {color:var(--accent)}
-#root .studio-inspector .study-status {display:flex;align-items:center;gap:7px;margin-top:7px;padding-top:10px;border-top:var(--divider);border-radius:0}
-.study-status>svg:first-child {color:#41ae95}
-#root .studio-inspector .study-status[data-warning=true] svg:first-child {color:var(--accent)}
+#root .studio-inspector .study-status {
+  display:flex;align-items:flex-start;gap:7px;padding:8px;margin-bottom:6px;border-radius:6px;
+  color:var(--accent);background:var(--tint);font-size:12px;line-height:1.45;overflow-wrap:anywhere;
+}
+.study-status svg {flex:none;margin-top:1px}
+#root .studio-inspector .study-overview .overview-link {justify-content:flex-start;color:var(--mute)}
+#root .studio-inspector .study-overview .overview-link:hover {color:var(--accent)}
+#root .study-overview .overview-link svg {margin:0;width:14px;height:14px}
 #root .studio-inspector .result-overview .field-readout {padding:0 0 10px;border:0}
 #root .studio-inspector .result-overview .field-summary {padding:0;margin:0}
 #root .studio-inspector .result-overview .metric {padding:3px 0}
@@ -291,9 +295,6 @@
   box-shadow:inset 2px 0 var(--accent);background:var(--tint);
 }
 
-.solver-heading {display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin-bottom:10px;font-size:13px}
-.solver-heading strong {flex:none;font-weight:600}
-.solver-heading span {text-align:right;color:var(--mute);font-size:11.5px;overflow-wrap:anywhere}
 .solver-budget {margin-bottom:8px}
 .solver-budget progress {width:100%;height:6px;accent-color:var(--accent)}
 .solver-budget[data-warning=true] small {color:var(--accent)}

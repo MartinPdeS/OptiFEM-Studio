@@ -31,7 +31,7 @@
 }
 .work3 .v-left > .physics-sections {margin: 0 0 12px}
 .work3 .v-left > .group:first-child {border-top: 0; padding-top: 0}
-:is(.work2 .model2, .work3 .v-left) label.check {
+:is(.work2 .model2, .work3 .v-left, .verification-workspace) label.check {
   display: flex;
   flex-direction: row-reverse;
   justify-content: space-between;
@@ -40,11 +40,11 @@
   min-height: 34px;
   cursor: pointer;
 }
-:is(.work2 .model2, .work3 .v-left) label.check > span {
+:is(.work2 .model2, .work3 .v-left, .verification-workspace) label.check > span {
   width: auto;
   text-align: left;
 }
-:is(.work2 .model2, .work3 .v-left) label.check input[type=checkbox] {
+:is(.work2 .model2, .work3 .v-left, .verification-workspace) label.check input[type=checkbox] {
   order: 0;
   appearance: none;
   width: 30px;
@@ -57,12 +57,12 @@
   background: radial-gradient(circle at 8px center, var(--mute) 5px, transparent 6px) var(--area);
   cursor: pointer;
 }
-:is(.work2 .model2, .work3 .v-left) label.check input:checked {
+:is(.work2 .model2, .work3 .v-left, .verification-workspace) label.check input:checked {
   background: radial-gradient(circle at calc(100% - 8px) center, var(--base) 5px, transparent 6px) var(--accent);
   border-color: var(--accent);
 }
 @media (forced-colors: active) {
-  :is(.work2 .model2, .work3 .v-left) label.check input[type=checkbox] {appearance: auto}
+  :is(.work2 .model2, .work3 .v-left, .verification-workspace) label.check input[type=checkbox] {appearance: auto}
 }
 :is(.work2 .model2, .work3 .v-left) :is(.number > div, select):focus-within {
   border-color: var(--accent);

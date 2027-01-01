@@ -1,5 +1,5 @@
 import { SelectionSummary } from "./StudioControls";
-import { modeLabel, workspaces } from "./modeLabel";
+import { modeLabel } from "./modeLabel";
 import { bindInspectorResize, InspectorToggle } from "../vendor/scientific-studio/components";
 import { focusSetting } from "./diagnostics";
 import { ChevronRight, Plus } from "lucide-react";
@@ -23,17 +23,18 @@ export function LocalRefinement({items, selected, select, children}: {
   const compact = useContext(Dock)?.compact;
   const [choosing, choose] = useState(false);
   if (!items.length || (compact && !items[selected])) return null;
+  const help = items[selected] ? "Choose another region to refine." : "Select a region in the model";
   return <MeshSlot>
     {!compact && <>
-      <div className="mesh-section-title">Local refinement
-        <button type="button" aria-label="Choose a region" aria-expanded={choosing}
+      <div className="mesh-section-title" data-help={help}>Local refinement
+        <button type="button" aria-label="Choose a region" aria-expanded={choosing} data-help={help}
           onClick={()=>choose(!choosing)}><Plus size={16}/></button>
       </div>
-      {choosing ? <select aria-label="Refinement region" data-native="true" value={selected}
+      {choosing && <select aria-label="Refinement region" data-native="true" value={selected} data-help={help}
         onChange={event=>{select(Number(event.target.value));choose(false)}}>
         <option value={-1}>Select a region</option>
         {items.map((item,i)=><option value={i} key={i}>{item.name}</option>)}
-      </select> : !items[selected] && <small>Select a region in the model</small>}
+      </select>}
     </>}
     {children}
   </MeshSlot>;
@@ -55,14 +56,12 @@ export function usePanelState(dimension:string, mode:string) {
   return [open,change] as const;
 }
 
-export function StudioInspector({navigate,panel,mode,open,toggle,children,count,limit,ratios,ram,limitReason,busy,left=false,meshHint,selection}:{
-  navigate:(mode:"Geometry"|"Materials"|"Mesh"|"Study")=>void;
+export function StudioInspector({panel,mode,open,toggle,children,count,limit,ratios,ram,limitReason,busy,left=false,meshHint,selection}:{
   panel:string;mode:string;open:boolean;toggle:()=>void;children:ReactNode;
   selection?:ReactNode;meshHint?:string;count?:number;limit?:number;ratios?:readonly number[];ram?:number;limitReason?:string;busy:boolean;left?:boolean;
 }) {
   const widthKey="studio.inspector."+panel+".width";
   const mesh=mode==="Mesh";
-  const workspace=workspaces.find(item=>item.editors.some(name=>name===mode));
   const [presets,setPresets]=useState<HTMLDivElement|null>(null);
   const [local,setLocal]=useState<HTMLDivElement|null>(null);
   const poor=useMemo(()=>mesh ? ratios?.reduce((total,q)=>total+Number(q<studyLimits.poorQuality),0) : undefined,[mesh,ratios]);
@@ -81,11 +80,7 @@ export function StudioInspector({navigate,panel,mode,open,toggle,children,count,
   return <Dock.Provider value={{presets,local,busy,compact:mesh&&!open}}>
     <div className="studio-inspector" data-left={left} ref={box} data-mode={mode} hidden={!open}>
       {open&&control}
-      {mode!=="Results" && <SelectionSummary title={workspace?.title??modeLabel(mode)} selection={selection}/>}
-      {workspace?.editors.length===2&&<div className="workspace-sections" role="group" aria-label={workspace.title+" tools"}>
-        {workspace.editors.map(name=><button type="button" key={name} aria-pressed={name===mode}
-          onClick={()=>{if(mode!==name)navigate(name)}}>{modeLabel(name)}</button>)}
-      </div>}
+      {mode!=="Results" && <SelectionSummary title={modeLabel(mode)} selection={selection}/>}
       {mesh && <div className="mesh-main">
         <div className="mesh-primary" ref={open ? setPresets : undefined}/>
         <div className="mesh-context" ref={open ? setLocal : undefined}/>

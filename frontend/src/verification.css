@@ -147,7 +147,5 @@ body .quality-card button.verify-more{color:var(--mute)}
 .verify-chart circle[role=button] {cursor:pointer}
 .verify-chart circle[role=button]:is(:focus,:hover) {stroke:var(--ink);stroke-width:3px;r:7px}
 #root .verify-table td button {padding:0;color:var(--accent);background:none;border:0;text-align:left}
-.verify-repair { display:flex; align-items:center; gap:8px; font-size:var(--small, 12px); line-height:1.4; cursor:pointer; }
-.verify-repair input { width:15px; flex:none; accent-color:var(--accent); }
 .verify-chart line, .verify-chart text { pointer-events:none; }
 .verify-chart circle[role=button] { pointer-events:bounding-box; }

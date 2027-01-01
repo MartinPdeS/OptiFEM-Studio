@@ -62,8 +62,8 @@ body .inspector-scroll .inspector-card .region-editor select {max-width:100%}
   border:none;
 }
 .inspector-scroll .selected-fields > div button:hover {color:var(--ink);background:var(--area)}
-body .inspector-scroll .inspector-card .selected-fields + .physics-actions {
-  grid-template-columns:repeat(2,minmax(0,1fr));
+body .inspector-scroll .inspector-card :is(.selected-fields,.governing) + .physics-actions {
+  grid-template-columns:minmax(0,1fr);
   gap:6px;
   padding-top:8px;
 }

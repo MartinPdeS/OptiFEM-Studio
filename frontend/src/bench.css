@@ -181,8 +181,12 @@
   color: var(--accent);
   background: var(--raised);
 }
-.work3 .refinement button:disabled {
-  opacity: 0.35;
+#root .refinement-steps button:disabled {
+  color: var(--mute);
+  background: transparent;
+  opacity: .48;
+  cursor: not-allowed;
+  pointer-events: auto;
 }
 .work3 .refinement button:hover:not(:disabled) {
   background: var(--tint);
