@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.47.0] - 2027-01-01
+
 - Inspect fitted supports in blue and loads in orange. Reveal hidden faces from the Physics inspector and follow leader lines to the assigned mesh.
 - Fit the charging coupler mesh to its support rim and winding. Recompute the saved displacements and mesh comparisons.
 - Build motor and turbine studies from a blank volume and explore six new engineering assemblies with equivalent loads and editable studies.
@@ -586,7 +588,8 @@
 - Extract the browser workspace and local server from OptiFEM v0.12.0.
 - Add an independent launcher, application wheel and end-to-end checks.
 
-[Unreleased]: https://github.com/MartinPdeS/OptiFEM-Studio/compare/v0.46.0...HEAD
+[Unreleased]: https://github.com/MartinPdeS/OptiFEM-Studio/compare/v0.47.0...HEAD
+[0.47.0]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.47.0
 [0.46.0]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.46.0
 [0.45.3]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.45.3
 [0.45.2]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.45.2
