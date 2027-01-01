@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.48.1] - 2027-01-01
+
 - Start projects from a redesigned home page with a triangular mesh illustration, larger launch cards and a layout that fits narrow screens.
 - Browse examples with a wider physics sidebar and open gallery links directly at the selected collection.
 
@@ -598,7 +600,8 @@
 - Extract the browser workspace and local server from OptiFEM v0.12.0.
 - Add an independent launcher, application wheel and end-to-end checks.
 
-[Unreleased]: https://github.com/MartinPdeS/OptiFEM-Studio/compare/v0.48.0...HEAD
+[Unreleased]: https://github.com/MartinPdeS/OptiFEM-Studio/compare/v0.48.1...HEAD
+[0.48.1]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.48.1
 [0.48.0]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.48.0
 [0.47.0]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.47.0
 [0.46.0]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.46.0
