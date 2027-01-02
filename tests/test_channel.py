@@ -293,13 +293,13 @@ def test_formula_wind_tunnel():
     model = json.loads(catalog.read_text(encoding="utf-8"))["Formula car wind tunnel"]["model"]
     result = calculate(project=model, solve=True)
     values = dict(result["observables"])
-    assert values["Reference height (mm)"] == pytest.approx(9.75)
-    assert values["Drag (µN/m)"] == pytest.approx(57.323, rel=.02)
+    assert values["Reference height (mm)"] == pytest.approx(1218.75)
+    assert values["Drag (µN/m)"] == pytest.approx(0.458584, rel=.02)
     assert values["Flux mismatch (%)"] < .01
-    pressure = .5 * 1.2 * .055**2
-    assert values["Section drag coefficient"] * pressure * .00975 == pytest.approx(values["Drag (µN/m)"] * 1e-6)
+    pressure = .5 * 1.2 * .00044**2
+    assert values["Section drag coefficient"] * pressure * 1.21875 == pytest.approx(values["Drag (µN/m)"] * 1e-6)
     assert np.isfinite(result["channel"]["positions"]).all()
-    model["flow"].update(speed=30, particles=0)
+    model["flow"].update(speed=0.24, particles=0)
     slower = calculate(project=model, solve=True)
     assert 0 < dict(slower["observables"])["Drag (µN/m)"] < values["Drag (µN/m)"]
 

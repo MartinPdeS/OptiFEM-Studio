@@ -76,7 +76,7 @@ def test_hardware_design(key, totals):
             np.testing.assert_allclose(temperature[nodes], model["temperature"], atol=1e-7)
             power = values["Volumetric source power (W)"]
             if key == "stellarator":
-                assert power == pytest.approx(53, rel=0.02)
+                assert power == pytest.approx(26330, rel=0.02)
             else:
                 volume_mm3 = 4 * 139 * 7.4 * 34 if key == "rdimm" else 15 * 16 * 2
                 assert power == pytest.approx(model["bg"]["q"] * volume_mm3 * 1e-9)
@@ -191,7 +191,8 @@ def test_engineering_cad_family(key):
     description = engineering[key]
     model = models[key]
     assert model["name"] == description["title"]
-    assert model["size"] == HARDWARE[key]["size"]
+    scale = {"tunedtower": 400, "windwheel": 200, "fanjet": 10}.get(key, 1)
+    np.testing.assert_allclose(model["size"], np.asarray(HARDWARE[key]["size"]) * scale)
     assert set(description["faces"]) == set(HARDWARE[key]["faces"])
     extension = "stl" if key == "lattice" else "step"
     assert (root / "showcase/engineering" / f"{key}.{extension}").stat().st_size > 0

@@ -15,7 +15,7 @@ jobs:
           bddde81b01add6651a3169b550df6feda36a9f65d103ae177c5b6956ebdca8a1  LICENSE
           81ee7204da88f9cb786806e093a9de56a8e037423d446c22a1353b5847851fc2  LICENSE-MIT.txt
           c52f8633ccc687e8bb729a87914f19d7d65cc478cbb2663272e390202d0eff24  LICENSING.md
-          5ea1203fbf3732aa08b983a65ecae7594345165d1979b51a176f8bbb152ea588  .github/workflows/deploy_release.yml
+          189a1dc8274fb601e5e765bf7cd408696fd4b2f8bfcaa433c5e58847974d91c6  .github/workflows/deploy_release.yml
           SUMS
           python3 - <<'PY'
           import tomllib

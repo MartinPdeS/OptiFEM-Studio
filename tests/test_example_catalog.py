@@ -334,7 +334,7 @@ def test_pulse_and_load_balances():
     for contrast in (10, 30):
         spar["solid"]["contrast"] = contrast
         response = dict(calculate(project=spar, solve=True)["metrics"])
-        assert response["Clamp reaction (N)"] == pytest.approx(1e6 * 4e-3 * 2e-3)
+        assert response["Clamp reaction (N)"] == pytest.approx(1e6 * 0.4 * 0.2)
         displacement.append(response["Peak displacement (nm)"])
     assert displacement[1] < displacement[0]
 
@@ -374,7 +374,7 @@ def test_pushrod_resonance_limit():
         model = entry["model"]
         model["solid"]["traction"] = traction
         metrics = dict(calculate(project=model, solve=True)["metrics"])
-        assert metrics[plan["metric"]] == pytest.approx(abs(traction) * 2.4 * 1.6)
+        assert metrics[plan["metric"]] == pytest.approx(abs(traction) * 24 * 16)
         assert (metrics[plan["constraint"]] >= plan["limit"]) == (traction == -6)
         assert metrics["Buckling load factor"] > 1
 

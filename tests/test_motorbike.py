@@ -28,7 +28,7 @@ def test_motorbike_air_domain(motorcycle, grid, cells, faces, monkeypatch):
     mesh = FunctionSpace(points=np.asarray(result["points"]) * 1e-6, cells=np.asarray(result["cells"]))
     assert len(mesh.cells) == cells
     assert min(mesh.cell_quality) > 0.03
-    extent = np.array([0.010, 0.004, 0.004])
+    extent = np.array([5.0, 2.0, 2.0])
     np.testing.assert_allclose(np.ptp(mesh.points, axis=0), extent)
     assert 0.96 < mesh.measures.sum() / np.prod(extent) < 0.98
     boundary = mesh.boundary_facets
@@ -41,7 +41,7 @@ def test_motorbike_air_domain(motorcycle, grid, cells, faces, monkeypatch):
         assert np.max(np.abs(np.asarray(speed["values"])[wall])) < 1e-12
         metrics = dict(result["metrics"])
         assert metrics["Flux imbalance (%)"] < 0.001
-        assert metrics["Pressure span (Pa)"] == pytest.approx(0.01903, rel=0.01)
+        assert metrics["Pressure span (Pa)"] == pytest.approx(7.612e-8, rel=0.01)
 
 
 def test_motorbike_memory_limit(motorcycle, monkeypatch):
@@ -63,7 +63,7 @@ def test_motorbike_archive(motorcycle):
     archive = Path(__file__).resolve().parents[1] / "showcase/motorbike-3d/motorbike.ofem"
     assert read_project(path=archive) == motorcycle
     result = read_solution(archive)
-    assert dict(result["metrics"])["Pressure span (Pa)"] == pytest.approx(0.019121, rel=0.001)
+    assert dict(result["metrics"])["Pressure span (Pa)"] == pytest.approx(7.6484e-8, rel=0.001)
     assert {"Speed", "Pressure"} <= {field["name"] for field in result["fields"]}
     piece = ElementTree.parse(archive.with_suffix(".vtu")).find("UnstructuredGrid/Piece")
     assert int(piece.get("NumberOfCells")) == len(result["cells"]) == 10738

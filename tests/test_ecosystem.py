@@ -3,11 +3,15 @@
 import json
 import os
 from pathlib import Path
+import runpy
 import shutil
 import subprocess
 import sys
 
-from tools.ecosystem import inspect_sources, inventory
+# Load the checkout tool without putting the source package ahead of the installed wheel.
+audit = runpy.run_path(str(Path(__file__).resolve().parents[1] / "tools/ecosystem.py"))
+inspect_sources = audit["inspect_sources"]
+inventory = audit["inventory"]
 
 
 def test_engine_references(tmp_path):
