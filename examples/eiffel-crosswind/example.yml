@@ -1,15 +1,14 @@
 name: Eiffel Tower crosswind
 category: Fluid flow
-description: Wind tunnel · Trace the flow through the Paris landmark’s arch and around
-  its stepped silhouette. Low-speed 2D air flow with fixed walls.
+description: "Wind tunnel · Trace the flow through the Paris landmark’s arch and around its stepped silhouette. Low-speed 2D air flow with fixed walls. Estimated outline · 126.7 × 330 m. Inlet speed preserves the original low Reynolds number."
 kind: section
 thumbnail: thumbnail.webp
 thumbnail_caption: Speed
 model:
   project_format_version: 2
   name: Eiffel Tower crosswind
-  width_micrometers: 18000
-  height_micrometers: 15200
+  width_micrometers: 530357142.857143
+  height_micrometers: 447857142.857143
   background_material:
     refractive_index: 1.44
     thermal_conductivity: 1.4
@@ -22,10 +21,10 @@ model:
   - name: West pier
     kind: polygon
     operation: layer
-    center_x_micrometers: -2625
-    center_y_micrometers: -4700
-    width_micrometers: 2050
-    height_micrometers: 1600
+    center_x_micrometers: -77343750
+    center_y_micrometers: -138482142.857143
+    width_micrometers: 60401785.7142857
+    height_micrometers: 47142857.1428571
     points:
     - - 0.5
       - 0.1874999999999999
@@ -48,10 +47,10 @@ model:
   - name: West trestle
     kind: polygon
     operation: layer
-    center_x_micrometers: -2125
-    center_y_micrometers: -2800
-    width_micrometers: 1050
-    height_micrometers: 1600
+    center_x_micrometers: -62611607.1428571
+    center_y_micrometers: -82500000
+    width_micrometers: 30937500
+    height_micrometers: 47142857.1428571
     points:
     - - -0.1095238095238097
       - 0.4999999999999999
@@ -72,10 +71,10 @@ model:
   - name: West foot
     kind: rectangle
     operation: layer
-    center_x_micrometers: -3300
-    center_y_micrometers: -5500
-    width_micrometers: 900
-    height_micrometers: 200
+    center_x_micrometers: -97232142.8571429
+    center_y_micrometers: -162053571.428571
+    width_micrometers: 26517857.1428571
+    height_micrometers: 5892857.14285714
     points: []
     material:
       refractive_index: 3.48
@@ -88,10 +87,10 @@ model:
   - name: East pier
     kind: polygon
     operation: layer
-    center_x_micrometers: -575
-    center_y_micrometers: -4700
-    width_micrometers: 2050
-    height_micrometers: 1600
+    center_x_micrometers: -16941964.2857143
+    center_y_micrometers: -138482142.857143
+    width_micrometers: 60401785.7142857
+    height_micrometers: 47142857.1428571
     points:
     - - -0.5
       - 0.5000000000000001
@@ -114,10 +113,10 @@ model:
   - name: East trestle
     kind: polygon
     operation: layer
-    center_x_micrometers: -1075
-    center_y_micrometers: -2800
-    width_micrometers: 1050
-    height_micrometers: 1600
+    center_x_micrometers: -31674107.1428571
+    center_y_micrometers: -82500000
+    width_micrometers: 30937500
+    height_micrometers: 47142857.1428571
     points:
     - - 0.10952380952380962
       - 0.4999999999999999
@@ -138,10 +137,10 @@ model:
   - name: East foot
     kind: rectangle
     operation: layer
-    center_x_micrometers: 99
-    center_y_micrometers: -5500
-    width_micrometers: 900
-    height_micrometers: 200
+    center_x_micrometers: 2916964.28571429
+    center_y_micrometers: -162053571.428571
+    width_micrometers: 26517857.1428571
+    height_micrometers: 5892857.14285714
     points: []
     material:
       refractive_index: 3.48
@@ -154,10 +153,10 @@ model:
   - name: Lower gallery
     kind: rectangle
     operation: layer
-    center_x_micrometers: -1600
-    center_y_micrometers: -3800
-    width_micrometers: 2600
-    height_micrometers: 400
+    center_x_micrometers: -47142857.1428571
+    center_y_micrometers: -111964285.714286
+    width_micrometers: 76607142.8571429
+    height_micrometers: 11785714.2857143
     points: []
     material:
       refractive_index: 3.48
@@ -170,10 +169,10 @@ model:
   - name: Second gallery
     kind: rectangle
     operation: layer
-    center_x_micrometers: -1600
-    center_y_micrometers: -2000
-    width_micrometers: 1400
-    height_micrometers: 200
+    center_x_micrometers: -47142857.1428571
+    center_y_micrometers: -58928571.4285714
+    width_micrometers: 41250000
+    height_micrometers: 5892857.14285714
     points: []
     material:
       refractive_index: 3.48
@@ -186,10 +185,10 @@ model:
   - name: Iron spire
     kind: polygon
     operation: layer
-    center_x_micrometers: -1600
-    center_y_micrometers: -750
-    width_micrometers: 1100
-    height_micrometers: 2500
+    center_x_micrometers: -47142857.1428571
+    center_y_micrometers: -22098214.2857143
+    width_micrometers: 32410714.2857143
+    height_micrometers: 73660714.2857143
     points:
     - - -0.5000000000000001
       - -0.5
@@ -210,10 +209,10 @@ model:
   - name: Upper shaft
     kind: polygon
     operation: layer
-    center_x_micrometers: -1600
-    center_y_micrometers: 2250
-    width_micrometers: 600
-    height_micrometers: 3500
+    center_x_micrometers: -47142857.1428571
+    center_y_micrometers: 66294642.8571429
+    width_micrometers: 17678571.4285714
+    height_micrometers: 103125000
     points:
     - - -0.5
       - -0.5
@@ -234,10 +233,10 @@ model:
   - name: Observation deck
     kind: rectangle
     operation: layer
-    center_x_micrometers: -1600
-    center_y_micrometers: 4200
-    width_micrometers: 600
-    height_micrometers: 400
+    center_x_micrometers: -47142857.1428571
+    center_y_micrometers: 123750000
+    width_micrometers: 17678571.4285714
+    height_micrometers: 11785714.2857143
     points: []
     material:
       refractive_index: 3.48
@@ -250,10 +249,10 @@ model:
   - name: Beacon
     kind: rectangle
     operation: layer
-    center_x_micrometers: -1600
-    center_y_micrometers: 4500
-    width_micrometers: 300
-    height_micrometers: 200
+    center_x_micrometers: -47142857.1428571
+    center_y_micrometers: 132589285.714286
+    width_micrometers: 8839285.71428571
+    height_micrometers: 5892857.14285714
     points: []
     material:
       refractive_index: 3.48
@@ -266,10 +265,10 @@ model:
   - name: Antenna
     kind: rectangle
     operation: layer
-    center_x_micrometers: -1600
-    center_y_micrometers: 5100
-    width_micrometers: 100
-    height_micrometers: 1000
+    center_x_micrometers: -47142857.1428571
+    center_y_micrometers: 150267857.142857
+    width_micrometers: 2946428.57142857
+    height_micrometers: 29464285.7142857
     points: []
     material:
       refractive_index: 3.48
@@ -348,14 +347,14 @@ model:
     brownian: false
     release: 0
     detector: 75
-    speed: 40
+    speed: 0.00135757575757576
     density: 1.2
     viscosity: 0.0182
     particles: 35
     spread: 90
     offset: 0
     steps: 0
-    duration: 5600
+    duration: 4861607142857.14
     transport: none
     diffusivity: 0.143
     inlet: 295
@@ -381,8 +380,8 @@ validation:
     expected: 0
     tolerance: 0.01
   - name: Drag (µN/m)
-    expected: 385.0459801
-    tolerance: 3.85046
+    expected: 0.0130682272033939
+    tolerance: 0.000130682278787879
 studies:
 - id: eiffel-crosswind-drag
   hint: Compare the jet under the arch with the wake behind the tapered spire. The
@@ -395,8 +394,8 @@ studies:
     method: Sweep
     axes:
     - key: Inlet speed
-      low: 15
-      high: 50
+      low: 0.000509090909090909
+      high: 0.0016969696969697
       count: 8
       spacing: Linear
     metric: Drag (µN/m)
@@ -446,13 +445,13 @@ studies:
 mesh_reference:
 - resolution: 36
   triangles: 4312
-  drag: 400.1589728
-  lift: -9.0237058
+  drag: 0.0135811530162424
+  lift: -0.000306259105939394
 - resolution: 48
   triangles: 6692
-  drag: 385.0459801
-  lift: -8.8068561
+  drag: 0.0130682272033939
+  lift: -0.000298899358545455
 - resolution: 60
   triangles: 9042
-  drag: 382.6481696
-  lift: -8.9107917
+  drag: 0.0129868469682424
+  lift: -0.000302426869818182

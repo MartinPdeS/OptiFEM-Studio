@@ -17,7 +17,7 @@ def solve_channel(*, space, labels, config, result, progress):
     if type(focusing) is not bool:
         raise ValueError("Choose a valid inlet arrangement.")
     if not focusing:
-        speed = _number(value=config["speed"], low=0.001, high=200) * 1e-3
+        speed = _number(value=config["speed"], low=1e-8, high=200) * 1e-3
     density = _number(value=config["density"], low=1, high=30000)
     viscosity = _number(value=config["viscosity"], low=0.01, high=1000) * 1e-3
     count = config["particles"]
@@ -45,7 +45,7 @@ def solve_channel(*, space, labels, config, result, progress):
             raise ValueError("Reduce mesh resolution, depth intervals or startup steps for this channel.")
         domain = fem.extrude_channel(section=mesh, depth=depth, layers=layers, grading=1.25)
         mid = mesh.cells + len(mesh.points) * (layers // 2)
-    duration = _number(value=config["duration"], low=0.0001, high=1e7) * 1e-3
+    duration = _number(value=config["duration"], low=0.0001, high=1e14) * 1e-3
     transport = config["transport"]
     if transport not in ("none", "heat", "dye"):
         raise ValueError("Choose heat, dye or fluid alone.")

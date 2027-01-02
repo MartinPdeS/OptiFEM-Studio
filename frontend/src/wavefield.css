@@ -142,28 +142,17 @@ body :is(#viewport, .float-host) .studio-results-bar[data-wavefield] .plot-trigg
 .wave-plot:has(.optical-profile) .optical-scene {
   bottom: var(--probe-size);
 }
-dialog.far-dialog {
-  width: min(720px, 94vw);
-  padding: 16px;
-  background: var(--panel);
-  color: var(--ink);
-  border: 1px solid var(--line);
-  border-radius: 12px;
-}
-.far-dialog::backdrop {
-  background: #080e1a98;
-}
-.far-dialog .far-actions {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  flex-wrap: wrap;
-}
-.far-dialog .far-actions b {
-  margin-right: auto;
-}
-.far-dialog canvas {
-  display: block;
+.far-scene {position:relative;flex:1;min-height:0;display:grid;place-items:center;background:var(--stage)}
+.far-surface {position:absolute;inset:0}
+.far-surface canvas {display:block}
+.far-radius,.far-readout>div:not(.range-summary) {display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.far-radius {margin-bottom:12px}
+.far-readout,.far-cuts {display:grid;gap:10px;font-variant-numeric:tabular-nums}
+.far-readout small {color:var(--mute);line-height:1.5}
+.far-cuts p {text-align:center;margin:0}
+.result-display .view-choices button[aria-label="Far field"] {order:3}
+#root .result-inspector .result-display .view-choices[role=group]:has([aria-label="Far field"]) {
+  grid-template-columns:repeat(3,minmax(0,1fr))
 }
 
 .wave-tools {

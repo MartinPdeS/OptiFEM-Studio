@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { FieldChoices } from "./FieldPicker";
 import { Download, Pause, Play } from "lucide-react";
 import { download, type Point, type Project } from "../model";
 import type { Vec, Volume } from "../solid";
@@ -18,48 +19,6 @@ import {
 
 type Model = Project | Volume;
 type Snapshot = { project: Model; data: EMData };
-
-function Segments<T extends string>({
-  label,
-  values,
-  active,
-  choose,
-}: {
-  label: string;
-  values: readonly T[];
-  active: T;
-  choose: (v: T) => void;
-}) {
-  return (
-    <div className="em-segments" role="group" aria-label={label}>
-      {label === "Mode" && <small>Mode</small>}
-      {values.map((value) => (
-        <button
-          key={value}
-          aria-pressed={value === active}
-          onClick={() => choose(value)}
-          data-help={
-            label === "Component" && value === "Total"
-              ? "Vector magnitude across all three components."
-              : value === "Pol"
-              ? "Project onto the incident polarization axis."
-              : value === "S"
-                ? "Time-averaged power flux ½ Re(E × H*)."
-                : value === "Energy"
-                  ? "Cycle-averaged electromagnetic energy density for lossless, nondispersive media."
-                  : value === "Intensity"
-                    ? "Squared electric field magnitude, |E|²."
-                    : value === "Phase"
-                      ? "Complex argument in radians. A zero phasor is displayed at zero."
-                      : undefined
-          }
-        >
-          {label === "Component" && value === "Total" ? "Norm" : value}
-        </button>
-      ))}
-    </div>
-  );
-}
 
 function Ellipse({ row, probe }: { row: number[]; probe: boolean }) {
   const [x, y, , u, v] = row;
@@ -177,63 +136,76 @@ export function useEM(
           : cellAt(data, point as Point),
     [point, data, rows],
   );
+  const picker =
+    field && data && rows && summary ? (
+      <div className="em-columns">
+        <div>
+          {scattering && incident && (
+            <FieldChoices
+              label="Source"
+              active={incident[0].toUpperCase() + incident.slice(1)}
+              values={["Scattered", "Total", "Incident"]}
+              choose={(v) => {
+                select(data.fields.findIndex((f) => f.name === "|E " + v.toLowerCase() + "|"));
+              }}
+            />
+          )}
+          {mode > 0 && "phasors" in data && data.phasors && data.phasors.length > 1 && (
+            <FieldChoices
+              label="Mode"
+              values={data.phasors.map((_, i) => String(i + 1))}
+              active={String(mode)}
+              choose={(v) => {
+                select(data.fields.findIndex((f) => f.name === "Mode " + v + " · |E|²"));
+              }}
+            />
+          )}
+          <FieldChoices
+            label="Quantity"
+            active={quantity}
+            values={
+              magnetic
+                ? media
+                  ? ["E", "H", "S", "Intensity", "Energy"]
+                  : ["E", "H", "S", "Intensity"]
+                : ["E", "Intensity"]
+            }
+            choose={(q) =>
+              choose(
+                q === "E" || q === "H"
+                  ? { ...selection, quantity: q }
+                  : { ...initial, quantity: q, axis: q === "S" ? axis : "Total" },
+              )
+            }
+          />
+        </div>
+        <div>
+          {(quantity === "Intensity" || quantity === "Energy") && <div className="em-scalar">
+            <small>Scalar field</small>
+            {quantity === "Intensity" ? "Squared electric field magnitude, |E|²" : "Time-averaged energy per unit volume"}
+          </div>}
+          {quantity !== "Intensity" && quantity !== "Energy" && (
+            <FieldChoices
+              label="Component"
+              active={axis}
+              values={scattering ? ["Total", "x", "y", "z", "Pol"] : ["Total", "x", "y", "z"]}
+              choose={(v) => choose({ ...selection, axis: v, display: v === "Total" ? "Magnitude" : display })}
+            />
+          )}
+          {axis !== "Total" && quantity !== "S" && (
+            <FieldChoices
+              label="Representation"
+              active={display}
+              values={["Magnitude", "Real", "Imaginary", "Phase"]}
+              choose={(v) => choose({ ...selection, display: v })}
+            />
+          )}
+        </div>
+      </div>
+    ) : null;
   const panel =
     field && data && rows && summary ? (
       <div className="em-controls">
-        {scattering && incident && (
-          <Segments
-            label="Source"
-            active={incident[0].toUpperCase() + incident.slice(1)}
-            values={["Scattered", "Total", "Incident"]}
-            choose={(v) => {
-              select(data.fields.findIndex((f) => f.name === "|E " + v.toLowerCase() + "|"));
-            }}
-          />
-        )}
-        {mode > 0 && "phasors" in data && data.phasors && data.phasors.length > 1 && (
-          <Segments
-            label="Mode"
-            values={data.phasors.map((_, i) => String(i + 1))}
-            active={String(mode)}
-            choose={(v) => {
-              select(data.fields.findIndex((f) => f.name === "Mode " + v + " · |E|²"));
-            }}
-          />
-        )}
-        <Segments
-          label="Quantity"
-          active={quantity}
-          values={
-            magnetic
-              ? media
-                ? ["E", "H", "S", "Intensity", "Energy"]
-                : ["E", "H", "S", "Intensity"]
-              : ["E", "Intensity"]
-          }
-          choose={(q) =>
-            choose(
-              q === "E" || q === "H"
-                ? { ...selection, quantity: q }
-                : { ...initial, quantity: q, axis: q === "S" ? axis : "Total" },
-            )
-          }
-        />
-        {quantity !== "Intensity" && quantity !== "Energy" && (
-          <Segments
-            label="Component"
-            active={axis}
-            values={scattering ? ["Total", "x", "y", "z", "Pol"] : ["Total", "x", "y", "z"]}
-            choose={(v) => choose({ ...selection, axis: v, display: v === "Total" ? "Magnitude" : display })}
-          />
-        )}
-        {axis !== "Total" && quantity !== "S" && (
-          <Segments
-            label="Representation"
-            active={display}
-            values={["Magnitude", "Real", "Imaginary", "Phase"]}
-            choose={(v) => choose({ ...selection, display: v })}
-          />
-        )}
         {temporal && active && (
           <div className="em-play">
             <button aria-label={playing ? "Pause phase" : "Play phase"} onClick={() => play(!playing)}>
@@ -256,53 +228,55 @@ export function useEM(
             </button>
           </div>
         )}
-        <div className="em-label">
-          <span>{field.name}</span>
-          <small>{field.unit}</small>
-          <button
-            aria-label="Export selected field CSV"
-            data-help="Export this representation at every cell centroid in µm."
-            onClick={() => {
-              const values = field.cellValues ?? field.values;
-              const lines = data.cells.map((cell, i) =>
-                [
-                  i,
-                  data.labels[i],
-                  ...data.points[0].map(
-                    (_, d) => cell.reduce((sum, node) => sum + data.points[node][d], 0) / cell.length,
-                  ),
-                  values[i],
-                ].join(","),
-              );
-              download(
-                [
-                  "cell,region,x_um,y_um," + ("volumes" in data ? "z_um," : "") + field.name + " (" + field.unit + ")",
-                  ...lines,
-                ].join("\n"),
-                model.name + "-field.csv",
-              );
-            }}
-          >
-            <Download />
-          </button>
+        <div className="em-readout">
+          <div className="em-label">
+            <span>{field.name}</span>
+            <small>{field.unit}</small>
+            <button
+              aria-label="Export selected field CSV"
+              data-help="Export this representation at every cell centroid in µm."
+              onClick={() => {
+                const values = field.cellValues ?? field.values;
+                const lines = data.cells.map((cell, i) =>
+                  [
+                    i,
+                    data.labels[i],
+                    ...data.points[0].map(
+                      (_, d) => cell.reduce((sum, node) => sum + data.points[node][d], 0) / cell.length,
+                    ),
+                    values[i],
+                  ].join(","),
+                );
+                download(
+                  [
+                    "cell,region,x_um,y_um," + ("volumes" in data ? "z_um," : "") + field.name + " (" + field.unit + ")",
+                    ...lines,
+                  ].join("\n"),
+                  model.name + "-field.csv",
+                );
+              }}
+            >
+              <Download />
+            </button>
+          </div>
+          <Ellipse row={rows[probe >= 0 ? probe : summary.cell]} probe={probe >= 0} />
+          {mode > 0 && summary.te !== undefined && (
+            <div
+              className="metric"
+              data-help="Area-weighted transverse electric intensity in x and y. These are polarization fractions for propagation along z."
+            >
+              TE / TM (x / y)
+              <b>
+                {(100 * summary.te).toFixed(1)} / {(100 * (1 - summary.te)).toFixed(1)} %
+              </b>
+            </div>
+          )}
+          {mode > 0 && summary.confinement !== undefined && model.items.length > 0 && (
+            <div className="metric" data-help="Fraction of integrated |E|² inside all non-background regions.">
+              Confinement<b>{(100 * summary.confinement).toFixed(2)}%</b>
+            </div>
+          )}
         </div>
-        <Ellipse row={rows[probe >= 0 ? probe : summary.cell]} probe={probe >= 0} />
-        {mode > 0 && summary.te !== undefined && (
-          <div
-            className="metric"
-            data-help="Area-weighted transverse electric intensity in x and y. These are polarization fractions for propagation along z."
-          >
-            TE / TM (x / y)
-            <b>
-              {(100 * summary.te).toFixed(1)} / {(100 * (1 - summary.te)).toFixed(1)} %
-            </b>
-          </div>
-        )}
-        {mode > 0 && summary.confinement !== undefined && model.items.length > 0 && (
-          <div className="metric" data-help="Fraction of integrated |E|² inside all non-background regions.">
-            Confinement<b>{(100 * summary.confinement).toFixed(2)}%</b>
-          </div>
-        )}
       </div>
     ) : null;
   const hasScattering = data && "volumes" in data && data.fields.some((v) => v.imaginaryVectors);
@@ -321,7 +295,11 @@ export function useEM(
     value: quantity==="H" ? "H" : "E",
     select: (next:string) => choose({...selection,quantity:next==="H"?"H":"E"}),
   };
-  return { field, rows, previous, temporal, vectorField, priorIndex: prior?.id, mode, panel, options,
+  const quantityName = { E:"electric field", H:"magnetic field", S:"power flow", Intensity:"intensity", Energy:"energy density" }[quantity];
+  const prefix = incident ? incident[0].toUpperCase()+incident.slice(1)+" " : mode ? "Mode "+mode+" · " : "";
+  const component = axis === "Total" ? "" : " · "+(axis==="Pol"?"Polarization":axis)+(quantity==="S"?"":" · "+display);
+  const title = prefix + (prefix ? quantityName : quantityName[0].toUpperCase()+quantityName.slice(1)) + component;
+  return { field, rows, previous, temporal, vectorField, priorIndex: prior?.id, mode, panel, picker, title, options,
     reset:()=>{ choose(undefined); rotate(0); play(false); }
   };
 }

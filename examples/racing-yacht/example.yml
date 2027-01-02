@@ -1,15 +1,14 @@
 name: Racing yacht sail plan
 category: Fluid flow
-description: Wind tunnel · View the jib and mainsail from above and follow the air
-  through their overlapping slot. Low-speed 2D air flow with fixed walls.
+description: "Wind tunnel · View the jib and mainsail from above and follow the air through their overlapping slot. Low-speed 2D air flow with fixed walls. Estimated outline · 13.88 × 3.45 m. Inlet speed preserves the original low Reynolds number."
 kind: section
 thumbnail: thumbnail.webp
 thumbnail_caption: Speed
 model:
   project_format_version: 2
   name: Racing yacht sail plan
-  width_micrometers: 90000
-  height_micrometers: 36000
+  width_micrometers: 27000000
+  height_micrometers: 10800000
   background_material:
     refractive_index: 1.44
     thermal_conductivity: 1.4
@@ -22,10 +21,10 @@ model:
   - name: Jib panel 1
     kind: polygon
     operation: layer
-    center_x_micrometers: -27500
-    center_y_micrometers: 625
-    width_micrometers: 3250
-    height_micrometers: 2250
+    center_x_micrometers: -8250000
+    center_y_micrometers: 187500
+    width_micrometers: 975000
+    height_micrometers: 675000
     points:
     - - -0.5
       - 0.16666666666666666
@@ -48,10 +47,10 @@ model:
   - name: Jib panel 2
     kind: polygon
     operation: layer
-    center_x_micrometers: -24500
-    center_y_micrometers: 1125
-    width_micrometers: 3250
-    height_micrometers: 1750
+    center_x_micrometers: -7350000
+    center_y_micrometers: 337500
+    width_micrometers: 975000
+    height_micrometers: 525000
     points:
     - - -0.5
       - 0.35714285714285715
@@ -74,10 +73,10 @@ model:
   - name: Jib panel 3
     kind: polygon
     operation: layer
-    center_x_micrometers: -21500
-    center_y_micrometers: 1000
-    width_micrometers: 3250
-    height_micrometers: 2000
+    center_x_micrometers: -6450000
+    center_y_micrometers: 300000
+    width_micrometers: 975000
+    height_micrometers: 600000
     points:
     - - 0.5
       - -0.5
@@ -100,10 +99,10 @@ model:
   - name: Jib panel 4
     kind: polygon
     operation: layer
-    center_x_micrometers: -18500
-    center_y_micrometers: 375
-    width_micrometers: 3250
-    height_micrometers: 2250
+    center_x_micrometers: -5550000
+    center_y_micrometers: 112500
+    width_micrometers: 975000
+    height_micrometers: 675000
     points:
     - - 0.5
       - -0.5
@@ -126,10 +125,10 @@ model:
   - name: Jib panel 5
     kind: polygon
     operation: layer
-    center_x_micrometers: -15500
-    center_y_micrometers: -500
-    width_micrometers: 3250
-    height_micrometers: 2500
+    center_x_micrometers: -4650000
+    center_y_micrometers: -150000
+    width_micrometers: 975000
+    height_micrometers: 750000
     points:
     - - 0.5
       - -0.5
@@ -152,10 +151,10 @@ model:
   - name: Jib panel 6
     kind: polygon
     operation: layer
-    center_x_micrometers: -12500
-    center_y_micrometers: -1625
-    width_micrometers: 3250
-    height_micrometers: 2750
+    center_x_micrometers: -3750000
+    center_y_micrometers: -487500
+    width_micrometers: 975000
+    height_micrometers: 825000
     points:
     - - 0.5
       - -0.5
@@ -178,10 +177,10 @@ model:
   - name: Jib panel 7
     kind: polygon
     operation: layer
-    center_x_micrometers: -9500
-    center_y_micrometers: -3125
-    width_micrometers: 3250
-    height_micrometers: 3250
+    center_x_micrometers: -2850000
+    center_y_micrometers: -937500
+    width_micrometers: 975000
+    height_micrometers: 975000
     points:
     - - 0.5
       - -0.5
@@ -204,10 +203,10 @@ model:
   - name: Jib panel 8
     kind: polygon
     operation: layer
-    center_x_micrometers: -6500
-    center_y_micrometers: -4875
-    width_micrometers: 3250
-    height_micrometers: 3250
+    center_x_micrometers: -1950000
+    center_y_micrometers: -1462500
+    width_micrometers: 975000
+    height_micrometers: 975000
     points:
     - - 0.5
       - -0.5
@@ -230,10 +229,10 @@ model:
   - name: Mainsail panel 1
     kind: polygon
     operation: layer
-    center_x_micrometers: -9250
-    center_y_micrometers: 3500
-    width_micrometers: 3750
-    height_micrometers: 2000
+    center_x_micrometers: -2775000
+    center_y_micrometers: 1050000
+    width_micrometers: 1125000
+    height_micrometers: 600000
     points:
     - - -0.5
       - 0.25
@@ -256,10 +255,10 @@ model:
   - name: Mainsail panel 2
     kind: polygon
     operation: layer
-    center_x_micrometers: -5750
-    center_y_micrometers: 3875
-    width_micrometers: 3750
-    height_micrometers: 1750
+    center_x_micrometers: -1725000
+    center_y_micrometers: 1162500
+    width_micrometers: 1125000
+    height_micrometers: 525000
     points:
     - - -0.5
       - 0.35714285714285715
@@ -282,10 +281,10 @@ model:
   - name: Mainsail panel 3
     kind: polygon
     operation: layer
-    center_x_micrometers: -2250
-    center_y_micrometers: 3750
-    width_micrometers: 3750
-    height_micrometers: 2000
+    center_x_micrometers: -675000
+    center_y_micrometers: 1125000
+    width_micrometers: 1125000
+    height_micrometers: 600000
     points:
     - - 0.5
       - -0.5
@@ -308,10 +307,10 @@ model:
   - name: Mainsail panel 4
     kind: polygon
     operation: layer
-    center_x_micrometers: 1250
-    center_y_micrometers: 3000
-    width_micrometers: 3750
-    height_micrometers: 2500
+    center_x_micrometers: 375000
+    center_y_micrometers: 900000
+    width_micrometers: 1125000
+    height_micrometers: 750000
     points:
     - - 0.5
       - -0.5
@@ -334,10 +333,10 @@ model:
   - name: Mainsail panel 5
     kind: polygon
     operation: layer
-    center_x_micrometers: 4750
-    center_y_micrometers: 1875
-    width_micrometers: 3750
-    height_micrometers: 2750
+    center_x_micrometers: 1425000
+    center_y_micrometers: 562500
+    width_micrometers: 1125000
+    height_micrometers: 825000
     points:
     - - 0.5
       - -0.5
@@ -360,10 +359,10 @@ model:
   - name: Mainsail panel 6
     kind: polygon
     operation: layer
-    center_x_micrometers: 8250
-    center_y_micrometers: 500
-    width_micrometers: 3750
-    height_micrometers: 3000
+    center_x_micrometers: 2475000
+    center_y_micrometers: 150000
+    width_micrometers: 1125000
+    height_micrometers: 900000
     points:
     - - 0.5
       - -0.5
@@ -386,10 +385,10 @@ model:
   - name: Mainsail panel 7
     kind: polygon
     operation: layer
-    center_x_micrometers: 11750
-    center_y_micrometers: -1000
-    width_micrometers: 3750
-    height_micrometers: 3000
+    center_x_micrometers: 3525000
+    center_y_micrometers: -300000
+    width_micrometers: 1125000
+    height_micrometers: 900000
     points:
     - - 0.5
       - -0.5
@@ -412,10 +411,10 @@ model:
   - name: Mainsail panel 8
     kind: polygon
     operation: layer
-    center_x_micrometers: 15250
-    center_y_micrometers: -2750
-    width_micrometers: 3750
-    height_micrometers: 3500
+    center_x_micrometers: 4575000
+    center_y_micrometers: -825000
+    width_micrometers: 1125000
+    height_micrometers: 1050000
     points:
     - - 0.5
       - -0.5
@@ -438,10 +437,10 @@ model:
   - name: Mast
     kind: circle
     operation: layer
-    center_x_micrometers: -11000
-    center_y_micrometers: 4000
-    width_micrometers: 2000
-    height_micrometers: 2000
+    center_x_micrometers: -3300000
+    center_y_micrometers: 1200000
+    width_micrometers: 600000
+    height_micrometers: 600000
     points: []
     material:
       refractive_index: 3.48
@@ -520,14 +519,14 @@ model:
     brownian: false
     release: 0
     detector: 75
-    speed: 40
+    speed: 0.133333333333333
     density: 1.2
     viscosity: 0.0182
     particles: 35
     spread: 90
     offset: 0
     steps: 0
-    duration: 5600
+    duration: 504000000
     transport: none
     diffusivity: 0.143
     inlet: 295
@@ -553,8 +552,8 @@ validation:
     expected: 0
     tolerance: 0.01
   - name: Drag (µN/m)
-    expected: 41.2108593
-    tolerance: 0.41211
+    expected: 0.137369531
+    tolerance: 0.0013737
 studies:
 - id: racing-yacht-drag
   hint: Use the mast stagnation region and the jib slot as probes. Lift is transverse
@@ -568,8 +567,8 @@ studies:
     method: Sweep
     axes:
     - key: Inlet speed
-      low: 15
-      high: 50
+      low: 0.05
+      high: 0.166666666666667
       count: 8
       spacing: Linear
     metric: Drag (µN/m)
@@ -619,13 +618,13 @@ studies:
 mesh_reference:
 - resolution: 30
   triangles: 8519
-  drag: 41.5828109
-  lift: 39.2475729
+  drag: 0.138609369666667
+  lift: 0.130825243
 - resolution: 36
   triangles: 9221
-  drag: 41.2108593
-  lift: 39.1451
+  drag: 0.137369531
+  lift: 0.130483666666667
 - resolution: 48
   triangles: 10393
-  drag: 40.889562
-  lift: 38.9181939
+  drag: 0.13629854
+  lift: 0.129727313

@@ -3,8 +3,7 @@ catalog_order: 352
 new: true
 name: Pleated filtration membrane
 category: Transport
-description: Engineering showcase · Follow breakthrough across a folded reactive membrane.
-  Microscale tracer analogue.
+description: "Engineering showcase · Follow breakthrough across a folded reactive membrane. Estimated domain · 4 × 2 × 0.6 mm. Illustrative transport coefficients."
 kind: volume
 thumbnail: thumbnail.webp
 thumbnail_caption: Tracer
@@ -39,9 +38,9 @@ model:
   project_format_version: 3
   name: Pleated filtration membrane
   size_micrometers:
-  - 4
-  - 2
-  - 0.6
+  - 4000
+  - 2000
+  - 600
   grid:
   - 28
   - 14
@@ -59,13 +58,13 @@ model:
     kind: box
     operation: layer
     center_micrometers:
-    - -0.02
-    - -0.8
+    - -20
+    - -800
     - 0
     size_micrometers:
-    - 0.36
-    - 0.2
-    - 0.6
+    - 360
+    - 200
+    - 600
     material:
       refractive_index: 1
       loss: 0
@@ -78,13 +77,13 @@ model:
     kind: box
     operation: layer
     center_micrometers:
-    - -0.26
-    - -0.6
+    - -260
+    - -600
     - 0
     size_micrometers:
-    - 0.36
-    - 0.2
-    - 0.6
+    - 360
+    - 200
+    - 600
     material:
       refractive_index: 1
       loss: 0
@@ -97,13 +96,13 @@ model:
     kind: box
     operation: layer
     center_micrometers:
-    - -0.5
-    - -0.4
+    - -500
+    - -400
     - 0
     size_micrometers:
-    - 0.36
-    - 0.2
-    - 0.6
+    - 360
+    - 200
+    - 600
     material:
       refractive_index: 1
       loss: 0
@@ -116,13 +115,13 @@ model:
     kind: box
     operation: layer
     center_micrometers:
-    - -0.74
-    - -0.2
+    - -740
+    - -200
     - 0
     size_micrometers:
-    - 0.36
-    - 0.2
-    - 0.6
+    - 360
+    - 200
+    - 600
     material:
       refractive_index: 1
       loss: 0
@@ -135,13 +134,13 @@ model:
     kind: box
     operation: layer
     center_micrometers:
-    - -0.98
+    - -980
     - 0.0
     - 0
     size_micrometers:
-    - 0.36
-    - 0.2
-    - 0.6
+    - 360
+    - 200
+    - 600
     material:
       refractive_index: 1
       loss: 0
@@ -154,13 +153,13 @@ model:
     kind: box
     operation: layer
     center_micrometers:
-    - -0.74
-    - 0.2
+    - -740
+    - 200
     - 0
     size_micrometers:
-    - 0.36
-    - 0.2
-    - 0.6
+    - 360
+    - 200
+    - 600
     material:
       refractive_index: 1
       loss: 0
@@ -173,13 +172,13 @@ model:
     kind: box
     operation: layer
     center_micrometers:
-    - -0.5
-    - 0.4
+    - -500
+    - 400
     - 0
     size_micrometers:
-    - 0.36
-    - 0.2
-    - 0.6
+    - 360
+    - 200
+    - 600
     material:
       refractive_index: 1
       loss: 0
@@ -192,13 +191,13 @@ model:
     kind: box
     operation: layer
     center_micrometers:
-    - -0.26
-    - 0.6
+    - -260
+    - 600
     - 0
     size_micrometers:
-    - 0.36
-    - 0.2
-    - 0.6
+    - 360
+    - 200
+    - 600
     material:
       refractive_index: 1
       loss: 0
@@ -211,13 +210,13 @@ model:
     kind: box
     operation: layer
     center_micrometers:
-    - -0.02
-    - 0.8
+    - -20
+    - 800
     - 0
     size_micrometers:
-    - 0.36
-    - 0.2
-    - 0.6
+    - 360
+    - 200
+    - 600
     material:
       refractive_index: 1
       loss: 0
@@ -235,51 +234,51 @@ model:
   equations:
   - name: Tracer
     unit: '1'
-    diffusion: 2.0e-09
+    diffusion: 2.0e-07
     reaction: 0
     source: 0
     drift:
-    - 0.01
+    - 0.001
     - 0
     - 0
     coupling:
     - 0
     regions:
       '1':
-        diffusion: 1.3e-09
-        reaction: 9600.0
+        diffusion: 1.3e-07
+        reaction: 0.96
         source: 0
       '2':
-        diffusion: 1.3e-09
-        reaction: 11520.0
+        diffusion: 1.3e-07
+        reaction: 1.152
         source: 0
       '3':
-        diffusion: 1.3e-09
-        reaction: 13440.0
+        diffusion: 1.3e-07
+        reaction: 1.344
         source: 0
       '4':
-        diffusion: 1.3e-09
-        reaction: 9600.0
+        diffusion: 1.3e-07
+        reaction: 0.96
         source: 0
       '5':
-        diffusion: 1.3e-09
-        reaction: 11520.0
+        diffusion: 1.3e-07
+        reaction: 1.152
         source: 0
       '6':
-        diffusion: 1.3e-09
-        reaction: 13440.0
+        diffusion: 1.3e-07
+        reaction: 1.344
         source: 0
       '7':
-        diffusion: 1.3e-09
-        reaction: 9600.0
+        diffusion: 1.3e-07
+        reaction: 0.96
         source: 0
       '8':
-        diffusion: 1.3e-09
-        reaction: 11520.0
+        diffusion: 1.3e-07
+        reaction: 1.152
         source: 0
       '9':
-        diffusion: 1.3e-09
-        reaction: 13440.0
+        diffusion: 1.3e-07
+        reaction: 1.344
         source: 0
     faces:
     - kind: fixed
@@ -295,7 +294,7 @@ model:
     - kind: flux
       value: 0
     evolution:
-      duration: 0.00055
+      duration: 5.5
       steps: 24
 studies:
 - id: lab-pleated-filtration-membrane
@@ -307,8 +306,8 @@ studies:
     method: Sweep
     axes:
     - key: Integration duration
-      low: 0.00016
-      high: 0.00076
+      low: 1.6
+      high: 7.6
       count: 8
       spacing: Linear
     metric: Mean Tracer (1)

@@ -25,7 +25,7 @@ export const engineeringHelp = {
   windingOhm: "Series resistance of each coil.",
   reactanceOhm: "Receiver reactance after compensation. Zero gives no mean axial force.",
   groundAccel: "Peak horizontal acceleration of the foundation.",
-  towerMass: "First-mode effective mass of the tabletop tower.",
+  towerMass: "First-mode effective mass of the tower.",
   massRatio: "Absorber mass relative to tower modal mass. Set zero for the bare tower.",
   tuningRatio: "Damper natural frequency divided by bare tower frequency.",
   damperLoss: "Viscous damping relative to critical damping.",

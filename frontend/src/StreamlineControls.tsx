@@ -4,18 +4,18 @@ import { formatQuantity } from "./quantities";
 import type { SeedOptions } from "./streamlines";
 import { streamlineColors } from "./streamlines";
 
-export function StreamlineControls({settings, change, probes, planar, count, tubes}:{
+export function StreamlineControls({settings, change, probes, planar, count, tubes, inline}:{
   settings:SeedOptions;
   change:(options:SeedOptions)=>void;
   probes:number;
   planar?:{peak:number;unit:string;name:string};
   count?:number;
   tubes?:boolean;
+  inline?:boolean;
 }) {
   const {source="domain",density=6,minimum=0,axis=0,position=.5,face=0} = settings;
   const faces = planar ? ["Left","Right","Bottom","Top"] : ["−X","+X","−Y","+Y","−Z","+Z"];
-  return <InspectorCard key={String(tubes)} expanded={false} title="Streamlines" className="group stream-settings"
-    status={count===undefined ? undefined : count+" paths"}>
+  const controls = <>
     <Choice label="Seed from" value={source}
       choices={{domain:"Whole domain",plane:planar?"Line":"Plane",boundary:planar?"Boundary edge":"Boundary face",probes:planar?"Probe":"Probes"}}
       onChange={v=>change({...settings,source:v as SeedOptions["source"]})}/>
@@ -48,5 +48,9 @@ export function StreamlineControls({settings, change, probes, planar, count, tub
     {tubes && <Check label="Fade distant lines" value={settings.depthFade!==false}
       onChange={depthFade=>change({...settings,depthFade})}/>}
     {source==="domain" && !settings.weighted && <small>Spacing shows coverage.{(planar || tubes) && " Color shows magnitude."}</small>}
+  </>;
+  return inline ? controls : <InspectorCard key={String(tubes)} expanded={false} title="Streamlines" className="group stream-settings"
+    status={count===undefined ? undefined : count+" paths"}>
+    {controls}
   </InspectorCard>;
 }

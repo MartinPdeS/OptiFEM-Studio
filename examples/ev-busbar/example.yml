@@ -1,8 +1,6 @@
 name: EV battery module busbar
 category: Electrical
-description: Trace current between opposite lugs of a scaled battery interconnect. Compare the
-  eight parallel welded tabs and inspect crowding at the takeoff.
-  Coupled fields estimates the temperature rise for uniform copper conductivity (385 W/m/K) with an isothermal bottom and insulated remaining surfaces.
+description: "Trace current between opposite lugs of a battery interconnect. Compare the eight parallel welded tabs and inspect crowding at the takeoff. Coupled fields estimates the temperature rise for uniform copper conductivity (385 W/m/K) with an isothermal bottom and insulated remaining surfaces. Estimated domain · 80 × 40 × 8 mm."
 kind: volume
 thumbnail: thumbnail.webp
 thumbnail_motion: rotate
@@ -25,9 +23,9 @@ model:
   project_format_version: 3
   name: EV battery module busbar
   size_micrometers:
-  - 8000.0
-  - 4000.0
-  - 800.0
+  - 80000
+  - 40000
+  - 8000
   grid:
   - 52
   - 26
@@ -46,11 +44,11 @@ model:
     center_micrometers:
     - 0
     - 0
-    - -300
+    - -3000
     size_micrometers:
-    - 7000
-    - 3600
-    - 200
+    - 70000
+    - 36000
+    - 2000
     operation: layer
     material: &id001
       refractive_index: 1
@@ -63,13 +61,13 @@ model:
   - kind: box
     name: Busbar
     center_micrometers:
-    - -500.0
+    - -5000
     - 0.0
-    - 300.0
+    - 3000
     size_micrometers:
-    - 7000.0
-    - 3400.0
-    - 200.0
+    - 70000
+    - 34000
+    - 2000
     operation: layer
     material:
       refractive_index: 1
@@ -82,13 +80,13 @@ model:
   - kind: box
     name: Takeoff
     center_micrometers:
-    - 3500.0
+    - 35000
     - 0.0
-    - 300.0
+    - 3000
     size_micrometers:
-    - 1000.0
-    - 1200.0
-    - 200.0
+    - 10000
+    - 12000
+    - 2000
     operation: layer
     material:
       refractive_index: 1
@@ -101,13 +99,13 @@ model:
   - kind: box
     name: Tab 1
     center_micrometers:
-    - -3200.0
-    - -900.0
+    - -32000
+    - -9000
     - 0.0
     size_micrometers:
-    - 500.0
-    - 600.0
-    - 400.0
+    - 5000
+    - 6000
+    - 4000
     operation: layer
     material:
       refractive_index: 1
@@ -117,17 +115,17 @@ model:
       relative_permittivity: 1
       electrical_conductivity: 58000000.0
     points: []
-    mesh_size_micrometers: 85.0
+    mesh_size_micrometers: 850
   - kind: box
     name: Tab 2
     center_micrometers:
-    - -3200.0
-    - 900.0
+    - -32000
+    - 9000
     - 0.0
     size_micrometers:
-    - 500.0
-    - 600.0
-    - 400.0
+    - 5000
+    - 6000
+    - 4000
     operation: layer
     material:
       refractive_index: 1
@@ -137,17 +135,17 @@ model:
       relative_permittivity: 1
       electrical_conductivity: 58000000.0
     points: []
-    mesh_size_micrometers: 85.0
+    mesh_size_micrometers: 850
   - kind: box
     name: Tab 3
     center_micrometers:
-    - -1500.0
-    - -900.0
+    - -15000
+    - -9000
     - 0.0
     size_micrometers:
-    - 500.0
-    - 600.0
-    - 400.0
+    - 5000
+    - 6000
+    - 4000
     operation: layer
     material:
       refractive_index: 1
@@ -157,17 +155,17 @@ model:
       relative_permittivity: 1
       electrical_conductivity: 58000000.0
     points: []
-    mesh_size_micrometers: 85.0
+    mesh_size_micrometers: 850
   - kind: box
     name: Tab 4
     center_micrometers:
-    - -1500.0
-    - 900.0
+    - -15000
+    - 9000
     - 0.0
     size_micrometers:
-    - 500.0
-    - 600.0
-    - 400.0
+    - 5000
+    - 6000
+    - 4000
     operation: layer
     material:
       refractive_index: 1
@@ -177,17 +175,17 @@ model:
       relative_permittivity: 1
       electrical_conductivity: 58000000.0
     points: []
-    mesh_size_micrometers: 85.0
+    mesh_size_micrometers: 850
   - kind: box
     name: Tab 5
     center_micrometers:
-    - 200.0
-    - -900.0
+    - 2000
+    - -9000
     - 0.0
     size_micrometers:
-    - 500.0
-    - 600.0
-    - 400.0
+    - 5000
+    - 6000
+    - 4000
     operation: layer
     material:
       refractive_index: 1
@@ -197,17 +195,17 @@ model:
       relative_permittivity: 1
       electrical_conductivity: 58000000.0
     points: []
-    mesh_size_micrometers: 85.0
+    mesh_size_micrometers: 850
   - kind: box
     name: Tab 6
     center_micrometers:
-    - 200.0
-    - 900.0
+    - 2000
+    - 9000
     - 0.0
     size_micrometers:
-    - 500.0
-    - 600.0
-    - 400.0
+    - 5000
+    - 6000
+    - 4000
     operation: layer
     material:
       refractive_index: 1
@@ -217,17 +215,17 @@ model:
       relative_permittivity: 1
       electrical_conductivity: 58000000.0
     points: []
-    mesh_size_micrometers: 85.0
+    mesh_size_micrometers: 850
   - kind: box
     name: Tab 7
     center_micrometers:
-    - 1900.0
-    - -900.0
+    - 19000
+    - -9000
     - 0.0
     size_micrometers:
-    - 500.0
-    - 600.0
-    - 400.0
+    - 5000
+    - 6000
+    - 4000
     operation: layer
     material:
       refractive_index: 1
@@ -237,17 +235,17 @@ model:
       relative_permittivity: 1
       electrical_conductivity: 58000000.0
     points: []
-    mesh_size_micrometers: 85.0
+    mesh_size_micrometers: 850
   - kind: box
     name: Tab 8
     center_micrometers:
-    - 1900.0
-    - 900.0
+    - 19000
+    - 9000
     - 0.0
     size_micrometers:
-    - 500.0
-    - 600.0
-    - 400.0
+    - 5000
+    - 6000
+    - 4000
     operation: layer
     material:
       refractive_index: 1
@@ -257,17 +255,17 @@ model:
       relative_permittivity: 1
       electrical_conductivity: 58000000.0
     points: []
-    mesh_size_micrometers: 85.0
+    mesh_size_micrometers: 850
   - kind: box
     name: Supply
     center_micrometers:
-    - -3750
+    - -37500
     - 0
-    - -300
+    - -3000
     size_micrometers:
-    - 500
-    - 1200
-    - 200
+    - 5000
+    - 12000
+    - 2000
     operation: layer
     material: *id001
     points: *id002
@@ -281,7 +279,7 @@ model:
   wall_layers:
     face: z_max
     count: 3
-    first: 15.0
+    first: 150
   contacts:
     terminal:
       body: Supply
@@ -320,6 +318,6 @@ validation:
   - Current density
   metrics:
   - name: Resistance (Ω)
-    expected: 0.0001321688
-    tolerance: 2.64e-07
+    expected: 1.321688e-05
+    tolerance: 2.64e-08
 studies: []

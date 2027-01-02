@@ -3,8 +3,7 @@ catalog_order: 332
 new: true
 name: Lightning rod tip
 category: Electrical
-description: Engineering showcase · Inspect the gap between a stepped collector and
-  a biased plate before breakdown.
+description: "Engineering showcase · Inspect the gap between a stepped collector and a biased plate before breakdown. Estimated domain · 450 × 300 × 60 mm."
 kind: volume
 thumbnail: thumbnail.webp
 thumbnail_motion: rotate
@@ -33,15 +32,15 @@ validation:
   - Potential
   metrics:
   - name: Stored energy (J)
-    expected: 1.3101063261308145e-15
-    tolerance: 1.3101063261308146e-17
+    expected: 6.55053163065407e-13
+    tolerance: 6.55053163065407e-15
 model:
   project_format_version: 3
   name: Lightning rod tip
   size_micrometers:
-  - 900
-  - 600
-  - 120
+  - 450000
+  - 300000
+  - 60000
   grid:
   - 22
   - 16
@@ -60,12 +59,12 @@ model:
     operation: layer
     center_micrometers:
     - 0
-    - -169
+    - -84500
     - 0
     size_micrometers:
-    - 48
-    - 262
-    - 120
+    - 24000
+    - 131000
+    - 60000
     material:
       refractive_index: 1
       loss: 0
@@ -79,12 +78,12 @@ model:
     operation: union
     center_micrometers:
     - 0
-    - -28
+    - -14000
     - 0
     size_micrometers:
-    - 48
-    - 21
-    - 120
+    - 24000
+    - 10500
+    - 60000
     material:
       refractive_index: 1
       loss: 0
@@ -98,12 +97,12 @@ model:
     operation: union
     center_micrometers:
     - 0
-    - -7
+    - -3500
     - 0
     size_micrometers:
-    - 39
-    - 21
-    - 120
+    - 19500
+    - 10500
+    - 60000
     material:
       refractive_index: 1
       loss: 0
@@ -117,12 +116,12 @@ model:
     operation: union
     center_micrometers:
     - 0
-    - 14
+    - 7000
     - 0
     size_micrometers:
-    - 30
-    - 21
-    - 120
+    - 15000
+    - 10500
+    - 60000
     material:
       refractive_index: 1
       loss: 0
@@ -136,12 +135,12 @@ model:
     operation: union
     center_micrometers:
     - 0
-    - 35
+    - 17500
     - 0
     size_micrometers:
-    - 21
-    - 21
-    - 120
+    - 10500
+    - 10500
+    - 60000
     material:
       refractive_index: 1
       loss: 0
@@ -155,12 +154,12 @@ model:
     operation: union
     center_micrometers:
     - 0
-    - 56
+    - 28000
     - 0
     size_micrometers:
-    - 12
-    - 21
-    - 120
+    - 6000
+    - 10500
+    - 60000
     material:
       refractive_index: 1
       loss: 0
@@ -174,12 +173,12 @@ model:
     operation: layer
     center_micrometers:
     - 0
-    - 271
+    - 135500
     - 0
     size_micrometers:
-    - 810
-    - 50
-    - 120
+    - 405000
+    - 25000
+    - 60000
     material:
       refractive_index: 1
       loss: 0
@@ -258,16 +257,16 @@ refinement:
     - 12
     - 3
     cells: 8100
-    value: 1.3209411697533144e-15
+    value: 6.60470584876657e-13
   - grid:
     - 22
     - 16
     - 4
     cells: 16632
-    value: 1.3101063261308145e-15
+    value: 6.55053163065407e-13
   - grid:
     - 28
     - 20
     - 5
     cells: 26640
-    value: 1.3050462748220883e-15
+    value: 6.52523137411044e-13

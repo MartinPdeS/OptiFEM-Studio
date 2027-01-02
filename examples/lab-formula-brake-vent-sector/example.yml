@@ -3,8 +3,7 @@ catalog_order: 314
 new: true
 name: Formula brake vent sector
 category: Thermal
-description: Engineering showcase · Compare friction heating above alternating vents
-  in an unwrapped rotor sector.
+description: "Engineering showcase · Compare friction heating above alternating vents in an unwrapped rotor sector. Estimated domain · 108 × 72 × 18 mm."
 kind: volume
 thumbnail: thumbnail.webp
 thumbnail_caption: Temperature
@@ -36,9 +35,9 @@ model:
   project_format_version: 3
   name: Formula brake vent sector
   size_micrometers:
-  - 9000.0
-  - 6000.0
-  - 1500.0
+  - 108000
+  - 72000
+  - 18000
   grid:
   - 18
   - 12
@@ -59,16 +58,16 @@ model:
     center_micrometers:
     - 0.0
     - 0.0
-    - 615.0
+    - 7380
     size_micrometers:
-    - 8850.0
-    - 5700.0
-    - 270.0
+    - 106200
+    - 68400
+    - 3240
     material:
       refractive_index: 1
       loss: 0
       thermal_conductivity: 44
-      volumetric_heat_source: 1400000000.0
+      volumetric_heat_source: 9722222.22222222
       electrical_conductivity: 0.0001
       relative_permittivity: 1
       capacity: 2200000
@@ -77,13 +76,13 @@ model:
     kind: box
     operation: layer
     center_micrometers:
-    - -3780.0
-    - 435.0
+    - -45360
+    - 5220
     - 0.0
     size_micrometers:
-    - 495.0
-    - 4800.0
-    - 900.0
+    - 5940
+    - 57600
+    - 10800
     material:
       refractive_index: 1
       loss: 0
@@ -97,13 +96,13 @@ model:
     kind: box
     operation: layer
     center_micrometers:
-    - -2835.0
-    - -435.0
+    - -34020
+    - -5220
     - 0.0
     size_micrometers:
-    - 495.0
-    - 4800.0
-    - 900.0
+    - 5940
+    - 57600
+    - 10800
     material:
       refractive_index: 1
       loss: 0
@@ -117,13 +116,13 @@ model:
     kind: box
     operation: layer
     center_micrometers:
-    - -1890.0
-    - 435.0
+    - -22680
+    - 5220
     - 0.0
     size_micrometers:
-    - 495.0
-    - 4800.0
-    - 900.0
+    - 5940
+    - 57600
+    - 10800
     material:
       refractive_index: 1
       loss: 0
@@ -137,13 +136,13 @@ model:
     kind: box
     operation: layer
     center_micrometers:
-    - -945.0
-    - -435.0
+    - -11340
+    - -5220
     - 0.0
     size_micrometers:
-    - 495.0
-    - 4800.0
-    - 900.0
+    - 5940
+    - 57600
+    - 10800
     material:
       refractive_index: 1
       loss: 0
@@ -158,12 +157,12 @@ model:
     operation: layer
     center_micrometers:
     - 0.0
-    - 435.0
+    - 5220
     - 0.0
     size_micrometers:
-    - 495.0
-    - 4800.0
-    - 900.0
+    - 5940
+    - 57600
+    - 10800
     material:
       refractive_index: 1
       loss: 0
@@ -177,13 +176,13 @@ model:
     kind: box
     operation: layer
     center_micrometers:
-    - 945.0
-    - -435.0
+    - 11340
+    - -5220
     - 0.0
     size_micrometers:
-    - 495.0
-    - 4800.0
-    - 900.0
+    - 5940
+    - 57600
+    - 10800
     material:
       refractive_index: 1
       loss: 0
@@ -197,13 +196,13 @@ model:
     kind: box
     operation: layer
     center_micrometers:
-    - 1890.0
-    - 435.0
+    - 22680
+    - 5220
     - 0.0
     size_micrometers:
-    - 495.0
-    - 4800.0
-    - 900.0
+    - 5940
+    - 57600
+    - 10800
     material:
       refractive_index: 1
       loss: 0
@@ -217,13 +216,13 @@ model:
     kind: box
     operation: layer
     center_micrometers:
-    - 2835.0
-    - -435.0
+    - 34020
+    - -5220
     - 0.0
     size_micrometers:
-    - 495.0
-    - 4800.0
-    - 900.0
+    - 5940
+    - 57600
+    - 10800
     material:
       refractive_index: 1
       loss: 0
@@ -237,13 +236,13 @@ model:
     kind: box
     operation: layer
     center_micrometers:
-    - 3780.0
-    - 435.0
+    - 45360
+    - 5220
     - 0.0
     size_micrometers:
-    - 495.0
-    - 4800.0
-    - 900.0
+    - 5940
+    - 57600
+    - 10800
     material:
       refractive_index: 1
       loss: 0
@@ -259,7 +258,7 @@ model:
   temperature: 298.15
   absorbing_layer: 0
   transient:
-    duration: 160000000
+    duration: 23040000000
     steps: 12
     initial: 298.15
     lumped: true
@@ -274,8 +273,8 @@ studies:
     method: Sweep
     axes:
     - key: 1 · Source · Heat source
-      low: 300000000.0
-      high: 2400000000.0
+      low: 2083333.33333333
+      high: 16666666.6666667
       count: 8
       spacing: Linear
     metric: Peak over time (K)

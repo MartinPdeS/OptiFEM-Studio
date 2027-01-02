@@ -715,7 +715,7 @@ export function Drawing(props: Props) {
       // Keep fit bounds stable across tabs and clear of the desktop tool dock.
       const verticalInset = thumbnail ? (colorbar ? 128 : 86) : props.embedded ? 94 : 238;
       scale = Math.min((width - reserve - 86) / p.w, Math.max(64,height - bottomInset - verticalInset) / p.h) * zoom;
-      scale = Math.max(0.0001, scale);
+      if (scale <= 0) return;
       const left = px(-p.w / 2),
         top = py(p.h / 2),
         w = p.w * scale,

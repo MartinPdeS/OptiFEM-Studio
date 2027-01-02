@@ -82,3 +82,27 @@ body .inspector-scroll .inspector-card :is(.selected-fields,.governing) + .physi
   padding-top:8px;
 }
 .inspector-scroll .model-equations .governing small {font-size:12px}
+
+/* Shared inset for model summaries and result readouts. */
+#root .studio-inspector :is(.material-regions,.selected-fields,.governing,.solver-summary,.mesh-footer),
+#root .studio-inspector .geometry-card :is(.tree,.tree3),
+#root .plot-inspector #plot-settings details:is(.plot-colors,.stream-settings),
+#root .studio-inspector .result-overview .field-summary,
+#root .result-inspector .compare-pair span,
+#root .result-inspector .result-readout,
+#root .result-inspector .startup-curve {
+  background:var(--area);border:1px solid var(--line);border-radius:8px;min-width:0
+}
+#root .studio-inspector .material-regions {
+  margin:12px var(--gutter);padding:6px;
+}
+#root .studio-inspector .material-regions:is(.single-region,:has(.direct-options)) {padding:9px 11px}
+#root .studio-inspector .geometry-card :is(.tree,.tree3) {padding:4px}
+#root .studio-inspector .selected-fields {padding:2px 8px}
+#root .studio-inspector .selected-fields>div:last-child {border-bottom:0}
+#root .studio-inspector .governing {padding:10px 11px}
+#root .studio-inspector :is(.physics-sections,.edge-options) + .governing {margin:10px var(--gutter)}
+#root .studio-inspector .solver-summary {padding:2px 11px}
+#root .studio-inspector .solver-summary>.solve-sequence:first-child {border-top:0}
+#root .studio-inspector .solver-summary:empty {display:none}
+#root .studio-inspector .mesh-footer {margin:10px var(--gutter) 12px;padding:10px 11px}

@@ -3,8 +3,7 @@ catalog_order: 302
 new: true
 name: Engine turbine blade root
 category: Mechanics
-description: Engineering showcase · Pull a tapered blade with a fir-tree root under
-  an equivalent tip traction. Scaled extruded section.
+description: "Engineering showcase · Pull a tapered blade with a fir-tree root under an equivalent tip traction. Estimated domain · 111 × 42.2 × 6.6 mm."
 kind: volume
 thumbnail: thumbnail.webp
 thumbnail_motion: rotate
@@ -34,15 +33,15 @@ validation:
   - Von Mises stress
   metrics:
   - name: Peak displacement (nm)
-    expected: 277.5362227963893
-    tolerance: 2.7753622279638934
+    expected: 27753.6222796389
+    tolerance: 277.536222796389
 model:
   project_format_version: 3
   name: Engine turbine blade root
   size_micrometers:
-  - 1110.0
-  - 422.0
-  - 66
+  - 111000
+  - 42200
+  - 6600
   grid:
   - 38
   - 17
@@ -60,13 +59,13 @@ model:
     kind: extrusion
     operation: layer
     center_micrometers:
-    - -303.668552555665
-    - -11.0
+    - -30366.8552555665
+    - -1100
     - 0
     size_micrometers:
-    - 502.66289488867005
-    - 400.0
-    - 66
+    - 50266.289488867
+    - 40000
+    - 6600
     material:
       refractive_index: 1
       loss: 0
@@ -133,18 +132,18 @@ model:
       - 0.44999999999999996
     - - -0.18169522432039298
       - 0.44999999999999996
-    mesh_size_micrometers: 30
+    mesh_size_micrometers: 3000
   - name: Web 2
     kind: extrusion
     operation: layer
     center_micrometers:
-    - 10.662894888670053
-    - 11.867012420092834
+    - 1066.28948886701
+    - 1186.70124200928
     - 0
     size_micrometers:
-    - 126.0
-    - 248.9817135745613
-    - 66
+    - 12600
+    - 24898.1713574561
+    - 6600
     material:
       refractive_index: 1
       loss: 0
@@ -197,18 +196,18 @@ model:
       - 0.15371865929287032
     - - -0.5
       - 0.4215238334001933
-    mesh_size_micrometers: 30
+    mesh_size_micrometers: 3000
   - name: Web 3
     kind: extrusion
     operation: layer
     center_micrometers:
-    - 136.66289488867005
-    - 32.59309937661456
+    - 13666.289488867
+    - 3259.30993766146
     - 0
     size_micrometers:
-    - 126.0
-    - 246.60780053108306
-    - 66
+    - 12600
+    - 24660.7800531083
+    - 6600
     material:
       refractive_index: 1
       loss: 0
@@ -261,18 +260,18 @@ model:
       - 0.1400890327402553
     - - -0.5
       - 0.42076840070466515
-    mesh_size_micrometers: 30
+    mesh_size_micrometers: 3000
   - name: Web 4
     kind: extrusion
     operation: layer
     center_micrometers:
-    - 262.66289488867005
-    - 53.319186333136315
+    - 26266.289488867
+    - 5331.91863331363
     - 0
     size_micrometers:
-    - 126.0
-    - 244.23388748760476
-    - 66
+    - 12600
+    - 24423.3887487605
+    - 6600
     material:
       refractive_index: 1
       loss: 0
@@ -325,18 +324,18 @@ model:
       - 0.12619445075017988
     - - -0.5
       - 0.41999828264710315
-    mesh_size_micrometers: 30
+    mesh_size_micrometers: 3000
   - name: Web 5
     kind: extrusion
     operation: layer
     center_micrometers:
-    - 388.66289488866994
-    - 74.04527328965804
+    - 38866.289488867
+    - 7404.5273289658
     - 0
     size_micrometers:
-    - 125.99999999999977
-    - 241.85997444412646
-    - 66
+    - 12600.0
+    - 24185.9974444126
+    - 6600
     material:
       refractive_index: 1
       loss: 0
@@ -389,18 +388,18 @@ model:
       - 0.11202711152116307
     - - -0.5
       - 0.4192130468065669
-    mesh_size_micrometers: 30
+    mesh_size_micrometers: 3000
   - name: Web 6
     kind: extrusion
     operation: layer
     center_micrometers:
-    - 503.331447444335
-    - 93.01416477292781
+    - 50333.1447444335
+    - 9301.41647729278
     - 0
     size_micrometers:
-    - 103.33710511133017
-    - 235.97167045414437
-    - 66
+    - 10333.710511133
+    - 23597.1670454144
+    - 6600
     material:
       refractive_index: 1
       loss: 0
@@ -439,7 +438,7 @@ model:
       - 0.10647881077390042
     - - -0.5
       - 0.43209040959265166
-    mesh_size_micrometers: 30
+    mesh_size_micrometers: 3000
   voltage: 2
   electrodes: x
   sink: z_min
@@ -454,7 +453,7 @@ model:
     face: x_max
     traction: 1.4
     stop: null
-    gap: 0.3
+    gap: 30
     penalty: 50
     steps: 1
     freestanding: true
@@ -514,16 +513,16 @@ refinement:
     - 13
     - 2
     cells: 4410
-    value: 266.5312853066593
+    value: 26653.1285306659
   - grid:
     - 38
     - 17
     - 3
     cells: 9918
-    value: 277.5362227963893
+    value: 27753.6222796389
   - grid:
     - 48
     - 21
     - 4
     cells: 18852
-    value: 281.1359740093348
+    value: 28113.5974009335

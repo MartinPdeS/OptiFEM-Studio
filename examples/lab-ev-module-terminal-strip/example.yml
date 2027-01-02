@@ -3,8 +3,7 @@ catalog_order: 360
 new: true
 name: EV module terminal strip
 category: Coupled
-description: Engineering showcase · Compare Joule heating and thermal expansion at
-  a pair of tab necks on a bonded board.
+description: "Engineering showcase · Compare Joule heating and thermal expansion at a pair of tab necks on a bonded board. Estimated domain · 90 × 54 × 9 mm."
 kind: volume
 thumbnail: thumbnail.webp
 thumbnail_motion: rotate
@@ -33,15 +32,15 @@ validation:
   - Temperature
   metrics:
   - name: Peak displacement (nm)
-    expected: 1313.0034616831406
-    tolerance: 13.130034616831406
+    expected: 19695.0519252471
+    tolerance: 196.950519252471
 model:
   project_format_version: 3
   name: EV module terminal strip
   size_micrometers:
-  - 6000
-  - 3600
-  - 600
+  - 90000
+  - 54000
+  - 9000
   grid:
   - 16
   - 10
@@ -60,13 +59,13 @@ model:
     kind: box
     operation: layer
     center_micrometers:
-    - -2600
+    - -39000
     - 0
-    - 240
+    - 3600
     size_micrometers:
-    - 800
-    - 3120
-    - 120
+    - 12000
+    - 46800
+    - 1800
     material:
       refractive_index: 1
       loss: 0
@@ -80,13 +79,13 @@ model:
     kind: box
     operation: layer
     center_micrometers:
-    - 2600
+    - 39000
     - 0
-    - 240
+    - 3600
     size_micrometers:
-    - 800
-    - 3120
-    - 120
+    - 12000
+    - 46800
+    - 1800
     material:
       refractive_index: 1
       loss: 0
@@ -102,11 +101,11 @@ model:
     center_micrometers:
     - 0
     - 0
-    - 240
+    - 3600
     size_micrometers:
-    - 2200
-    - 2960
-    - 120
+    - 33000
+    - 44400
+    - 1800
     material:
       refractive_index: 1
       loss: 0
@@ -120,13 +119,13 @@ model:
     kind: box
     operation: layer
     center_micrometers:
-    - -1650
-    - -880.0
-    - 240
+    - -24750
+    - -13200
+    - 3600
     size_micrometers:
-    - 1100
-    - 320
-    - 120
+    - 16500
+    - 4800
+    - 1800
     material:
       refractive_index: 1
       loss: 0
@@ -140,13 +139,13 @@ model:
     kind: box
     operation: layer
     center_micrometers:
-    - -1650
-    - 880.0
-    - 240
+    - -24750
+    - 13200
+    - 3600
     size_micrometers:
-    - 1100
-    - 320
-    - 120
+    - 16500
+    - 4800
+    - 1800
     material:
       refractive_index: 1
       loss: 0
@@ -160,13 +159,13 @@ model:
     kind: box
     operation: layer
     center_micrometers:
-    - 1650
-    - -880.0
-    - 240
+    - 24750
+    - -13200
+    - 3600
     size_micrometers:
-    - 1100
-    - 320
-    - 120
+    - 16500
+    - 4800
+    - 1800
     material:
       refractive_index: 1
       loss: 0
@@ -180,13 +179,13 @@ model:
     kind: box
     operation: layer
     center_micrometers:
-    - 1650
-    - 880.0
-    - 240
+    - 24750
+    - 13200
+    - 3600
     size_micrometers:
-    - 1100
-    - 320
-    - 120
+    - 16500
+    - 4800
+    - 1800
     material:
       refractive_index: 1
       loss: 0
@@ -264,16 +263,16 @@ refinement:
     - 8
     - 3
     cells: 4320
-    value: 1235.5292429808958
+    value: 18532.9386447134
   - grid:
     - 16
     - 10
     - 4
     cells: 7560
-    value: 1313.0034616831406
+    value: 19695.0519252471
   - grid:
     - 20
     - 12
     - 5
     cells: 11220
-    value: 1373.797478526483
+    value: 20606.9621778972

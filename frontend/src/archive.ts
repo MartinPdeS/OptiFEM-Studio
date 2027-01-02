@@ -260,7 +260,7 @@ export async function openArchive(file: File): Promise<Payload> {
     const settings = [s,...groups.map(plot=>({...s,...plot}))];
     for (const s of settings) {
       if (
-        !["Solids", "Mesh", "Surface", "Slice", "Clip", "Isosurface", "Volume", "Streamlines", "Deformation", "Wavefield"].includes(s.view) ||
+        !["Solids", "Mesh", "Surface", "Slice", "Clip", "Isosurface", "Volume", "Streamlines", "Deformation", "Wavefield", "Far field"].includes(s.view) ||
         ![0, 1, 2].includes(s.axis) ||
         (s.relative !== undefined && typeof s.relative !== "boolean") ||
         !s.options ||

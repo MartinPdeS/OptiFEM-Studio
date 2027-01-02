@@ -1,15 +1,14 @@
 name: Turbine stator cascade
 category: Fluid flow
-description: Wind tunnel · Follow the turning passages through four staggered guide
-  vanes. Low-speed 2D air flow with fixed walls.
+description: "Wind tunnel · Follow the turning passages through four staggered guide vanes. Low-speed 2D air flow with fixed walls. Estimated outline · 122.5 × 397.5 mm. Inlet speed preserves the original low Reynolds number."
 kind: section
 thumbnail: thumbnail.webp
 thumbnail_caption: Speed
 model:
   project_format_version: 2
   name: Turbine stator cascade
-  width_micrometers: 90000
-  height_micrometers: 46000
+  width_micrometers: 900000
+  height_micrometers: 460000
   background_material:
     refractive_index: 1.44
     thermal_conductivity: 1.4
@@ -22,10 +21,10 @@ model:
   - name: Guide vane 1 · Nose
     kind: polygon
     operation: layer
-    center_x_micrometers: -12000
-    center_y_micrometers: 18375
-    width_micrometers: 4000
-    height_micrometers: 2750
+    center_x_micrometers: -120000
+    center_y_micrometers: 183750
+    width_micrometers: 40000
+    height_micrometers: 27500
     points:
     - - 0.5
       - 0.5
@@ -50,10 +49,10 @@ model:
   - name: Guide vane 1 · Midchord
     kind: polygon
     operation: layer
-    center_x_micrometers: -8250
-    center_y_micrometers: 18000
-    width_micrometers: 4500
-    height_micrometers: 3500
+    center_x_micrometers: -82500
+    center_y_micrometers: 180000
+    width_micrometers: 45000
+    height_micrometers: 35000
     points:
     - - -0.05555555555555555
       - 0.5
@@ -78,10 +77,10 @@ model:
   - name: Guide vane 1 · Aft
     kind: polygon
     operation: layer
-    center_x_micrometers: -4875
-    center_y_micrometers: 15375
-    width_micrometers: 3250
-    height_micrometers: 6250
+    center_x_micrometers: -48750
+    center_y_micrometers: 153750
+    width_micrometers: 32500
+    height_micrometers: 62500
     points:
     - - 0.5
       - -0.5
@@ -104,10 +103,10 @@ model:
   - name: Guide vane 1 · Tail
     kind: polygon
     operation: layer
-    center_x_micrometers: -3500
-    center_y_micrometers: 13250
-    width_micrometers: 3500
-    height_micrometers: 6500
+    center_x_micrometers: -35000
+    center_y_micrometers: 132500
+    width_micrometers: 35000
+    height_micrometers: 65000
     points:
     - - 0.2857142857142857
       - -0.5
@@ -134,10 +133,10 @@ model:
   - name: Guide vane 2 · Nose
     kind: polygon
     operation: layer
-    center_x_micrometers: -12000
-    center_y_micrometers: 8375
-    width_micrometers: 4000
-    height_micrometers: 2750
+    center_x_micrometers: -120000
+    center_y_micrometers: 83750
+    width_micrometers: 40000
+    height_micrometers: 27500
     points:
     - - 0.5
       - 0.5
@@ -162,10 +161,10 @@ model:
   - name: Guide vane 2 · Midchord
     kind: polygon
     operation: layer
-    center_x_micrometers: -8250
-    center_y_micrometers: 8000
-    width_micrometers: 4500
-    height_micrometers: 3500
+    center_x_micrometers: -82500
+    center_y_micrometers: 80000
+    width_micrometers: 45000
+    height_micrometers: 35000
     points:
     - - -0.05555555555555555
       - 0.5
@@ -190,10 +189,10 @@ model:
   - name: Guide vane 2 · Aft
     kind: polygon
     operation: layer
-    center_x_micrometers: -4875
-    center_y_micrometers: 5375
-    width_micrometers: 3250
-    height_micrometers: 6250
+    center_x_micrometers: -48750
+    center_y_micrometers: 53750
+    width_micrometers: 32500
+    height_micrometers: 62500
     points:
     - - 0.5
       - -0.5
@@ -216,10 +215,10 @@ model:
   - name: Guide vane 2 · Tail
     kind: polygon
     operation: layer
-    center_x_micrometers: -3500
-    center_y_micrometers: 3250
-    width_micrometers: 3500
-    height_micrometers: 6500
+    center_x_micrometers: -35000
+    center_y_micrometers: 32500
+    width_micrometers: 35000
+    height_micrometers: 65000
     points:
     - - 0.2857142857142857
       - -0.5
@@ -246,10 +245,10 @@ model:
   - name: Guide vane 3 · Nose
     kind: polygon
     operation: layer
-    center_x_micrometers: -12000
-    center_y_micrometers: -1625
-    width_micrometers: 4000
-    height_micrometers: 2750
+    center_x_micrometers: -120000
+    center_y_micrometers: -16250
+    width_micrometers: 40000
+    height_micrometers: 27500
     points:
     - - 0.5
       - 0.5
@@ -274,10 +273,10 @@ model:
   - name: Guide vane 3 · Midchord
     kind: polygon
     operation: layer
-    center_x_micrometers: -8250
-    center_y_micrometers: -2000
-    width_micrometers: 4500
-    height_micrometers: 3500
+    center_x_micrometers: -82500
+    center_y_micrometers: -20000
+    width_micrometers: 45000
+    height_micrometers: 35000
     points:
     - - -0.05555555555555555
       - 0.5
@@ -302,10 +301,10 @@ model:
   - name: Guide vane 3 · Aft
     kind: polygon
     operation: layer
-    center_x_micrometers: -4875
-    center_y_micrometers: -4625
-    width_micrometers: 3250
-    height_micrometers: 6250
+    center_x_micrometers: -48750
+    center_y_micrometers: -46250
+    width_micrometers: 32500
+    height_micrometers: 62500
     points:
     - - 0.5
       - -0.5
@@ -328,10 +327,10 @@ model:
   - name: Guide vane 3 · Tail
     kind: polygon
     operation: layer
-    center_x_micrometers: -3500
-    center_y_micrometers: -6750
-    width_micrometers: 3500
-    height_micrometers: 6500
+    center_x_micrometers: -35000
+    center_y_micrometers: -67500
+    width_micrometers: 35000
+    height_micrometers: 65000
     points:
     - - 0.2857142857142857
       - -0.5
@@ -358,10 +357,10 @@ model:
   - name: Guide vane 4 · Nose
     kind: polygon
     operation: layer
-    center_x_micrometers: -12000
-    center_y_micrometers: -11625
-    width_micrometers: 4000
-    height_micrometers: 2750
+    center_x_micrometers: -120000
+    center_y_micrometers: -116250
+    width_micrometers: 40000
+    height_micrometers: 27500
     points:
     - - 0.5
       - 0.5
@@ -386,10 +385,10 @@ model:
   - name: Guide vane 4 · Midchord
     kind: polygon
     operation: layer
-    center_x_micrometers: -8250
-    center_y_micrometers: -12000
-    width_micrometers: 4500
-    height_micrometers: 3500
+    center_x_micrometers: -82500
+    center_y_micrometers: -120000
+    width_micrometers: 45000
+    height_micrometers: 35000
     points:
     - - -0.05555555555555555
       - 0.5
@@ -414,10 +413,10 @@ model:
   - name: Guide vane 4 · Aft
     kind: polygon
     operation: layer
-    center_x_micrometers: -4875
-    center_y_micrometers: -14625
-    width_micrometers: 3250
-    height_micrometers: 6250
+    center_x_micrometers: -48750
+    center_y_micrometers: -146250
+    width_micrometers: 32500
+    height_micrometers: 62500
     points:
     - - 0.5
       - -0.5
@@ -440,10 +439,10 @@ model:
   - name: Guide vane 4 · Tail
     kind: polygon
     operation: layer
-    center_x_micrometers: -3500
-    center_y_micrometers: -16750
-    width_micrometers: 3500
-    height_micrometers: 6500
+    center_x_micrometers: -35000
+    center_y_micrometers: -167500
+    width_micrometers: 35000
+    height_micrometers: 65000
     points:
     - - 0.2857142857142857
       - -0.5
@@ -536,14 +535,14 @@ model:
     brownian: false
     release: 0
     detector: 75
-    speed: 40
+    speed: 4
     density: 1.2
     viscosity: 0.0182
     particles: 35
     spread: 90
     offset: 0
     steps: 0
-    duration: 5600
+    duration: 560000
     transport: none
     diffusivity: 0.143
     inlet: 295
@@ -569,8 +568,8 @@ validation:
     expected: 0
     tolerance: 0.01
   - name: Drag (µN/m)
-    expected: 390.6561933
-    tolerance: 3.90656
+    expected: 39.06561933
+    tolerance: 0.390656
 studies:
 - id: stator-cascade-drag
   hint: Compare the two inner passages with the wall passages. End walls affect the
@@ -583,8 +582,8 @@ studies:
     method: Sweep
     axes:
     - key: Inlet speed
-      low: 15
-      high: 50
+      low: 1.5
+      high: 5
       count: 8
       spacing: Linear
     metric: Drag (µN/m)
@@ -634,13 +633,13 @@ studies:
 mesh_reference:
 - resolution: 54
   triangles: 10764
-  drag: 394.4553943
-  lift: 153.2145725
+  drag: 39.44553943
+  lift: 15.32145725
 - resolution: 58
   triangles: 11400
-  drag: 390.6561933
-  lift: 155.0092937
+  drag: 39.06561933
+  lift: 15.50092937
 - resolution: 64
   triangles: 13284
-  drag: 387.8019899
-  lift: 152.8784022
+  drag: 38.78019899
+  lift: 15.28784022

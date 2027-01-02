@@ -3,8 +3,7 @@ catalog_order: 330
 new: true
 name: Transmission tower insulator
 category: Electrical
-description: Engineering showcase · Compare fields across porcelain skirts between
-  a crossarm and live end fitting.
+description: "Engineering showcase · Compare fields across porcelain skirts between a crossarm and live end fitting. Estimated domain · 1.8 × 1.2 × 0.24 m."
 kind: volume
 thumbnail: thumbnail.webp
 thumbnail_motion: rotate
@@ -33,15 +32,15 @@ validation:
   - Potential
   metrics:
   - name: Stored energy (J)
-    expected: 1.5560031206463893e-15
-    tolerance: 1.5560031206463892e-17
+    expected: 3.11200624129278e-12
+    tolerance: 3.11200624129278e-14
 model:
   project_format_version: 3
   name: Transmission tower insulator
   size_micrometers:
-  - 900
-  - 600
-  - 120
+  - 1800000
+  - 1200000
+  - 240000
   grid:
   - 22
   - 16
@@ -60,12 +59,12 @@ model:
     operation: layer
     center_micrometers:
     - 0
-    - -169
+    - -338000
     - 0
     size_micrometers:
-    - 48
-    - 262
-    - 120
+    - 96000
+    - 524000
+    - 240000
     material:
       refractive_index: 1
       loss: 0
@@ -79,12 +78,12 @@ model:
     operation: layer
     center_micrometers:
     - 0
-    - 271
+    - 542000
     - 0
     size_micrometers:
-    - 810
-    - 50
-    - 120
+    - 1620000
+    - 100000
+    - 240000
     material:
       refractive_index: 1
       loss: 0
@@ -98,12 +97,12 @@ model:
     operation: layer
     center_micrometers:
     - 0
-    - -22
+    - -44000
     - 0
     size_micrometers:
-    - 190
-    - 24
-    - 120
+    - 380000
+    - 48000
+    - 240000
     material:
       refractive_index: 1
       loss: 0
@@ -117,12 +116,12 @@ model:
     operation: layer
     center_micrometers:
     - 0
-    - 22
+    - 44000
     - 0
     size_micrometers:
-    - 222
-    - 24
-    - 120
+    - 444000
+    - 48000
+    - 240000
     material:
       refractive_index: 1
       loss: 0
@@ -136,12 +135,12 @@ model:
     operation: layer
     center_micrometers:
     - 0
-    - 66
+    - 132000
     - 0
     size_micrometers:
-    - 254
-    - 24
-    - 120
+    - 508000
+    - 48000
+    - 240000
     material:
       refractive_index: 1
       loss: 0
@@ -155,12 +154,12 @@ model:
     operation: layer
     center_micrometers:
     - 0
-    - 110
+    - 220000
     - 0
     size_micrometers:
-    - 190
-    - 24
-    - 120
+    - 380000
+    - 48000
+    - 240000
     material:
       refractive_index: 1
       loss: 0
@@ -174,12 +173,12 @@ model:
     operation: layer
     center_micrometers:
     - 0
-    - 154
+    - 308000
     - 0
     size_micrometers:
-    - 222
-    - 24
-    - 120
+    - 444000
+    - 48000
+    - 240000
     material:
       refractive_index: 1
       loss: 0
@@ -193,12 +192,12 @@ model:
     operation: layer
     center_micrometers:
     - 0
-    - 198
+    - 396000
     - 0
     size_micrometers:
-    - 254
-    - 24
-    - 120
+    - 508000
+    - 48000
+    - 240000
     material:
       refractive_index: 1
       loss: 0
@@ -212,12 +211,12 @@ model:
     operation: layer
     center_micrometers:
     - 0
-    - 93
+    - 186000
     - 0
     size_micrometers:
-    - 76
-    - 254
-    - 120
+    - 152000
+    - 508000
+    - 240000
     material:
       refractive_index: 1
       loss: 0
@@ -296,16 +295,16 @@ refinement:
     - 12
     - 3
     cells: 9108
-    value: 1.5623994894898924e-15
+    value: 3.12479897897978e-12
   - grid:
     - 22
     - 16
     - 4
     cells: 17280
-    value: 1.5560031206463893e-15
+    value: 3.11200624129278e-12
   - grid:
     - 28
     - 20
     - 5
     cells: 26520
-    value: 1.5531335588221196e-15
+    value: 3.10626711764424e-12

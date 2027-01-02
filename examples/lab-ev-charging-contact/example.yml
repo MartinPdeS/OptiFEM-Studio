@@ -3,8 +3,7 @@ catalog_order: 335
 new: true
 name: EV charging contact
 category: Electrical
-description: Engineering showcase · Trace current across the spring fingers of an
-  ideal bonded connector.
+description: "Engineering showcase · Trace current across the spring fingers of an ideal bonded connector. Estimated domain · 18 × 12 × 2.4 mm."
 kind: volume
 thumbnail: thumbnail.webp
 thumbnail_motion: rotate
@@ -33,15 +32,15 @@ validation:
   - Potential
   metrics:
   - name: Terminal current (A)
-    expected: 0.7529595620166828
-    tolerance: 0.0075295956201668285
+    expected: 15.0591912403337
+    tolerance: 0.150591912403337
 model:
   project_format_version: 3
   name: EV charging contact
   size_micrometers:
-  - 900
-  - 600
-  - 120
+  - 18000
+  - 12000
+  - 2400
   grid:
   - 22
   - 16
@@ -59,13 +58,13 @@ model:
     kind: box
     operation: layer
     center_micrometers:
-    - -355
+    - -7100
     - 0
     - 0
     size_micrometers:
-    - 190
-    - 450
-    - 120
+    - 3800
+    - 9000
+    - 2400
     material:
       refractive_index: 1
       loss: 0
@@ -78,13 +77,13 @@ model:
     kind: box
     operation: layer
     center_micrometers:
-    - 355
+    - 7100
     - 0
     - 0
     size_micrometers:
-    - 190
-    - 450
-    - 120
+    - 3800
+    - 9000
+    - 2400
     material:
       refractive_index: 1
       loss: 0
@@ -98,12 +97,12 @@ model:
     operation: layer
     center_micrometers:
     - 0
-    - -184
+    - -3680
     - 0
     size_micrometers:
-    - 520
-    - 36
-    - 120
+    - 10400
+    - 720
+    - 2400
     material:
       refractive_index: 1
       loss: 0
@@ -117,12 +116,12 @@ model:
     operation: layer
     center_micrometers:
     - 0
-    - -92
+    - -1840
     - 0
     size_micrometers:
-    - 520
-    - 36
-    - 120
+    - 10400
+    - 720
+    - 2400
     material:
       refractive_index: 1
       loss: 0
@@ -139,9 +138,9 @@ model:
     - 0
     - 0
     size_micrometers:
-    - 520
-    - 36
-    - 120
+    - 10400
+    - 720
+    - 2400
     material:
       refractive_index: 1
       loss: 0
@@ -155,12 +154,12 @@ model:
     operation: layer
     center_micrometers:
     - 0
-    - 92
+    - 1840
     - 0
     size_micrometers:
-    - 520
-    - 36
-    - 120
+    - 10400
+    - 720
+    - 2400
     material:
       refractive_index: 1
       loss: 0
@@ -174,12 +173,12 @@ model:
     operation: layer
     center_micrometers:
     - 0
-    - 184
+    - 3680
     - 0
     size_micrometers:
-    - 520
-    - 36
-    - 120
+    - 10400
+    - 720
+    - 2400
     material:
       refractive_index: 1
       loss: 0
@@ -251,16 +250,16 @@ refinement:
     - 12
     - 3
     cells: 6156
-    value: 0.7531345766459469
+    value: 15.0626915329189
   - grid:
     - 22
     - 16
     - 4
     cells: 10488
-    value: 0.7529595620166828
+    value: 15.0591912403337
   - grid:
     - 28
     - 20
     - 5
     cells: 22620
-    value: 0.751962501706357
+    value: 15.0392500341271

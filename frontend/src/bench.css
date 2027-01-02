@@ -696,19 +696,12 @@
   min-width: 0;
   font-variant-numeric: tabular-nums;
 }
-.em-segments, .em-play, .em-label, .em-ellipse {
+.em-play, .em-label, .em-ellipse {
   display: flex;
   align-items: center;
   gap: 5px;
   min-width: 0;
 }
-.em-segments {
-  gap: 2px;
-  background: var(--area);
-  padding: 3px;
-  border-radius: 8px;
-}
-.em-segments small { padding: 0 7px; color: var(--mute); font-size: 12px; }
 :is(.work2,.work3) .em-controls button {
   display: inline-flex;
   align-items: center;
@@ -723,7 +716,6 @@
   color: var(--mute);
   white-space: nowrap;
 }
-:is(.work2,.work3) .em-segments button { flex: 1 1 auto; min-width: 24px; }
 :is(.work2,.work3) .em-controls button:hover { color:var(--ink); background:var(--line) }
 :is(.work2,.work3) .em-controls button[aria-pressed=true] {
   background: color-mix(in srgb,var(--blue) 16%, transparent);

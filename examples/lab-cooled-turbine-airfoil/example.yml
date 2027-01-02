@@ -3,8 +3,7 @@ catalog_order: 312
 new: true
 name: Cooled turbine airfoil
 category: Thermal
-description: Engineering showcase · Study the heat path around staggered conducting
-  cores that represent cooled passages.
+description: "Engineering showcase · Study the heat path around staggered conducting cores that represent cooled passages. Estimated domain · 108 × 72 × 18 mm."
 kind: volume
 thumbnail: thumbnail.webp
 thumbnail_caption: Temperature
@@ -36,9 +35,9 @@ model:
   project_format_version: 3
   name: Cooled turbine airfoil
   size_micrometers:
-  - 9000.0
-  - 6000.0
-  - 1500.0
+  - 108000
+  - 72000
+  - 18000
   grid:
   - 18
   - 12
@@ -61,14 +60,14 @@ model:
     - 0.0
     - 0.0
     size_micrometers:
-    - 8175.0
-    - 4200.0
-    - 1500.0
+    - 98100
+    - 50400
+    - 18000
     material:
       refractive_index: 1
       loss: 0
       thermal_conductivity: 16
-      volumetric_heat_source: 1400000000.0
+      volumetric_heat_source: 9722222.22222222
       electrical_conductivity: 0.0001
       relative_permittivity: 1
       capacity: 2200000
@@ -95,13 +94,13 @@ model:
     kind: cylinder
     operation: layer
     center_micrometers:
-    - -3022.5
-    - -240.0
+    - -36270
+    - -2880
     - 0.0
     size_micrometers:
-    - 847.5
-    - 847.5
-    - 1500.0
+    - 10170
+    - 10170
+    - 18000
     material:
       refractive_index: 1
       loss: 0
@@ -115,13 +114,13 @@ model:
     kind: cylinder
     operation: layer
     center_micrometers:
-    - -2025.0
-    - -307.5
+    - -24300
+    - -3690
     - 0.0
     size_micrometers:
-    - 765.0
-    - 765.0
-    - 1500.0
+    - 9180
+    - 9180
+    - 18000
     material:
       refractive_index: 1
       loss: 0
@@ -135,13 +134,13 @@ model:
     kind: cylinder
     operation: layer
     center_micrometers:
-    - -1027.5
-    - -330.0
+    - -12330
+    - -3960
     - 0.0
     size_micrometers:
-    - 682.5
-    - 682.5
-    - 1500.0
+    - 8190
+    - 8190
+    - 18000
     material:
       refractive_index: 1
       loss: 0
@@ -155,13 +154,13 @@ model:
     kind: cylinder
     operation: layer
     center_micrometers:
-    - -30.0
-    - -307.5
+    - -360
+    - -3690
     - 0.0
     size_micrometers:
-    - 600.0
-    - 600.0
-    - 1500.0
+    - 7200
+    - 7200
+    - 18000
     material:
       refractive_index: 1
       loss: 0
@@ -175,13 +174,13 @@ model:
     kind: cylinder
     operation: layer
     center_micrometers:
-    - 967.5
-    - -240.0
+    - 11610
+    - -2880
     - 0.0
     size_micrometers:
-    - 517.5
-    - 517.5
-    - 1500.0
+    - 6210
+    - 6210
+    - 18000
     material:
       refractive_index: 1
       loss: 0
@@ -195,13 +194,13 @@ model:
     kind: cylinder
     operation: layer
     center_micrometers:
-    - 1965.0
-    - -127.5
+    - 23580
+    - -1530
     - 0.0
     size_micrometers:
-    - 435.0
-    - 435.0
-    - 1500.0
+    - 5220
+    - 5220
+    - 18000
     material:
       refractive_index: 1
       loss: 0
@@ -215,13 +214,13 @@ model:
     kind: cylinder
     operation: layer
     center_micrometers:
-    - 2962.5
-    - 30.0
+    - 35550
+    - 360
     - 0.0
     size_micrometers:
-    - 352.5
-    - 352.5
-    - 1500.0
+    - 4230
+    - 4230
+    - 18000
     material:
       refractive_index: 1
       loss: 0
@@ -237,7 +236,7 @@ model:
   temperature: 298.15
   absorbing_layer: 0
   transient:
-    duration: 160000000
+    duration: 23040000000
     steps: 12
     initial: 298.15
     lumped: true
@@ -252,8 +251,8 @@ studies:
     method: Sweep
     axes:
     - key: 1 · Source · Heat source
-      low: 300000000.0
-      high: 2400000000.0
+      low: 2083333.33333333
+      high: 16666666.6666667
       count: 8
       spacing: Linear
     metric: Peak over time (K)

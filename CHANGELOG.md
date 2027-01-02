@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+- Update gallery dimensions, meshes and previews. Identify nominal engineering estimates and document the full-scale aircraft and tower examples.
+- Select fields consistently across Results and Wavefield, plot far-field patterns directly and manage streamlines in one place.
+- Group model summaries, solver resources and measurements in matching inspector cards. Keep governing equations in Physics.
+
 ## [0.49.1] - 2027-01-02
 
 - Switch the NASA aircraft between optical scattering and an enlarged lab replica for airflow, heat transfer, structural loads and vibration modes. Transfer steady air pressure and shear to the airframe for one-way deformation with OptiFEM 0.39.9.

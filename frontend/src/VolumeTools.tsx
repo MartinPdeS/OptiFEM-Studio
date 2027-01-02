@@ -1,3 +1,4 @@
+import { StreamlineControls } from "./StreamlineControls";
 import { PlotIcon, PlotRange } from "./PlotGallery";
 import { allowStyleSaving } from "./plotOptions";
 import { ContourIntervals } from "./ContourIntervals";
@@ -37,6 +38,11 @@ export function VolumeTools({ state }: { state: Props }) {
       beforeInspection.current = null;
     }
   }, [mode, state.meshView, state.rig]);
+  const streamControls = state.hasLines && <StreamlineControls
+    settings={{source:options.probeSeeds && state.probes.length ? "probes" : "domain",
+      ...options.seeding,density:options.density}}
+    probes={state.probes.length} count={state.figure?.trajectories.length} tubes={view==="Streamlines"} inline={view==="Streamlines"}
+    change={({density,...seeding})=>configure({...options,probeSeeds:false,density,seeding})}/>;
   const [bar,setBar]=useState<HTMLDivElement|null>(null);
   const [settings,setSettings]=useState<HTMLDivElement|null>(null);
   const [histogram, setHistogram]=useState<HTMLDivElement|null>(null);
@@ -121,6 +127,7 @@ export function VolumeTools({ state }: { state: Props }) {
       </>}
       {mode==="Results" && field && <FieldControls inline allowStyleSaving={allowStyleSaving} settingsHost={settings ?? undefined}
         view={view}
+        streamlineSettings={view==="Streamlines" ? {controls:streamControls, count:state.figure?.trajectories.length} : undefined}
         gallery={{
           icon:label=><PlotIcon label={label} palette={palette}/>,
           range:state.figure && <PlotRange name={field.name} unit={field.unit} palette={palette}
@@ -194,19 +201,24 @@ export function VolumeTools({ state }: { state: Props }) {
               unavailable={state.canWave ? undefined : "Requires complex optical fields and 3D rendering."}
               help="Choose propagation, intensity, phase or a signed component of the optical field."
               select={()=>show("Wavefield")}/>
+            {!!result?.farField?.length && <PlotChoice label="Far field" icon={<PlotIcon label="Far field" palette="Inferno"/>}
+              active={view==="Far field"} unavailable={reference ? "Exit comparison to inspect the angular pattern." : undefined}
+              help="Inspect differential scattering by direction and compare the two principal cuts."
+              select={()=>show("Far field")}/>}
           </>,choices)}
           {view==="Slice" && !options.cross && <ResultSlot name="measureTools"><button aria-label="Measure slice region" data-help="Drag a rectangle across the 3D slice to calculate area, mean and integral."
           aria-pressed={areaTool} onClick={()=>{selectArea(!areaTool);setPlacingProbe(false);traceSegment([])}}><ScanLine/> Measure slice region</button></ResultSlot>}
         </>}/>
       }
     </div></ResultSlot>
-    {mode==="Results" && field && <Visualization key={state.result?.meshId} state={state}/>}
+    {mode==="Results" && field && view!=="Far field" && <Visualization key={state.result?.meshId} state={state}/>}
     {mode==="Results" && field && <ResultSlot name="reset">
       {!reference && <button type="button" className="plot-reset" onClick={state.resetPhysicsPlot}
         data-help="Restore the recommended field, view, plane and color scale. Keeps your added layers and camera keys."><RotateCcw size={14}/>Physics defaults</button>}
     </ResultSlot>}
-    {mode==="Results" && field && <ResultSlot name="appearance">
+    {mode==="Results" && field && view!=="Far field" && <ResultSlot name="appearance">
       <div id="plot-settings" hidden={view==="Wavefield"} ref={setSettings}/>
+      {view!=="Streamlines" && streamControls}
       {volume && <details className="volume-curve">
         <summary>Volume detail</summary>
         <label>Gradient shading

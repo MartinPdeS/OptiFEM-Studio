@@ -3,9 +3,7 @@ schema_version: 2
 catalog_order: 477
 new: true
 category: Heat transfer
-description: Heat the NASA Webb printable primary mirror assembly and cool its rear
-  mount. Inspect thermal distortion of this simplified scale model with uniform material
-  properties.
+description: "Heat the NASA Webb printable primary mirror assembly and cool its rear mount. Inspect thermal distortion of this simplified model with uniform material properties. Approximate 6.5 m mirror based on the printable assembly."
 kind: volume
 thumbnail: thumbnail.webp
 thumbnail_motion: rotate
@@ -32,15 +30,15 @@ validation:
   - Displacement
   metrics:
   - name: Peak displacement (nm)
-    expected: 4203.46
-    tolerance: 10
+    expected: 241476.16662
+    tolerance: 574.47
 model:
   project_format_version: 3
   name: Webb mirror thermal drift
   size_micrometers:
-  - 116000
-  - 72000
-  - 158000
+  - 6663852
+  - 4136184
+  - 9076626
   grid:
   - 10
   - 10
@@ -50,7 +48,7 @@ model:
     refractive_index: 1
     loss: 0
     thermal_conductivity: 145
-    volumetric_heat_source: 80000
+    volumetric_heat_source: 24.2412650030943
     electrical_conductivity: 1
     relative_permittivity: 1
   items: []
@@ -68,9 +66,7 @@ model:
     clamp: y_min
 studies:
 - id: webb-hardware
-  hint: Heat the NASA Webb printable primary mirror assembly and cool its rear mount.
-    Inspect thermal distortion of this simplified scale model with uniform material
-    properties.
+  hint: "Heat the NASA Webb printable primary mirror assembly and cool its rear mount. Inspect thermal distortion of this simplified model with uniform material properties."
   order: 477
   plan:
     version: 1
@@ -78,8 +74,8 @@ studies:
     method: Sweep
     axes:
     - key: Internal heating
-      low: 20000
-      high: 120000
+      low: 6.06031625077357
+      high: 36.3618975046414
       count: 4
       spacing: Linear
     metric: Peak displacement (nm)

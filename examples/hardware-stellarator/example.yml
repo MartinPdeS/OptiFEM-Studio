@@ -3,9 +3,7 @@ schema_version: 2
 catalog_order: 482
 new: true
 category: Heat transfer
-description: Inspect five cooling bands on the twisted blanket of a miniature stellarator.
-  The Proxima Fusion model provides the coils and blanket. The solve uses uniform
-  internal heating in the blanket only and excludes plasma dynamics.
+description: "Inspect five cooling bands on the twisted blanket of a stellarator. The Proxima Fusion model provides the coils and blanket. The solve uses uniform internal heating in the blanket only and excludes plasma dynamics. Estimated 16 m coil envelope."
 kind: volume
 thumbnail: thumbnail.webp
 thumbnail_caption: Temperature
@@ -37,9 +35,9 @@ model:
   project_format_version: 3
   name: Stellarator blanket cooling
   size_micrometers:
-  - 36000
-  - 36000
-  - 8200
+  - 18000000
+  - 18000000
+  - 4100000
   grid:
   - 10
   - 10
@@ -49,7 +47,7 @@ model:
     refractive_index: 1
     loss: 0
     thermal_conductivity: 15
-    volumetric_heat_source: 90000000
+    volumetric_heat_source: 360
     electrical_conductivity: 1
     relative_permittivity: 1
   fitted_regions:
@@ -81,9 +79,7 @@ model:
   hardware_design: stellarator
 studies:
 - id: stellarator-heating
-  hint: Inspect five cooling bands on the twisted blanket of a miniature stellarator.
-    The Proxima Fusion model provides the coils and blanket. The solve uses uniform
-    internal heating in the blanket only and excludes plasma dynamics.
+  hint: "Inspect five cooling bands on the twisted blanket of a stellarator. The Proxima Fusion model provides the coils and blanket. The solve uses uniform internal heating in the blanket only and excludes plasma dynamics."
   order: 482
   plan:
     version: 1
@@ -91,8 +87,8 @@ studies:
     method: Sweep
     axes:
     - key: Internal heating
-      low: 22500000.0
-      high: 135000000.0
+      low: 90
+      high: 540
       count: 5
       spacing: Linear
     metric: Peak above sink (K)

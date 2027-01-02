@@ -3,8 +3,7 @@ catalog_order: 331
 new: true
 name: Spark plug gap
 category: Electrical
-description: Engineering showcase · Inspect field concentration between the center
-  electrode and the return strap before discharge.
+description: "Engineering showcase · Inspect field concentration between the center electrode and the return strap before discharge. Estimated domain · 9 × 6 × 1.2 mm."
 kind: volume
 thumbnail: thumbnail.webp
 thumbnail_motion: rotate
@@ -33,15 +32,15 @@ validation:
   - Potential
   metrics:
   - name: Stored energy (J)
-    expected: 2.5207424024103657e-15
-    tolerance: 2.5207424024103658e-17
+    expected: 2.52074240241037e-14
+    tolerance: 2.52074240241037e-16
 model:
   project_format_version: 3
   name: Spark plug gap
   size_micrometers:
-  - 900
-  - 600
-  - 120
+  - 9000
+  - 6000
+  - 1200
   grid:
   - 22
   - 16
@@ -60,12 +59,12 @@ model:
     operation: layer
     center_micrometers:
     - 0
-    - -172
+    - -1720
     - 0
     size_micrometers:
-    - 208
-    - 248
-    - 120
+    - 2080
+    - 2480
+    - 1200
     material:
       refractive_index: 1
       loss: 0
@@ -79,12 +78,12 @@ model:
     operation: layer
     center_micrometers:
     - 0
-    - -169
+    - -1690
     - 0
     size_micrometers:
-    - 90
-    - 262
-    - 120
+    - 900
+    - 2620
+    - 1200
     material:
       refractive_index: 1
       loss: 0
@@ -98,12 +97,12 @@ model:
     operation: layer
     center_micrometers:
     - 0
-    - 144
+    - 1440
     - 0
     size_micrometers:
-    - 366
-    - 50
-    - 120
+    - 3660
+    - 500
+    - 1200
     material:
       refractive_index: 1
       loss: 0
@@ -116,13 +115,13 @@ model:
     kind: box
     operation: layer
     center_micrometers:
-    - -175
-    - -214
+    - -1750
+    - -2140
     - 0
     size_micrometers:
-    - 140
-    - 110
-    - 120
+    - 1400
+    - 1100
+    - 1200
     material:
       refractive_index: 1
       loss: 0
@@ -135,13 +134,13 @@ model:
     kind: box
     operation: layer
     center_micrometers:
-    - 175
-    - -214
+    - 1750
+    - -2140
     - 0
     size_micrometers:
-    - 140
-    - 110
-    - 120
+    - 1400
+    - 1100
+    - 1200
     material:
       refractive_index: 1
       loss: 0
@@ -154,13 +153,13 @@ model:
     kind: box
     operation: layer
     center_micrometers:
-    - 160
-    - 40
+    - 1600
+    - 400
     - 0
     size_micrometers:
-    - 44
-    - 170
-    - 120
+    - 440
+    - 1700
+    - 1200
     material:
       refractive_index: 1
       loss: 0
@@ -239,16 +238,16 @@ refinement:
     - 12
     - 3
     cells: 8550
-    value: 2.5410441065105854e-15
+    value: 2.54104410651059e-14
   - grid:
     - 22
     - 16
     - 4
     cells: 16368
-    value: 2.5207424024103657e-15
+    value: 2.52074240241037e-14
   - grid:
     - 28
     - 20
     - 5
     cells: 27300
-    value: 2.478344428645536e-15
+    value: 2.47834442864554e-14

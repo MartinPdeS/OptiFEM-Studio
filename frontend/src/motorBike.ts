@@ -74,7 +74,7 @@ export function useMotorBike(enabled: boolean) {
   return { geometry: enabled ? geometry : undefined, failed };
 }
 
-export function referenceBody(geometry: T.BufferGeometry) {
+export function referenceBody(geometry: T.BufferGeometry, tunnelLengthUm: number) {
   const body = new T.Mesh(
     geometry.clone(),
     new T.MeshStandardMaterial({
@@ -84,6 +84,8 @@ export function referenceBody(geometry: T.BufferGeometry) {
       side: T.DoubleSide,
     }),
   );
+  // The decoded OBJ uses the original 10 mm tunnel coordinates.
+  body.scale.setScalar(tunnelLengthUm / 10000);
   body.castShadow = true;
   body.receiveShadow = true;
   return body;

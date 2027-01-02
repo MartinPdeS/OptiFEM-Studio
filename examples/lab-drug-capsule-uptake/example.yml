@@ -3,8 +3,7 @@ catalog_order: 355
 new: true
 name: Drug capsule uptake
 category: Transport
-description: Engineering showcase · Observe inward diffusion through a segmented capsule
-  wall under an external dose. Microscale tracer analogue.
+description: "Engineering showcase · Observe inward diffusion through a segmented capsule wall under an external dose. Estimated domain · 4 × 2 × 0.6 mm. Illustrative transport coefficients."
 kind: volume
 thumbnail: thumbnail.webp
 thumbnail_caption: Tracer
@@ -39,9 +38,9 @@ model:
   project_format_version: 3
   name: Drug capsule uptake
   size_micrometers:
-  - 4
-  - 2
-  - 0.6
+  - 4000
+  - 2000
+  - 600
   grid:
   - 28
   - 14
@@ -59,13 +58,13 @@ model:
     kind: cylinder
     operation: layer
     center_micrometers:
-    - 0.78
+    - 780
     - 0.0
     - 0
     size_micrometers:
-    - 0.36
-    - 0.36
-    - 0.6
+    - 360
+    - 360
+    - 600
     material:
       refractive_index: 1
       loss: 0
@@ -78,13 +77,13 @@ model:
     kind: cylinder
     operation: layer
     center_micrometers:
-    - 0.675499815
-    - 0.39
+    - 675.499815
+    - 390
     - 0
     size_micrometers:
-    - 0.36
-    - 0.36
-    - 0.6
+    - 360
+    - 360
+    - 600
     material:
       refractive_index: 1
       loss: 0
@@ -97,13 +96,13 @@ model:
     kind: cylinder
     operation: layer
     center_micrometers:
-    - 0.39
-    - 0.675499815
+    - 390
+    - 675.499815
     - 0
     size_micrometers:
-    - 0.36
-    - 0.36
-    - 0.6
+    - 360
+    - 360
+    - 600
     material:
       refractive_index: 1
       loss: 0
@@ -116,13 +115,13 @@ model:
     kind: cylinder
     operation: layer
     center_micrometers:
-    - 4.7761225166746774e-17
-    - 0.78
+    - 4.77612251667468e-14
+    - 780
     - 0
     size_micrometers:
-    - 0.36
-    - 0.36
-    - 0.6
+    - 360
+    - 360
+    - 600
     material:
       refractive_index: 1
       loss: 0
@@ -135,13 +134,13 @@ model:
     kind: cylinder
     operation: layer
     center_micrometers:
-    - -0.39
-    - 0.675499815
+    - -390
+    - 675.499815
     - 0
     size_micrometers:
-    - 0.36
-    - 0.36
-    - 0.6
+    - 360
+    - 360
+    - 600
     material:
       refractive_index: 1
       loss: 0
@@ -154,13 +153,13 @@ model:
     kind: cylinder
     operation: layer
     center_micrometers:
-    - -0.675499815
-    - 0.39
+    - -675.499815
+    - 390
     - 0
     size_micrometers:
-    - 0.36
-    - 0.36
-    - 0.6
+    - 360
+    - 360
+    - 600
     material:
       refractive_index: 1
       loss: 0
@@ -173,13 +172,13 @@ model:
     kind: cylinder
     operation: layer
     center_micrometers:
-    - -0.78
-    - 9.552245033349355e-17
+    - -780
+    - 9.55224503334936e-14
     - 0
     size_micrometers:
-    - 0.36
-    - 0.36
-    - 0.6
+    - 360
+    - 360
+    - 600
     material:
       refractive_index: 1
       loss: 0
@@ -192,13 +191,13 @@ model:
     kind: cylinder
     operation: layer
     center_micrometers:
-    - -0.675499815
-    - -0.39
+    - -675.499815
+    - -390
     - 0
     size_micrometers:
-    - 0.36
-    - 0.36
-    - 0.6
+    - 360
+    - 360
+    - 600
     material:
       refractive_index: 1
       loss: 0
@@ -211,13 +210,13 @@ model:
     kind: cylinder
     operation: layer
     center_micrometers:
-    - -0.39
-    - -0.675499815
+    - -390
+    - -675.499815
     - 0
     size_micrometers:
-    - 0.36
-    - 0.36
-    - 0.6
+    - 360
+    - 360
+    - 600
     material:
       refractive_index: 1
       loss: 0
@@ -230,13 +229,13 @@ model:
     kind: cylinder
     operation: layer
     center_micrometers:
-    - -1.4328367550024033e-16
-    - -0.78
+    - -1.4328367550024e-13
+    - -780
     - 0
     size_micrometers:
-    - 0.36
-    - 0.36
-    - 0.6
+    - 360
+    - 360
+    - 600
     material:
       refractive_index: 1
       loss: 0
@@ -249,13 +248,13 @@ model:
     kind: cylinder
     operation: layer
     center_micrometers:
-    - 0.39
-    - -0.675499815
+    - 390
+    - -675.499815
     - 0
     size_micrometers:
-    - 0.36
-    - 0.36
-    - 0.6
+    - 360
+    - 360
+    - 600
     material:
       refractive_index: 1
       loss: 0
@@ -268,13 +267,13 @@ model:
     kind: cylinder
     operation: layer
     center_micrometers:
-    - 0.675499815
-    - -0.39
+    - 675.499815
+    - -390
     - 0
     size_micrometers:
-    - 0.36
-    - 0.36
-    - 0.6
+    - 360
+    - 360
+    - 600
     material:
       refractive_index: 1
       loss: 0
@@ -304,51 +303,51 @@ model:
     regions:
       '1':
         diffusion: 1.3e-09
-        reaction: 15000.0
+        reaction: 0.015
         source: 0
       '2':
         diffusion: 1.3e-09
-        reaction: 18000.0
+        reaction: 0.018
         source: 0
       '3':
         diffusion: 1.3e-09
-        reaction: 21000.0
+        reaction: 0.021
         source: 0
       '4':
         diffusion: 1.3e-09
-        reaction: 15000.0
+        reaction: 0.015
         source: 0
       '5':
         diffusion: 1.3e-09
-        reaction: 18000.0
+        reaction: 0.018
         source: 0
       '6':
         diffusion: 1.3e-09
-        reaction: 21000.0
+        reaction: 0.021
         source: 0
       '7':
         diffusion: 1.3e-09
-        reaction: 15000.0
+        reaction: 0.015
         source: 0
       '8':
         diffusion: 1.3e-09
-        reaction: 18000.0
+        reaction: 0.018
         source: 0
       '9':
         diffusion: 1.3e-09
-        reaction: 21000.0
+        reaction: 0.021
         source: 0
       '10':
         diffusion: 1.3e-09
-        reaction: 15000.0
+        reaction: 0.015
         source: 0
       '11':
         diffusion: 1.3e-09
-        reaction: 18000.0
+        reaction: 0.018
         source: 0
       '12':
         diffusion: 1.3e-09
-        reaction: 21000.0
+        reaction: 0.021
         source: 0
     faces:
     - kind: fixed
@@ -364,7 +363,7 @@ model:
     - kind: flux
       value: 0
     evolution:
-      duration: 0.00055
+      duration: 550
       steps: 24
 studies:
 - id: lab-drug-capsule-uptake
@@ -376,8 +375,8 @@ studies:
     method: Sweep
     axes:
     - key: Integration duration
-      low: 0.00016
-      high: 0.00076
+      low: 160
+      high: 760
       count: 8
       spacing: Linear
     metric: Mean Tracer (1)

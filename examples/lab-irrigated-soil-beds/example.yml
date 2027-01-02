@@ -3,8 +3,7 @@ catalog_order: 359
 new: true
 name: Irrigated soil beds
 category: Transport
-description: Engineering showcase · Compare solute penetration across planted furrows
-  and a buried drain. Microscale tracer analogue.
+description: "Engineering showcase · Compare solute penetration across planted furrows and a buried drain. Estimated domain · 20 × 10 × 3 m. Illustrative transport coefficients."
 kind: volume
 thumbnail: thumbnail.webp
 thumbnail_caption: Tracer
@@ -39,9 +38,9 @@ model:
   project_format_version: 3
   name: Irrigated soil beds
   size_micrometers:
-  - 4
-  - 2
-  - 0.6
+  - 20000000
+  - 10000000
+  - 3000000
   grid:
   - 28
   - 14
@@ -59,13 +58,13 @@ model:
     kind: box
     operation: layer
     center_micrometers:
-    - -1.4
-    - 0.63
+    - -7000000
+    - 3150000
     - 0
     size_micrometers:
-    - 0.36
-    - 0.74
-    - 0.6
+    - 1800000
+    - 3700000
+    - 3000000
     material:
       refractive_index: 1
       loss: 0
@@ -78,13 +77,13 @@ model:
     kind: box
     operation: layer
     center_micrometers:
-    - -0.74
-    - 0.63
+    - -3700000
+    - 3150000
     - 0
     size_micrometers:
-    - 0.36
-    - 0.74
-    - 0.6
+    - 1800000
+    - 3700000
+    - 3000000
     material:
       refractive_index: 1
       loss: 0
@@ -97,13 +96,13 @@ model:
     kind: box
     operation: layer
     center_micrometers:
-    - -0.08
-    - 0.63
+    - -400000
+    - 3150000
     - 0
     size_micrometers:
-    - 0.36
-    - 0.74
-    - 0.6
+    - 1800000
+    - 3700000
+    - 3000000
     material:
       refractive_index: 1
       loss: 0
@@ -116,13 +115,13 @@ model:
     kind: box
     operation: layer
     center_micrometers:
-    - 0.58
-    - 0.63
+    - 2900000
+    - 3150000
     - 0
     size_micrometers:
-    - 0.36
-    - 0.74
-    - 0.6
+    - 1800000
+    - 3700000
+    - 3000000
     material:
       refractive_index: 1
       loss: 0
@@ -135,13 +134,13 @@ model:
     kind: box
     operation: layer
     center_micrometers:
-    - 1.24
-    - 0.63
+    - 6200000
+    - 3150000
     - 0
     size_micrometers:
-    - 0.36
-    - 0.74
-    - 0.6
+    - 1800000
+    - 3700000
+    - 3000000
     material:
       refractive_index: 1
       loss: 0
@@ -154,13 +153,13 @@ model:
     kind: box
     operation: layer
     center_micrometers:
-    - 0.4
-    - -0.54
+    - 2000000
+    - -2700000
     - 0
     size_micrometers:
-    - 2.85
-    - 0.21
-    - 0.6
+    - 14250000
+    - 1050000
+    - 3000000
     material:
       refractive_index: 1
       loss: 0
@@ -178,39 +177,39 @@ model:
   equations:
   - name: Tracer
     unit: '1'
-    diffusion: 2.0e-09
+    diffusion: 1.0e-05
     reaction: 0
     source: 0
     drift:
-    - 0.01
+    - 1.0e-05
     - 0
     - 0
     coupling:
     - 0
     regions:
       '1':
-        diffusion: 1.3e-09
-        reaction: 22200.0
+        diffusion: 6.5e-06
+        reaction: 4.44e-06
         source: 0
       '2':
-        diffusion: 1.3e-09
-        reaction: 26640.0
+        diffusion: 6.5e-06
+        reaction: 5.328e-06
         source: 0
       '3':
-        diffusion: 1.3e-09
-        reaction: 31080.0
+        diffusion: 6.5e-06
+        reaction: 6.216e-06
         source: 0
       '4':
-        diffusion: 1.3e-09
-        reaction: 22200.0
+        diffusion: 6.5e-06
+        reaction: 4.44e-06
         source: 0
       '5':
-        diffusion: 1.3e-09
-        reaction: 26640.0
+        diffusion: 6.5e-06
+        reaction: 5.328e-06
         source: 0
       '6':
-        diffusion: 1.3e-09
-        reaction: 31080.0
+        diffusion: 6.5e-06
+        reaction: 6.216e-06
         source: 0
     faces:
     - kind: fixed
@@ -226,7 +225,7 @@ model:
     - kind: flux
       value: 0
     evolution:
-      duration: 0.00055
+      duration: 2750000
       steps: 24
 studies:
 - id: lab-irrigated-soil-beds
@@ -238,8 +237,8 @@ studies:
     method: Sweep
     axes:
     - key: Integration duration
-      low: 0.00016
-      high: 0.00076
+      low: 800000.0
+      high: 3800000
       count: 8
       spacing: Linear
     metric: Mean Tracer (1)

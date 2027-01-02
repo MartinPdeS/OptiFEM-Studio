@@ -12,12 +12,13 @@ import OptiFEM
 from OptiFEM import FunctionSpace, _native
 from OptiFEM.scattering import _scattering_dofs
 from ._inputs import _number
+from .limits import MAX_LENGTH_UM
 
 
 HARDWARE = json.loads(Path(__file__).with_name("hardware.json").read_text())
 
 
-def triple(*, values, low=-1e4, high=1e4):
+def triple(*, values, low=-MAX_LENGTH_UM, high=MAX_LENGTH_UM):
     """Validate three Cartesian entries with inclusive bounds."""
     if not isinstance(values, list) or len(values) != 3:
         raise ValueError("Expected three Cartesian entries.")
@@ -73,8 +74,12 @@ def fitted_mesh(*, extent, size, grid, spacing, mode, layers, order, solids, pro
         if not spec or mode not in spec.get("studies", [spec["physics"]]) or solids:
             raise ValueError("Use the supplied hardware physics and topology.")
         stretch = np.asarray(size) / spec["size"]
-        scale = spec.get("engineeringScale", 1) if mode != "scattering" else 1
-        if np.any((stretch < 0.25 * scale) | (stretch > 4 * scale)):
+        # Assets retain their native coordinates. Accept legacy project sizes
+        # without rescaling saved simulations when the gallery defaults change.
+        scales = [1, spec.get("referenceScale", 1)]
+        if spec.get("embeddedBody"):
+            scales.append(10000)
+        if not any(np.all((stretch >= 0.25 * scale) & (stretch <= 4 * scale)) for scale in scales):
             raise ValueError("Keep each hardware dimension between 25% and 400% of its original size.")
         if any(
             project.get(key)
@@ -168,7 +173,7 @@ def fitted_mesh(*, extent, size, grid, spacing, mode, layers, order, solids, pro
                     inside = np.all(abs(points[cells].mean(axis=1)) < boundary, axis=1)
                     used, indices = np.unique(cells[inside], return_inverse=True)
                     points, cells, regions = points[used], indices.reshape(-1, 4), regions[inside]
-            elif "engineeringScale" in spec:
+            elif spec.get("embeddedBody"):
                 # The two subdomains share the exact same triangulated interface.
                 body = regions >= 0
                 inside = np.all(abs(points[cells].mean(axis=1)) < size * 0.5e-6, axis=1)
@@ -189,7 +194,7 @@ def fitted_mesh(*, extent, size, grid, spacing, mode, layers, order, solids, pro
                 cooled=data.get("cooled"),
                 regions=regions,
             )
-        if "engineeringScale" in spec and mode != "scattering":
+        if spec.get("embeddedBody") and mode != "scattering":
             mesh.source_nodes = used
             if mode == "fluid":
                 # Exclude every tunnel wall, including the inlet and outlet.
@@ -218,18 +223,18 @@ def fitted_mesh(*, extent, size, grid, spacing, mode, layers, order, solids, pro
         return mesh, np.zeros(len(mesh.cells), dtype=np.int64), {}, []
 
     if "windTunnel" in project:
-        if project["windTunnel"] != "motorBike" or mode != "fluid" or solids or list(size) != [10000, 4000, 4000]:
-            raise ValueError("The motorcycle requires its fixed 10 × 4 × 4 mm fluid domain with no added primitives.")
+        if project["windTunnel"] != "motorBike" or mode != "fluid" or solids or list(size) not in ([10000, 4000, 4000], [5000000, 2000000, 2000000]):
+            raise ValueError("Use the supplied motorcycle tunnel dimensions without additional solids.")
         if project.get("wallLayers") or project.get("featureSizing") or project.get("bisections"):
             raise ValueError("Choose a supplied motorcycle mesh instead of local sizing.")
         facets = {(16, 6, 6): 1200, (20, 8, 8): 2400, (25, 10, 10): 4400, (32, 13, 13): 6600, (40, 17, 17): 9200}.get(tuple(grid))
         if not facets:
             raise ValueError("Select a supplied motorcycle mesh from Coarse through Ultra Fine.")
         # Files contain the air only, in benchmark metres centred on the box.
-        # The same 1:500 transform is applied to the reference OBJ in Studio.
+        # Older projects use a 1:500 tunnel. Match the size stored in each project.
         path = Path(__file__).with_name("assets") / f"motorBike-{facets}.npz"
         with np.load(path, allow_pickle=False) as data:
-            mesh = FunctionSpace(points=data["points"] / 500, cells=data["cells"])
+            mesh = FunctionSpace(points=data["points"] * (size[0] / 5e6), cells=data["cells"])
         if len(mesh.cells) > budget:
             raise ValueError(f"Motorcycle mesh needs {len(mesh.cells):,} tetrahedra and exceeds the limit of {budget:,}.")
         return mesh, np.zeros(len(mesh.cells), dtype=np.int64), {}, []
@@ -266,14 +271,14 @@ def fitted_mesh(*, extent, size, grid, spacing, mode, layers, order, solids, pro
         cosine, sine = np.cos(angle), np.sin(angle)
         rotation = np.array([[cosine, -sine, 0], [sine, cosine, 0], [0, 0, 1]])
         extent_xy = abs(rotation) @ radii if s["kind"] in ("box", "extrusion") else radii
-        if np.any(np.abs(center) + extent_xy > size / 2 + 1e-10):
+        if np.any(np.abs(center) + extent_xy > size / 2 + np.maximum(1e-10, size * 1e-13)):
             raise ValueError("Keep each solid inside the physical domain.")
         if scattering and np.any(np.abs(center) + extent_xy >= size / 2):
             raise ValueError("Leave background around the scatterer on all six sides.")
         lower = np.maximum(center - extent_xy, -size / 2)
         upper = np.minimum(center + extent_xy, size / 2)
         kind = s["kind"]
-        requested = _number(value=s.get("meshSize", 0), low=0, high=1e4)
+        requested = _number(value=s.get("meshSize", 0), low=0, high=MAX_LENGTH_UM)
         target = 0
         if s.get("revolved"):
             if kind != "extrusion" or radii[0] != radii[1] or angle:
@@ -310,7 +315,7 @@ def fitted_mesh(*, extent, size, grid, spacing, mode, layers, order, solids, pro
         if scattering and target:
             # Resolve the shorter local material wavelength as well as curvature.
             local_index = _number(value=s["mat"]["n"], low=1e-12, high=100) if s["op"] == "layer" else 1
-            wavelength = _number(value=project["wavelength"], low=0.001, high=1e5)
+            wavelength = _number(value=project["wavelength"], low=0.001, high=MAX_LENGTH_UM)
             if order == 2:
                 target *= 1.8
             base_target = min(max(spacing) * (0.9 if order == 2 else 0.5), wavelength / (local_index * (6 if order == 2 else 8)))
@@ -329,6 +334,8 @@ def fitted_mesh(*, extent, size, grid, spacing, mode, layers, order, solids, pro
         limit = budget // (3 * int(grid[2]))
         pitch = min(*targets, *spacing[:2]) * 1e-6
         nodes, segments, seeds = {}, set(), {}
+        # Merge shared profile vertices to the same relative precision at every scale.
+        digits = int(10 - np.floor(np.log10(max(size[:2]) * 1e-6)))
         for i, outline in enumerate(profiles):
             # A point just inside the first edge works even for concave profiles.
             edges = np.roll(outline, -1, axis=0) - outline
@@ -341,7 +348,7 @@ def fitted_mesh(*, extent, size, grid, spacing, mode, layers, order, solids, pro
                 if count > limit or len(nodes) > limit:
                     raise ValueError("Increase the spacing of the extruded profiles.")
                 for point in start + np.arange(count)[:, None] * edge / count:
-                    key = tuple(np.round(point, 14))
+                    key = tuple(np.round(point, digits))
                     ids.append(nodes.setdefault(key, len(nodes)))
             segments.update(tuple(sorted(pair)) for pair in zip(ids, ids[1:] + ids[:1]))
         xy, triangles, labels = fill_planar(

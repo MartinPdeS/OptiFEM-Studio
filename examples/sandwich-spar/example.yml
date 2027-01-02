@@ -1,7 +1,6 @@
 name: Foam-filled box spar
 category: Mechanics
-description: Compress a foam core between stiff face sheets with twin side webs. Explore
-  how the reinforcement stiffness changes axial shortening and load transfer.
+description: "Compress a foam core between stiff face sheets with twin side webs. Explore how the reinforcement stiffness changes axial shortening and load transfer. Estimated domain · 800 × 400 × 200 mm."
 kind: volume
 thumbnail: thumbnail.webp
 thumbnail_motion: rotate
@@ -10,9 +9,9 @@ model:
   project_format_version: 3
   name: Foam-filled box spar
   size_micrometers:
-  - 8000
-  - 4000
-  - 2000
+  - 800000
+  - 400000
+  - 200000
   grid:
   - 12
   - 6
@@ -32,11 +31,11 @@ model:
     center_micrometers:
     - 0
     - 0
-    - -850
+    - -85000
     size_micrometers:
-    - 8000
-    - 4000
-    - 300
+    - 800000
+    - 400000
+    - 30000
     material:
       refractive_index: 1
       loss: 0
@@ -51,11 +50,11 @@ model:
     center_micrometers:
     - 0
     - 0
-    - 850
+    - 85000
     size_micrometers:
-    - 8000
-    - 4000
-    - 300
+    - 800000
+    - 400000
+    - 30000
     material:
       refractive_index: 1
       loss: 0
@@ -69,12 +68,12 @@ model:
     operation: layer
     center_micrometers:
     - 0
-    - -1800
+    - -180000
     - 0
     size_micrometers:
-    - 8000
-    - 400
-    - 1400
+    - 800000
+    - 40000
+    - 140000
     material:
       refractive_index: 1
       loss: 0
@@ -88,12 +87,12 @@ model:
     operation: layer
     center_micrometers:
     - 0
-    - 1800
+    - 180000
     - 0
     size_micrometers:
-    - 8000
-    - 400
-    - 1400
+    - 800000
+    - 40000
+    - 140000
     material:
       refractive_index: 1
       loss: 0
@@ -116,7 +115,7 @@ model:
     face: x_max
     traction: -1
     stop: null
-    gap: 0.3
+    gap: 30
     penalty: 50
     steps: 2
 schema_version: 2
@@ -145,11 +144,11 @@ validation:
   - Von Mises stress
   metrics:
   - name: Clamp reaction (N)
-    expected: 8.0
-    tolerance: 0.001
+    expected: 80000
+    tolerance: 10
   - name: Peak displacement (nm)
-    expected: 4959.245596
-    tolerance: 50
+    expected: 495924.5596
+    tolerance: 5000
 studies:
 - id: spar-shortening
   hint: Find the highest sampled compressive reaction within a 6 µm end displacement.
@@ -178,7 +177,7 @@ studies:
     target: 0
     constraint: Peak displacement (nm)
     direction: ≤
-    limit: 6000
+    limit: 600000
     seed: 42
     draws: 12
     plots:

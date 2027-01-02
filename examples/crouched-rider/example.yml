@@ -1,15 +1,14 @@
 name: Racing motorcycle and rider
 category: Fluid flow
-description: Wind tunnel · Compare two wheel wakes and the air passing over a tucked
-  rider. Low-speed 2D air flow with fixed walls.
+description: "Wind tunnel · Compare two wheel wakes and the air passing over a tucked rider. Low-speed 2D air flow with fixed walls. Estimated outline · 2.16 × 1.41 m. Inlet speed preserves the original low Reynolds number."
 kind: section
 thumbnail: thumbnail.webp
 thumbnail_caption: Speed
 model:
   project_format_version: 2
   name: Racing motorcycle and rider
-  width_micrometers: 90000
-  height_micrometers: 42000
+  width_micrometers: 5400000
+  height_micrometers: 2520000
   background_material:
     refractive_index: 1.44
     thermal_conductivity: 1.4
@@ -22,10 +21,10 @@ model:
   - name: Front tyre
     kind: circle
     operation: layer
-    center_x_micrometers: -20000
-    center_y_micrometers: -9000
-    width_micrometers: 11000
-    height_micrometers: 11000
+    center_x_micrometers: -1200000
+    center_y_micrometers: -540000
+    width_micrometers: 660000
+    height_micrometers: 660000
     points: []
     material:
       refractive_index: 3.48
@@ -38,10 +37,10 @@ model:
   - name: Drive tyre
     kind: circle
     operation: layer
-    center_x_micrometers: 5000
-    center_y_micrometers: -9000
-    width_micrometers: 11000
-    height_micrometers: 11000
+    center_x_micrometers: 300000
+    center_y_micrometers: -540000
+    width_micrometers: 660000
+    height_micrometers: 660000
     points: []
     material:
       refractive_index: 3.48
@@ -54,10 +53,10 @@ model:
   - name: Front fork
     kind: polygon
     operation: layer
-    center_x_micrometers: -17500
-    center_y_micrometers: -4750
-    width_micrometers: 6000
-    height_micrometers: 10500
+    center_x_micrometers: -1050000
+    center_y_micrometers: -285000
+    width_micrometers: 360000
+    height_micrometers: 630000
     points:
     - - 0.5
       - 0.40476190476190477
@@ -83,9 +82,9 @@ model:
     kind: polygon
     operation: layer
     center_x_micrometers: 0
-    center_y_micrometers: -8000
-    width_micrometers: 14000
-    height_micrometers: 7000
+    center_y_micrometers: -480000
+    width_micrometers: 840000
+    height_micrometers: 420000
     points:
     - - -0.39285714285714285
       - 0.5
@@ -112,10 +111,10 @@ model:
   - name: Exhaust
     kind: polygon
     operation: layer
-    center_x_micrometers: 3750
-    center_y_micrometers: -5750
-    width_micrometers: 13500
-    height_micrometers: 9500
+    center_x_micrometers: 225000
+    center_y_micrometers: -345000
+    width_micrometers: 810000
+    height_micrometers: 570000
     points:
     - - -0.5
       - -0.39473684210526316
@@ -140,10 +139,10 @@ model:
   - name: Seat
     kind: polygon
     operation: layer
-    center_x_micrometers: 3750
+    center_x_micrometers: 225000
     center_y_micrometers: 0
-    width_micrometers: 13500
-    height_micrometers: 7000
+    width_micrometers: 810000
+    height_micrometers: 420000
     points:
     - - -0.5
       - -0.2857142857142857
@@ -166,10 +165,10 @@ model:
   - name: Engine
     kind: polygon
     operation: layer
-    center_x_micrometers: -7750
-    center_y_micrometers: -4250
-    width_micrometers: 15500
-    height_micrometers: 12500
+    center_x_micrometers: -465000
+    center_y_micrometers: -255000
+    width_micrometers: 930000
+    height_micrometers: 750000
     points:
     - - -0.5
       - 0.38
@@ -194,10 +193,10 @@ model:
   - name: Fuel tank
     kind: polygon
     operation: layer
-    center_x_micrometers: -8250
-    center_y_micrometers: 500
-    width_micrometers: 9500
-    height_micrometers: 5000
+    center_x_micrometers: -495000
+    center_y_micrometers: 30000
+    width_micrometers: 570000
+    height_micrometers: 300000
     points:
     - - -0.5
       - 0.1
@@ -222,10 +221,10 @@ model:
   - name: Lower fairing
     kind: polygon
     operation: layer
-    center_x_micrometers: -7500
-    center_y_micrometers: -9500
-    width_micrometers: 14000
-    height_micrometers: 5000
+    center_x_micrometers: -450000
+    center_y_micrometers: -570000
+    width_micrometers: 840000
+    height_micrometers: 300000
     points:
     - - -0.5
       - -0.5
@@ -248,10 +247,10 @@ model:
   - name: Fairing
     kind: polygon
     operation: layer
-    center_x_micrometers: -14250
-    center_y_micrometers: -3500
-    width_micrometers: 14500
-    height_micrometers: 7000
+    center_x_micrometers: -855000
+    center_y_micrometers: -210000
+    width_micrometers: 870000
+    height_micrometers: 420000
     points:
     - - 0.05172413793103448
       - 0.42857142857142855
@@ -280,10 +279,10 @@ model:
   - name: Nose cone
     kind: polygon
     operation: layer
-    center_x_micrometers: -19750
-    center_y_micrometers: 1000
-    width_micrometers: 3500
-    height_micrometers: 6000
+    center_x_micrometers: -1185000
+    center_y_micrometers: 60000
+    width_micrometers: 210000
+    height_micrometers: 360000
     points:
     - - -0.5
       - -0.3333333333333333
@@ -306,10 +305,10 @@ model:
   - name: Windscreen
     kind: polygon
     operation: layer
-    center_x_micrometers: -17500
-    center_y_micrometers: 3000
-    width_micrometers: 6000
-    height_micrometers: 4000
+    center_x_micrometers: -1050000
+    center_y_micrometers: 180000
+    width_micrometers: 360000
+    height_micrometers: 240000
     points:
     - - 0.16666666666666666
       - 0.5
@@ -330,10 +329,10 @@ model:
   - name: Handlebars
     kind: polygon
     operation: layer
-    center_x_micrometers: -13750
-    center_y_micrometers: 750
-    width_micrometers: 4500
-    height_micrometers: 3500
+    center_x_micrometers: -825000
+    center_y_micrometers: 45000
+    width_micrometers: 270000
+    height_micrometers: 210000
     points:
     - - -0.05555555555555555
       - 0.5
@@ -356,10 +355,10 @@ model:
   - name: Rider back
     kind: polygon
     operation: layer
-    center_x_micrometers: -4500
-    center_y_micrometers: 3500
-    width_micrometers: 13000
-    height_micrometers: 7000
+    center_x_micrometers: -270000
+    center_y_micrometers: 210000
+    width_micrometers: 780000
+    height_micrometers: 420000
     points:
     - - -0.5
       - -0.5
@@ -390,10 +389,10 @@ model:
   - name: Helmet
     kind: ellipse
     operation: layer
-    center_x_micrometers: -11500
-    center_y_micrometers: 6000
-    width_micrometers: 5000
-    height_micrometers: 6000
+    center_x_micrometers: -690000
+    center_y_micrometers: 360000
+    width_micrometers: 300000
+    height_micrometers: 360000
     points: []
     material:
       refractive_index: 3.48
@@ -472,14 +471,14 @@ model:
     brownian: false
     release: 0
     detector: 75
-    speed: 40
+    speed: 0.666666666666667
     density: 1.2
     viscosity: 0.0182
     particles: 35
     spread: 90
     offset: 0
     steps: 0
-    duration: 5600
+    duration: 20160000
     transport: none
     diffusivity: 0.143
     inlet: 295
@@ -505,8 +504,8 @@ validation:
     expected: 0
     tolerance: 0.01
   - name: Drag (µN/m)
-    expected: 147.761415
-    tolerance: 1.47761
+    expected: 2.46269025
+    tolerance: 0.0246268333333333
 studies:
 - id: crouched-rider-drag
   hint: Look for the low-speed pocket below the helmet and trace the jet around the
@@ -519,8 +518,8 @@ studies:
     method: Sweep
     axes:
     - key: Inlet speed
-      low: 15
-      high: 50
+      low: 0.25
+      high: 0.833333333333333
       count: 8
       spacing: Linear
     metric: Drag (µN/m)
@@ -570,13 +569,13 @@ studies:
 mesh_reference:
 - resolution: 36
   triangles: 5634
-  drag: 153.563577
-  lift: 63.3488169
+  drag: 2.55939295
+  lift: 1.055813615
 - resolution: 48
   triangles: 7114
-  drag: 147.761415
-  lift: 61.522806
+  drag: 2.46269025
+  lift: 1.0253801
 - resolution: 60
   triangles: 8642
-  drag: 146.0428499
-  lift: 60.5735619
+  drag: 2.43404749833333
+  lift: 1.009559365

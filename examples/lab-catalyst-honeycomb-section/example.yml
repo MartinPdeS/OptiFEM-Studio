@@ -3,8 +3,7 @@ catalog_order: 357
 new: true
 name: Catalyst honeycomb section
 category: Transport
-description: Engineering showcase · Compare conversion along parallel channel coatings
-  with alternating lengths. Microscale tracer analogue.
+description: "Engineering showcase · Compare conversion along parallel channel coatings with alternating lengths. Estimated domain · 4 × 2 × 0.6 mm. Illustrative transport coefficients."
 kind: volume
 thumbnail: thumbnail.webp
 thumbnail_caption: Tracer
@@ -39,9 +38,9 @@ model:
   project_format_version: 3
   name: Catalyst honeycomb section
   size_micrometers:
-  - 4
-  - 2
-  - 0.6
+  - 4000
+  - 2000
+  - 600
   grid:
   - 28
   - 14
@@ -59,13 +58,13 @@ model:
     kind: box
     operation: layer
     center_micrometers:
-    - 0.23
-    - -0.8
+    - 230
+    - -800
     - 0
     size_micrometers:
-    - 2.95
-    - 0.14
-    - 0.6
+    - 2950
+    - 140
+    - 600
     material:
       refractive_index: 1
       loss: 0
@@ -78,13 +77,13 @@ model:
     kind: box
     operation: layer
     center_micrometers:
-    - -0.23
-    - -0.48
+    - -230
+    - -480
     - 0
     size_micrometers:
-    - 2.95
-    - 0.14
-    - 0.6
+    - 2950
+    - 140
+    - 600
     material:
       refractive_index: 1
       loss: 0
@@ -97,13 +96,13 @@ model:
     kind: box
     operation: layer
     center_micrometers:
-    - 0.23
-    - -0.16
+    - 230
+    - -160
     - 0
     size_micrometers:
-    - 2.95
-    - 0.14
-    - 0.6
+    - 2950
+    - 140
+    - 600
     material:
       refractive_index: 1
       loss: 0
@@ -116,13 +115,13 @@ model:
     kind: box
     operation: layer
     center_micrometers:
-    - -0.23
-    - 0.16
+    - -230
+    - 160
     - 0
     size_micrometers:
-    - 2.95
-    - 0.14
-    - 0.6
+    - 2950
+    - 140
+    - 600
     material:
       refractive_index: 1
       loss: 0
@@ -135,13 +134,13 @@ model:
     kind: box
     operation: layer
     center_micrometers:
-    - 0.23
-    - 0.48
+    - 230
+    - 480
     - 0
     size_micrometers:
-    - 2.95
-    - 0.14
-    - 0.6
+    - 2950
+    - 140
+    - 600
     material:
       refractive_index: 1
       loss: 0
@@ -154,13 +153,13 @@ model:
     kind: box
     operation: layer
     center_micrometers:
-    - -0.23
-    - 0.8
+    - -230
+    - 800
     - 0
     size_micrometers:
-    - 2.95
-    - 0.14
-    - 0.6
+    - 2950
+    - 140
+    - 600
     material:
       refractive_index: 1
       loss: 0
@@ -178,39 +177,39 @@ model:
   equations:
   - name: Tracer
     unit: '1'
-    diffusion: 2.0e-09
+    diffusion: 2.0e-07
     reaction: 0
     source: 0
     drift:
-    - 0.01
+    - 0.001
     - 0
     - 0
     coupling:
     - 0
     regions:
       '1':
-        diffusion: 1.3e-09
-        reaction: 18600.0
+        diffusion: 1.3e-07
+        reaction: 1.86
         source: 0
       '2':
-        diffusion: 1.3e-09
-        reaction: 22320.0
+        diffusion: 1.3e-07
+        reaction: 2.232
         source: 0
       '3':
-        diffusion: 1.3e-09
-        reaction: 26040.0
+        diffusion: 1.3e-07
+        reaction: 2.604
         source: 0
       '4':
-        diffusion: 1.3e-09
-        reaction: 18600.0
+        diffusion: 1.3e-07
+        reaction: 1.86
         source: 0
       '5':
-        diffusion: 1.3e-09
-        reaction: 22320.0
+        diffusion: 1.3e-07
+        reaction: 2.232
         source: 0
       '6':
-        diffusion: 1.3e-09
-        reaction: 26040.0
+        diffusion: 1.3e-07
+        reaction: 2.604
         source: 0
     faces:
     - kind: fixed
@@ -226,7 +225,7 @@ model:
     - kind: flux
       value: 0
     evolution:
-      duration: 0.00055
+      duration: 5.5
       steps: 24
 studies:
 - id: lab-catalyst-honeycomb-section
@@ -238,8 +237,8 @@ studies:
     method: Sweep
     axes:
     - key: Integration duration
-      low: 0.00016
-      high: 0.00076
+      low: 1.6
+      high: 7.6
       count: 8
       spacing: Linear
     metric: Mean Tracer (1)

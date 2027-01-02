@@ -229,7 +229,6 @@ export function PlanarInspector({ state }: { state: Props }) {
             {result.metrics.filter(([key])=>/residual|imbalance|error|mismatch/i.test(key)).map(([key,v])=>
               <div className="metric" key={key}>{key}<b>{v}</b></div>)}
           </InspectorCard>
-          <InspectorCard title="Governing equations" expanded={false}><ModelEquations model={solved}/></InspectorCard>
           </ResultSlot><ResultSlot name="export">
             <button className="fields-export" onClick={()=>download(JSON.stringify({project:solved,...result}), solved.name+"-fields.json")}><Download size={15}/>Export fields <span>JSON</span></button>
           </ResultSlot></ResultsPanel>

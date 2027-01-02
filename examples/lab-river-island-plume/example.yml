@@ -3,8 +3,7 @@ catalog_order: 351
 new: true
 name: River island plume
 category: Transport
-description: Engineering showcase · Compare tracer depletion in staggered vegetated
-  islands under uniform drift. Microscale tracer analogue.
+description: "Engineering showcase · Compare tracer depletion in staggered vegetated islands under uniform drift. Estimated domain · 400 × 200 × 60 m. Illustrative transport coefficients."
 kind: volume
 thumbnail: thumbnail.webp
 thumbnail_caption: Tracer
@@ -39,9 +38,9 @@ model:
   project_format_version: 3
   name: River island plume
   size_micrometers:
-  - 4
-  - 2
-  - 0.6
+  - 400000000
+  - 200000000
+  - 60000000
   grid:
   - 28
   - 14
@@ -59,13 +58,13 @@ model:
     kind: cylinder
     operation: layer
     center_micrometers:
-    - -1.32
-    - -0.34
+    - -132000000
+    - -34000000
     - 0
     size_micrometers:
-    - 0.63
-    - 0.63
-    - 0.6
+    - 63000000
+    - 63000000
+    - 60000000
     material:
       refractive_index: 1
       loss: 0
@@ -78,13 +77,13 @@ model:
     kind: cylinder
     operation: layer
     center_micrometers:
-    - -0.98
-    - 0.58
+    - -98000000
+    - 58000000.0
     - 0
     size_micrometers:
-    - 0.43
-    - 0.43
-    - 0.6
+    - 43000000
+    - 43000000
+    - 60000000
     material:
       refractive_index: 1
       loss: 0
@@ -97,13 +96,13 @@ model:
     kind: cylinder
     operation: layer
     center_micrometers:
-    - -0.29
-    - 0.21
+    - -29000000.0
+    - 21000000
     - 0
     size_micrometers:
-    - 0.56
-    - 0.56
-    - 0.6
+    - 56000000.0
+    - 56000000.0
+    - 60000000
     material:
       refractive_index: 1
       loss: 0
@@ -116,13 +115,13 @@ model:
     kind: cylinder
     operation: layer
     center_micrometers:
-    - 0.22
-    - -0.58
+    - 22000000
+    - -58000000.0
     - 0
     size_micrometers:
-    - 0.44
-    - 0.44
-    - 0.6
+    - 44000000
+    - 44000000
+    - 60000000
     material:
       refractive_index: 1
       loss: 0
@@ -135,13 +134,13 @@ model:
     kind: cylinder
     operation: layer
     center_micrometers:
-    - 0.92
-    - 0.44
+    - 92000000
+    - 44000000
     - 0
     size_micrometers:
-    - 0.74
-    - 0.74
-    - 0.6
+    - 74000000
+    - 74000000
+    - 60000000
     material:
       refractive_index: 1
       loss: 0
@@ -154,13 +153,13 @@ model:
     kind: cylinder
     operation: layer
     center_micrometers:
-    - 1.54
-    - -0.27
+    - 154000000
+    - -27000000
     - 0
     size_micrometers:
-    - 0.46
-    - 0.46
-    - 0.6
+    - 46000000
+    - 46000000
+    - 60000000
     material:
       refractive_index: 1
       loss: 0
@@ -178,39 +177,39 @@ model:
   equations:
   - name: Tracer
     unit: '1'
-    diffusion: 2.0e-09
+    diffusion: 10
     reaction: 0
     source: 0
     drift:
-    - 0.01
+    - 0.5
     - 0
     - 0
     coupling:
     - 0
     regions:
       '1':
-        diffusion: 1.3e-09
-        reaction: 7800.0
+        diffusion: 6.5
+        reaction: 0.0039
         source: 0
       '2':
-        diffusion: 1.3e-09
-        reaction: 9360.0
+        diffusion: 6.5
+        reaction: 0.00468
         source: 0
       '3':
-        diffusion: 1.3e-09
-        reaction: 10920.0
+        diffusion: 6.5
+        reaction: 0.00546
         source: 0
       '4':
-        diffusion: 1.3e-09
-        reaction: 7800.0
+        diffusion: 6.5
+        reaction: 0.0039
         source: 0
       '5':
-        diffusion: 1.3e-09
-        reaction: 9360.0
+        diffusion: 6.5
+        reaction: 0.00468
         source: 0
       '6':
-        diffusion: 1.3e-09
-        reaction: 10920.0
+        diffusion: 6.5
+        reaction: 0.00546
         source: 0
     faces:
     - kind: fixed
@@ -226,7 +225,7 @@ model:
     - kind: flux
       value: 0
     evolution:
-      duration: 0.00055
+      duration: 1100
       steps: 24
 studies:
 - id: lab-river-island-plume
@@ -238,8 +237,8 @@ studies:
     method: Sweep
     axes:
     - key: Integration duration
-      low: 0.00016
-      high: 0.00076
+      low: 320
+      high: 1520
       count: 8
       spacing: Linear
     metric: Mean Tracer (1)

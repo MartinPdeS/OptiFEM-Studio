@@ -69,7 +69,9 @@ with TemporaryDirectory() as jobs:
             full = canvas.evaluate("c=>[c.width,c.height]")
             for mode in ("Propagation", "Signed field"):
                 if mode == "Signed field":
-                    page.get_by_label("Optical quantity").select_option("Signed")
+                    page.locator("[data-wave-quantity] .field-picker-trigger").click()
+                    page.locator(".field-picker").get_by_role("button", name="Signed field", exact=True).click()
+                    page.keyboard.press("Escape")
                 page.get_by_label("Play cycle", exact=True).click()
                 page.wait_for_timeout(900)
                 for _ in range(args.repeats):

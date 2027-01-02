@@ -3,8 +3,7 @@ catalog_order: 304
 new: true
 name: Bicycle diamond frame
 category: Mechanics
-description: Engineering showcase · Compare the seat stays and down tube under an
-  idealized fork-end load. Scaled extruded section.
+description: "Engineering showcase · Compare the seat stays and down tube under an idealized fork-end load. Estimated domain · 1.198 × 0.6436 × 0.066 m."
 kind: volume
 thumbnail: thumbnail.webp
 thumbnail_motion: rotate
@@ -34,15 +33,15 @@ validation:
   - Von Mises stress
   metrics:
   - name: Peak displacement (nm)
-    expected: 524.8065274095804
-    tolerance: 5.248065274095804
+    expected: 524806.52740958
+    tolerance: 5248.0652740958
 model:
   project_format_version: 3
   name: Bicycle diamond frame
   size_micrometers:
-  - 1198.0
-  - 643.5996950669714
-  - 66
+  - 1198000
+  - 643599.695066971
+  - 66000
   grid:
   - 38
   - 26
@@ -60,13 +59,13 @@ model:
     kind: extrusion
     operation: layer
     center_micrometers:
-    - -250.5896685931715
-    - -285.65228774270105
+    - -250589.668593171
+    - -285652.287742701
     - 0
     size_micrometers:
-    - 696.820662813657
-    - 72.29511958156934
-    - 66
+    - 696820.662813657
+    - 72295.1195815693
+    - 66000
     material:
       refractive_index: 1
       loss: 0
@@ -125,18 +124,18 @@ model:
       - 0.07818353127313982
     - - 0.4353911017816492
       - -0.34507618971838716
-    mesh_size_micrometers: 30
+    mesh_size_micrometers: 30000
   - name: Web 2
     kind: extrusion
     operation: layer
     center_micrometers:
-    - 550.3279109711507
-    - -255.35244020921533
+    - 550327.910971151
+    - -255352.440209215
     - 0
     size_micrometers:
-    - 97.3441780576984
-    - 11.69542451459791
-    - 66
+    - 97344.1780576984
+    - 11695.4245145979
+    - 66000
     material:
       refractive_index: 1
       loss: 0
@@ -153,18 +152,18 @@ model:
       - 0.5
     - - 0.5
       - 0.5
-    mesh_size_micrometers: 30
+    mesh_size_micrometers: 30000
   - name: Web 3
     kind: extrusion
     operation: layer
     center_micrometers:
-    - -158.30299209331196
-    - -119.30124004272281
+    - -158302.992093312
+    - -119301.240042723
     - 0
     size_micrometers:
-    - 881.3940158133761
-    - 260.40697581838714
-    - 66
+    - 881394.015813376
+    - 260406.975818387
+    - 66000
     material:
       refractive_index: 1
       loss: 0
@@ -227,18 +226,18 @@ model:
       - -0.5
     - - -0.5
       - -0.5
-    mesh_size_micrometers: 30
+    mesh_size_micrometers: 30000
   - name: Web 4
     kind: extrusion
     operation: layer
     center_micrometers:
-    - 502.26997122784337
-    - -119.30124004272281
+    - 502269.971227843
+    - -119301.240042723
     - 0
     size_micrometers:
-    - 193.46005754431326
-    - 260.40697581838714
-    - 66
+    - 193460.057544313
+    - 260406.975818387
+    - 66000
     material:
       refractive_index: 1
       loss: 0
@@ -259,18 +258,18 @@ model:
       - 0.5
     - - -0.24654528045411017
       - 0.5
-    mesh_size_micrometers: 30
+    mesh_size_micrometers: 30000
   - name: Web 5
     kind: extrusion
     operation: layer
     center_micrometers:
-    - -214.34664362576757
-    - 88.62664778322448
+    - -214346.643625768
+    - 88626.6477832245
     - 0
     size_micrometers:
-    - 292.8316921013566
-    - 155.4487998335075
-    - 66
+    - 292831.692101357
+    - 155448.799833508
+    - 66000
     material:
       refractive_index: 1
       loss: 0
@@ -293,18 +292,18 @@ model:
       - -0.5
     - - -0.5
       - -0.5
-    mesh_size_micrometers: 30
+    mesh_size_micrometers: 30000
   - name: Web 6
     kind: extrusion
     operation: layer
     center_micrometers:
-    - 196.69364964946726
-    - 88.62664778322448
+    - 196693.649649467
+    - 88626.6477832245
     - 0
     size_micrometers:
-    - 515.7593148688902
-    - 155.4487998335075
-    - 66
+    - 515759.31486889
+    - 155448.799833508
+    - 66000
     material:
       refractive_index: 1
       loss: 0
@@ -333,18 +332,18 @@ model:
       - 0.5
     - - 0.42677466640253525
       - 0.5
-    mesh_size_micrometers: 30
+    mesh_size_micrometers: 30000
   - name: Web 7
     kind: extrusion
     operation: layer
     center_micrometers:
-    - 60.32444164922185
-    - 244.07544761673194
+    - 60324.4416492219
+    - 244075.447616732
     - 0
     size_micrometers:
-    - 792.6488832984436
-    - 155.44879983350745
-    - 66
+    - 792648.883298444
+    - 155448.799833507
+    - 66000
     material:
       refractive_index: 1
       loss: 0
@@ -401,7 +400,7 @@ model:
       - -0.5
     - - -0.37041852918597246
       - -0.5
-    mesh_size_micrometers: 30
+    mesh_size_micrometers: 30000
   voltage: 2
   electrodes: x
   sink: z_min
@@ -416,7 +415,7 @@ model:
     face: x_max
     traction: -0.33
     stop: null
-    gap: 0.3
+    gap: 300
     penalty: 50
     steps: 1
     freestanding: true
@@ -476,16 +475,16 @@ refinement:
     - 20
     - 2
     cells: 3300
-    value: 498.36948964575316
+    value: 498369.489645753
   - grid:
     - 38
     - 26
     - 3
     cells: 6867
-    value: 524.8065274095804
+    value: 524806.52740958
   - grid:
     - 48
     - 32
     - 4
     cells: 12528
-    value: 560.2132019378073
+    value: 560213.201937807

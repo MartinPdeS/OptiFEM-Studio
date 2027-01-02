@@ -41,7 +41,7 @@ export function hasEngineeringChoice(model: Model) {
   const domain = fittedDomain(model);
   if (model.physics === "fluid") return !domain && (!model.items.length || !!model.analysis);
   return model.physics === "solid" && !!model.solid &&
-    (!!model.analysis || !requiresStandardLoading(model.solid)) && (!domain || !!domain.shaft || !!domain.assembly || !!domain.engineeringScale);
+    (!!model.analysis || !requiresStandardLoading(model.solid)) && (!domain || !!domain.shaft || !!domain.assembly || !!domain.embeddedBody);
 }
 
 export function engineeringChoices(model: Model) {
@@ -57,7 +57,7 @@ export function engineeringChoices(model: Model) {
       } else if (spec.adapter === "rotating") {
         if (domain && (!domain.shaft || (!domain.blades && spec.controls.includes("massFlow")))) continue;
       } else if (domain) {
-        if (id !== domain.assembly && !(domain.engineeringScale && id === "modes")) continue;
+        if (id !== domain.assembly && !(domain.embeddedBody && id === "modes")) continue;
       } else if (spec.adapter !== "dynamics" && spec.adapter !== "structural" &&
         !("surfaceDrive" in spec && spec.surfaceDrive)) continue;
     }

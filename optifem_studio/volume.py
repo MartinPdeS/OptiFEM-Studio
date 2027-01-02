@@ -14,7 +14,7 @@ from ._resources import ScatteringBudget, VolumeBudget, available_memory, scalar
 from ._volume_context import VolumeStudy, cell_property
 from ._volume_maxwell import _solve_ports, _solve_scattering
 from ._volume_transport import _solve_transport
-from .limits import REFINEMENT_MAX
+from .limits import MAX_LENGTH_UM, REFINEMENT_MAX
 from .mesh import fitted_mesh, scattering_size, triple
 from .storage import destination
 from .storage import samples as output_samples
@@ -115,7 +115,7 @@ def calculate_volume(*, project, solve, progress=None, cache=None, peak_goal=Fal
         if project.get("hardware") != "fanjet" or project.get("deposition"):
             raise ValueError("Turbofan films require the cutaway engine without imported heating.")
         films = TurbofanFilms.from_inputs(project["turbofan"])
-    size = triple(values=project["size"], low=0.001, high=1372000 if "hardware" in project else 10000)
+    size = triple(values=project["size"], low=0.001, high=MAX_LENGTH_UM)
     scalable = (
         mode in ("heat", "current", "static", "joule")
         and not transient
@@ -1022,7 +1022,7 @@ def calculate_volume(*, project, solve, progress=None, cache=None, peak_goal=Fal
         return result
 
     if scattering or mode == "wave":
-        wavelength = _number(value=project["wavelength"], low=0.001, high=1e5)
+        wavelength = _number(value=project["wavelength"], low=0.001, high=MAX_LENGTH_UM)
         if scattering:
             return _solve_scattering(
                 context=context,

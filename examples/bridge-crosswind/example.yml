@@ -1,16 +1,14 @@
 name: Truss bridge crosswind
 category: Fluid flow
-description: Wind tunnel · Follow the air through a vented bridge girder with eight
-  braces, a deck hanger and raised edge barriers. Low-speed 2D air flow with fixed
-  walls.
+description: "Wind tunnel · Follow the air through a vented bridge girder with eight braces, a deck hanger and raised edge barriers. Low-speed 2D air flow with fixed walls. Estimated outline · 42 × 12.5 m. Inlet speed preserves the original low Reynolds number."
 kind: section
 thumbnail: thumbnail.webp
 thumbnail_caption: Speed
 model:
   project_format_version: 2
   name: Truss bridge crosswind
-  width_micrometers: 90000
-  height_micrometers: 36000
+  width_micrometers: 90000000
+  height_micrometers: 36000000
   background_material:
     refractive_index: 1.44
     thermal_conductivity: 1.4
@@ -23,10 +21,10 @@ model:
   - name: Road deck
     kind: polygon
     operation: layer
-    center_x_micrometers: -5000
-    center_y_micrometers: 4250
-    width_micrometers: 42000
-    height_micrometers: 1500
+    center_x_micrometers: -5000000
+    center_y_micrometers: 4250000
+    width_micrometers: 42000000
+    height_micrometers: 1500000
     points:
     - - -0.47619047619047616
       - 0.5
@@ -51,10 +49,10 @@ model:
   - name: Diagonal 1
     kind: polygon
     operation: layer
-    center_x_micrometers: -22500
-    center_y_micrometers: -1000
-    width_micrometers: 7000
-    height_micrometers: 8000
+    center_x_micrometers: -22500000
+    center_y_micrometers: -1000000
+    width_micrometers: 7000000
+    height_micrometers: 8000000
     points:
     - - -0.5
       - 0.5
@@ -75,10 +73,10 @@ model:
   - name: Diagonal 2
     kind: polygon
     operation: layer
-    center_x_micrometers: -17500
-    center_y_micrometers: -1000
-    width_micrometers: 7000
-    height_micrometers: 8000
+    center_x_micrometers: -17500000
+    center_y_micrometers: -1000000
+    width_micrometers: 7000000
+    height_micrometers: 8000000
     points:
     - - 0.21428571428571427
       - 0.5
@@ -99,10 +97,10 @@ model:
   - name: Diagonal 3
     kind: polygon
     operation: layer
-    center_x_micrometers: -12500
-    center_y_micrometers: -1000
-    width_micrometers: 7000
-    height_micrometers: 8000
+    center_x_micrometers: -12500000
+    center_y_micrometers: -1000000
+    width_micrometers: 7000000
+    height_micrometers: 8000000
     points:
     - - -0.5
       - 0.5
@@ -123,10 +121,10 @@ model:
   - name: Diagonal 4
     kind: polygon
     operation: layer
-    center_x_micrometers: -7500
-    center_y_micrometers: -1000
-    width_micrometers: 7000
-    height_micrometers: 8000
+    center_x_micrometers: -7500000
+    center_y_micrometers: -1000000
+    width_micrometers: 7000000
+    height_micrometers: 8000000
     points:
     - - 0.21428571428571427
       - 0.5
@@ -147,10 +145,10 @@ model:
   - name: Diagonal 5
     kind: polygon
     operation: layer
-    center_x_micrometers: -2500
-    center_y_micrometers: -1000
-    width_micrometers: 7000
-    height_micrometers: 8000
+    center_x_micrometers: -2500000
+    center_y_micrometers: -1000000
+    width_micrometers: 7000000
+    height_micrometers: 8000000
     points:
     - - -0.5
       - 0.5
@@ -171,10 +169,10 @@ model:
   - name: Diagonal 6
     kind: polygon
     operation: layer
-    center_x_micrometers: 2500
-    center_y_micrometers: -1000
-    width_micrometers: 7000
-    height_micrometers: 8000
+    center_x_micrometers: 2500000
+    center_y_micrometers: -1000000
+    width_micrometers: 7000000
+    height_micrometers: 8000000
     points:
     - - 0.21428571428571427
       - 0.5
@@ -195,10 +193,10 @@ model:
   - name: Diagonal 7
     kind: polygon
     operation: layer
-    center_x_micrometers: 7500
-    center_y_micrometers: -1000
-    width_micrometers: 7000
-    height_micrometers: 8000
+    center_x_micrometers: 7500000
+    center_y_micrometers: -1000000
+    width_micrometers: 7000000
+    height_micrometers: 8000000
     points:
     - - -0.5
       - 0.5
@@ -219,10 +217,10 @@ model:
   - name: Diagonal 8
     kind: polygon
     operation: layer
-    center_x_micrometers: 12500
-    center_y_micrometers: -1000
-    width_micrometers: 7000
-    height_micrometers: 8000
+    center_x_micrometers: 12500000
+    center_y_micrometers: -1000000
+    width_micrometers: 7000000
+    height_micrometers: 8000000
     points:
     - - 0.21428571428571427
       - 0.5
@@ -243,10 +241,10 @@ model:
   - name: Barrier 1
     kind: rectangle
     operation: layer
-    center_x_micrometers: -24000
-    center_y_micrometers: 6000
-    width_micrometers: 1000
-    height_micrometers: 2000
+    center_x_micrometers: -24000000
+    center_y_micrometers: 6000000
+    width_micrometers: 1000000
+    height_micrometers: 2000000
     points: []
     material:
       refractive_index: 3.48
@@ -259,10 +257,10 @@ model:
   - name: Barrier 2
     kind: rectangle
     operation: layer
-    center_x_micrometers: 14000
-    center_y_micrometers: 6000
-    width_micrometers: 1000
-    height_micrometers: 2000
+    center_x_micrometers: 14000000
+    center_y_micrometers: 6000000
+    width_micrometers: 1000000
+    height_micrometers: 2000000
     points: []
     material:
       refractive_index: 3.48
@@ -275,10 +273,10 @@ model:
   - name: Vented chord 1
     kind: rectangle
     operation: layer
-    center_x_micrometers: -20000
-    center_y_micrometers: -5000
-    width_micrometers: 8000
-    height_micrometers: 1000
+    center_x_micrometers: -20000000
+    center_y_micrometers: -5000000
+    width_micrometers: 8000000
+    height_micrometers: 1000000
     points: []
     material:
       refractive_index: 3.48
@@ -291,10 +289,10 @@ model:
   - name: Vented chord 2
     kind: rectangle
     operation: layer
-    center_x_micrometers: -10000
-    center_y_micrometers: -5000
-    width_micrometers: 8000
-    height_micrometers: 1000
+    center_x_micrometers: -10000000
+    center_y_micrometers: -5000000
+    width_micrometers: 8000000
+    height_micrometers: 1000000
     points: []
     material:
       refractive_index: 3.48
@@ -308,9 +306,9 @@ model:
     kind: rectangle
     operation: layer
     center_x_micrometers: 0
-    center_y_micrometers: -5000
-    width_micrometers: 8000
-    height_micrometers: 1000
+    center_y_micrometers: -5000000
+    width_micrometers: 8000000
+    height_micrometers: 1000000
     points: []
     material:
       refractive_index: 3.48
@@ -323,10 +321,10 @@ model:
   - name: Vented chord 4
     kind: rectangle
     operation: layer
-    center_x_micrometers: 10000
-    center_y_micrometers: -5000
-    width_micrometers: 8000
-    height_micrometers: 1000
+    center_x_micrometers: 10000000
+    center_y_micrometers: -5000000
+    width_micrometers: 8000000
+    height_micrometers: 1000000
     points: []
     material:
       refractive_index: 3.48
@@ -339,10 +337,10 @@ model:
   - name: Deck hanger
     kind: rectangle
     operation: layer
-    center_x_micrometers: -5000
-    center_y_micrometers: 3500
-    width_micrometers: 1000
-    height_micrometers: 2000
+    center_x_micrometers: -5000000
+    center_y_micrometers: 3500000
+    width_micrometers: 1000000
+    height_micrometers: 2000000
     points: []
     material:
       refractive_index: 3.48
@@ -421,14 +419,14 @@ model:
     brownian: false
     release: 0
     detector: 75
-    speed: 40
+    speed: 0.04
     density: 1.2
     viscosity: 0.0182
     particles: 35
     spread: 90
     offset: 0
     steps: 0
-    duration: 5600
+    duration: 5600000000
     transport: none
     diffusivity: 0.143
     inlet: 295
@@ -454,8 +452,8 @@ validation:
     expected: 0
     tolerance: 0.01
   - name: Drag (µN/m)
-    expected: 84.6814465
-    tolerance: 0.84681
+    expected: 0.0846814465
+    tolerance: 0.00084681
 studies:
 - id: bridge-crosswind-drag
   hint: Look for recirculation in the open triangular bays. Compare the exposed lower
@@ -468,8 +466,8 @@ studies:
     method: Sweep
     axes:
     - key: Inlet speed
-      low: 15
-      high: 50
+      low: 0.015
+      high: 0.05
       count: 8
       spacing: Linear
     metric: Drag (µN/m)
@@ -519,13 +517,13 @@ studies:
 mesh_reference:
 - resolution: 54
   triangles: 3955
-  drag: 85.1718132
-  lift: -13.4020001
+  drag: 0.0851718132
+  lift: -0.0134020001
 - resolution: 66
   triangles: 5691
-  drag: 84.6814465
-  lift: -13.4334964
+  drag: 0.0846814465
+  lift: -0.0134334964
 - resolution: 78
   triangles: 6903
-  drag: 84.5619885
-  lift: -14.1476078
+  drag: 0.0845619885
+  lift: -0.0141476078

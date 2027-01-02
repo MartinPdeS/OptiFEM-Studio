@@ -3,8 +3,7 @@ catalog_order: 323
 new: true
 name: Aircraft radome laminate
 category: Maxwell
-description: Engineering showcase · Compare the transmission of a stepped sandwich
-  arch. Matched guide test, without free-space radiation.
+description: "Engineering showcase · Compare the transmission of a stepped sandwich arch. Matched guide test, without free-space radiation. Estimated domain · 12 × 4.8 × 36 mm."
 kind: volume
 thumbnail: thumbnail.webp
 thumbnail_caption: Wave propagation
@@ -37,9 +36,9 @@ model:
   project_format_version: 3
   name: Aircraft radome laminate
   size_micrometers:
-  - 600
-  - 240
-  - 1800
+  - 12000
+  - 4800
+  - 36000
   grid:
   - 14
   - 3
@@ -57,13 +56,13 @@ model:
     kind: box
     operation: layer
     center_micrometers:
-    - -252
+    - -5040
     - 0
-    - 180
+    - 3600
     size_micrometers:
-    - 84
-    - 240
-    - 96
+    - 1680
+    - 4800
+    - 1920
     material:
       refractive_index: 1.8
       loss: 0
@@ -76,13 +75,13 @@ model:
     kind: box
     operation: layer
     center_micrometers:
-    - -252
+    - -5040
     - 0
-    - 15
+    - 300
     size_micrometers:
-    - 84
-    - 240
-    - 44
+    - 1680
+    - 4800
+    - 880
     material:
       refractive_index: 1.52
       loss: 0
@@ -95,13 +94,13 @@ model:
     kind: box
     operation: layer
     center_micrometers:
-    - -168
+    - -3360
     - 0
-    - -45
+    - -900
     size_micrometers:
-    - 84
-    - 240
-    - 96
+    - 1680
+    - 4800
+    - 1920
     material:
       refractive_index: 1.8
       loss: 0
@@ -114,13 +113,13 @@ model:
     kind: box
     operation: layer
     center_micrometers:
-    - -168
+    - -3360
     - 0
-    - -210
+    - -4200
     size_micrometers:
-    - 84
-    - 240
-    - 44
+    - 1680
+    - 4800
+    - 880
     material:
       refractive_index: 1.52
       loss: 0
@@ -133,13 +132,13 @@ model:
     kind: box
     operation: layer
     center_micrometers:
-    - -84
+    - -1680
     - 0
-    - -180
+    - -3600
     size_micrometers:
-    - 84
-    - 240
-    - 96
+    - 1680
+    - 4800
+    - 1920
     material:
       refractive_index: 1.8
       loss: 0
@@ -152,13 +151,13 @@ model:
     kind: box
     operation: layer
     center_micrometers:
-    - -84
+    - -1680
     - 0
-    - -345
+    - -6900
     size_micrometers:
-    - 84
-    - 240
-    - 44
+    - 1680
+    - 4800
+    - 880
     material:
       refractive_index: 1.52
       loss: 0
@@ -173,11 +172,11 @@ model:
     center_micrometers:
     - 0
     - 0
-    - -225
+    - -4500
     size_micrometers:
-    - 84
-    - 240
-    - 96
+    - 1680
+    - 4800
+    - 1920
     material:
       refractive_index: 1.8
       loss: 0
@@ -192,11 +191,11 @@ model:
     center_micrometers:
     - 0
     - 0
-    - -390
+    - -7800
     size_micrometers:
-    - 84
-    - 240
-    - 44
+    - 1680
+    - 4800
+    - 880
     material:
       refractive_index: 1.52
       loss: 0
@@ -209,13 +208,13 @@ model:
     kind: box
     operation: layer
     center_micrometers:
-    - 84
+    - 1680
     - 0
-    - -180
+    - -3600
     size_micrometers:
-    - 84
-    - 240
-    - 96
+    - 1680
+    - 4800
+    - 1920
     material:
       refractive_index: 1.8
       loss: 0
@@ -228,13 +227,13 @@ model:
     kind: box
     operation: layer
     center_micrometers:
-    - 84
+    - 1680
     - 0
-    - -345
+    - -6900
     size_micrometers:
-    - 84
-    - 240
-    - 44
+    - 1680
+    - 4800
+    - 880
     material:
       refractive_index: 1.52
       loss: 0
@@ -247,13 +246,13 @@ model:
     kind: box
     operation: layer
     center_micrometers:
-    - 168
+    - 3360
     - 0
-    - -45
+    - -900
     size_micrometers:
-    - 84
-    - 240
-    - 96
+    - 1680
+    - 4800
+    - 1920
     material:
       refractive_index: 1.8
       loss: 0
@@ -266,13 +265,13 @@ model:
     kind: box
     operation: layer
     center_micrometers:
-    - 168
+    - 3360
     - 0
-    - -210
+    - -4200
     size_micrometers:
-    - 84
-    - 240
-    - 44
+    - 1680
+    - 4800
+    - 880
     material:
       refractive_index: 1.52
       loss: 0
@@ -285,13 +284,13 @@ model:
     kind: box
     operation: layer
     center_micrometers:
-    - 252
+    - 5040
     - 0
-    - 180
+    - 3600
     size_micrometers:
-    - 84
-    - 240
-    - 96
+    - 1680
+    - 4800
+    - 1920
     material:
       refractive_index: 1.8
       loss: 0
@@ -304,13 +303,13 @@ model:
     kind: box
     operation: layer
     center_micrometers:
-    - 252
+    - 5040
     - 0
-    - 15
+    - 300
     size_micrometers:
-    - 84
-    - 240
-    - 44
+    - 1680
+    - 4800
+    - 880
     material:
       refractive_index: 1.52
       loss: 0
@@ -324,7 +323,7 @@ model:
   sink: z_min
   temperature: 293.15
   absorbing_layer: 0
-  wavelength_micrometers: 1550
+  wavelength_micrometers: 31000
   linear_solver: direct
 studies:
 - id: lab-aircraft-radome-laminate
@@ -336,8 +335,8 @@ studies:
     method: Sweep
     axes:
     - key: wavelength
-      low: 1380
-      high: 1720
+      low: 27600
+      high: 34400
       count: 8
       spacing: Linear
     metric: Transmission

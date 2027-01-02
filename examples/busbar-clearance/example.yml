@@ -1,7 +1,6 @@
 name: Slotted DC busbar
 category: Electrical
-description: Locate current crowding around mounting holes. Widen the central clearance and
-  compare terminal resistance.
+description: "Locate current crowding around mounting holes. Widen the central clearance and compare terminal resistance. Estimated domain · 60 × 30 × 4 mm."
 kind: volume
 thumbnail: thumbnail.webp
 thumbnail_caption: Current density
@@ -9,9 +8,9 @@ model:
   project_format_version: 3
   name: Slotted DC busbar
   size_micrometers:
-  - 6000
-  - 3000
-  - 400
+  - 60000
+  - 30000
+  - 4000
   grid:
   - 80
   - 40
@@ -28,13 +27,13 @@ model:
   - kind: cylinder
     name: Hole -1800 -750
     center_micrometers:
-    - -1800
-    - -750
+    - -18000
+    - -7500
     - 0
     size_micrometers:
-    - 900
-    - 900
-    - 400
+    - 9000
+    - 9000
+    - 4000
     operation: layer
     material:
       refractive_index: 1
@@ -44,17 +43,17 @@ model:
       relative_permittivity: 1
       electrical_conductivity: 1
     points: []
-    mesh_size_micrometers: 60
+    mesh_size_micrometers: 600
   - kind: cylinder
     name: Hole -1800 750
     center_micrometers:
-    - -1800
-    - 750
+    - -18000
+    - 7500
     - 0
     size_micrometers:
-    - 900
-    - 900
-    - 400
+    - 9000
+    - 9000
+    - 4000
     operation: layer
     material:
       refractive_index: 1
@@ -64,17 +63,17 @@ model:
       relative_permittivity: 1
       electrical_conductivity: 1
     points: []
-    mesh_size_micrometers: 60
+    mesh_size_micrometers: 600
   - kind: cylinder
     name: Hole 1800 -750
     center_micrometers:
-    - 1800
-    - -750
+    - 18000
+    - -7500
     - 0
     size_micrometers:
-    - 900
-    - 900
-    - 400
+    - 9000
+    - 9000
+    - 4000
     operation: layer
     material:
       refractive_index: 1
@@ -84,17 +83,17 @@ model:
       relative_permittivity: 1
       electrical_conductivity: 1
     points: []
-    mesh_size_micrometers: 60
+    mesh_size_micrometers: 600
   - kind: cylinder
     name: Hole 1800 750
     center_micrometers:
-    - 1800
-    - 750
+    - 18000
+    - 7500
     - 0
     size_micrometers:
-    - 900
-    - 900
-    - 400
+    - 9000
+    - 9000
+    - 4000
     operation: layer
     material:
       refractive_index: 1
@@ -104,7 +103,7 @@ model:
       relative_permittivity: 1
       electrical_conductivity: 1
     points: []
-    mesh_size_micrometers: 60
+    mesh_size_micrometers: 600
   - kind: box
     name: Clearance
     center_micrometers:
@@ -112,9 +111,9 @@ model:
     - 0
     - 0
     size_micrometers:
-    - 600
-    - 1800
-    - 400
+    - 6000
+    - 18000
+    - 4000
     operation: layer
     material:
       refractive_index: 1
@@ -159,7 +158,7 @@ validation:
   - Joule heating
   metrics:
   - name: Resistance (Ω)
-    expected: 0.000149171
-    tolerance: 3.0e-07
+    expected: 1.49171e-05
+    tolerance: 3.0e-08
 studies: []
 thumbnail_motion: rotate

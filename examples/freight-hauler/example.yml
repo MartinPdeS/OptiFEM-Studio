@@ -1,15 +1,14 @@
 name: Articulated freight truck
 category: Fluid flow
-description: Wind tunnel · Trace the cab deflector, tractor gap and tandem axle wake.
-  Low-speed 2D air flow with fixed walls.
+description: "Wind tunnel · Trace the cab deflector, tractor gap and tandem axle wake. Low-speed 2D air flow with fixed walls. Estimated outline · 16.65 × 4.2 m. Inlet speed preserves the original low Reynolds number."
 kind: section
 thumbnail: thumbnail.webp
 thumbnail_caption: Speed
 model:
   project_format_version: 2
   name: Articulated freight truck
-  width_micrometers: 90000
-  height_micrometers: 42000
+  width_micrometers: 27000000
+  height_micrometers: 12600000
   background_material:
     refractive_index: 1.44
     thermal_conductivity: 1.4
@@ -22,10 +21,10 @@ model:
   - name: Tractor frame
     kind: rectangle
     operation: layer
-    center_x_micrometers: -18000
-    center_y_micrometers: -10000
-    width_micrometers: 24000
-    height_micrometers: 1500
+    center_x_micrometers: -5400000
+    center_y_micrometers: -3000000
+    width_micrometers: 7200000
+    height_micrometers: 450000
     points: []
     material:
       refractive_index: 3.48
@@ -38,10 +37,10 @@ model:
   - name: Hood
     kind: polygon
     operation: layer
-    center_x_micrometers: -30000
-    center_y_micrometers: -7500
-    width_micrometers: 6000
-    height_micrometers: 5000
+    center_x_micrometers: -9000000
+    center_y_micrometers: -2250000
+    width_micrometers: 1800000
+    height_micrometers: 1500000
     points:
     - - -0.5
       - 0.3
@@ -64,10 +63,10 @@ model:
   - name: Cab
     kind: polygon
     operation: layer
-    center_x_micrometers: -23750
-    center_y_micrometers: -5750
-    width_micrometers: 7500
-    height_micrometers: 8500
+    center_x_micrometers: -7125000
+    center_y_micrometers: -1725000
+    width_micrometers: 2250000
+    height_micrometers: 2550000
     points:
     - - 0.5
       - 0.5
@@ -92,10 +91,10 @@ model:
   - name: Roof deflector
     kind: polygon
     operation: layer
-    center_x_micrometers: -23000
+    center_x_micrometers: -6900000
     center_y_micrometers: 0
-    width_micrometers: 6000
-    height_micrometers: 4000
+    width_micrometers: 1800000
+    height_micrometers: 1200000
     points:
     - - -0.5
       - -0.375
@@ -118,10 +117,10 @@ model:
   - name: Box trailer
     kind: rectangle
     operation: layer
-    center_x_micrometers: 2500
-    center_y_micrometers: -3000
-    width_micrometers: 40000
-    height_micrometers: 10000
+    center_x_micrometers: 750000
+    center_y_micrometers: -900000
+    width_micrometers: 12000000
+    height_micrometers: 3000000
     points: []
     material:
       refractive_index: 3.48
@@ -134,10 +133,10 @@ model:
   - name: Side skirt
     kind: rectangle
     operation: layer
-    center_x_micrometers: -6000
-    center_y_micrometers: -8500
-    width_micrometers: 12000
-    height_micrometers: 1000
+    center_x_micrometers: -1800000
+    center_y_micrometers: -2550000
+    width_micrometers: 3600000
+    height_micrometers: 300000
     points: []
     material:
       refractive_index: 3.48
@@ -150,10 +149,10 @@ model:
   - name: Bogie
     kind: rectangle
     operation: layer
-    center_x_micrometers: 14000
-    center_y_micrometers: -8500
-    width_micrometers: 9000
-    height_micrometers: 1000
+    center_x_micrometers: 4200000
+    center_y_micrometers: -2550000
+    width_micrometers: 2700000
+    height_micrometers: 300000
     points: []
     material:
       refractive_index: 3.48
@@ -166,10 +165,10 @@ model:
   - name: Axle 1
     kind: circle
     operation: layer
-    center_x_micrometers: -29500
-    center_y_micrometers: -10000
-    width_micrometers: 4000
-    height_micrometers: 4000
+    center_x_micrometers: -8850000
+    center_y_micrometers: -3000000
+    width_micrometers: 1200000
+    height_micrometers: 1200000
     points: []
     material:
       refractive_index: 3.48
@@ -182,10 +181,10 @@ model:
   - name: Axle 2
     kind: circle
     operation: layer
-    center_x_micrometers: -15000
-    center_y_micrometers: -10000
-    width_micrometers: 4000
-    height_micrometers: 4000
+    center_x_micrometers: -4500000
+    center_y_micrometers: -3000000
+    width_micrometers: 1200000
+    height_micrometers: 1200000
     points: []
     material:
       refractive_index: 3.48
@@ -198,10 +197,10 @@ model:
   - name: Axle 3
     kind: circle
     operation: layer
-    center_x_micrometers: -10500
-    center_y_micrometers: -10000
-    width_micrometers: 4000
-    height_micrometers: 4000
+    center_x_micrometers: -3150000
+    center_y_micrometers: -3000000
+    width_micrometers: 1200000
+    height_micrometers: 1200000
     points: []
     material:
       refractive_index: 3.48
@@ -214,10 +213,10 @@ model:
   - name: Axle 4
     kind: circle
     operation: layer
-    center_x_micrometers: 12000
-    center_y_micrometers: -10000
-    width_micrometers: 4000
-    height_micrometers: 4000
+    center_x_micrometers: 3600000
+    center_y_micrometers: -3000000
+    width_micrometers: 1200000
+    height_micrometers: 1200000
     points: []
     material:
       refractive_index: 3.48
@@ -230,10 +229,10 @@ model:
   - name: Axle 5
     kind: circle
     operation: layer
-    center_x_micrometers: 16500
-    center_y_micrometers: -10000
-    width_micrometers: 4000
-    height_micrometers: 4000
+    center_x_micrometers: 4950000
+    center_y_micrometers: -3000000
+    width_micrometers: 1200000
+    height_micrometers: 1200000
     points: []
     material:
       refractive_index: 3.48
@@ -312,14 +311,14 @@ model:
     brownian: false
     release: 0
     detector: 75
-    speed: 40
+    speed: 0.133333333333333
     density: 1.2
     viscosity: 0.0182
     particles: 35
     spread: 90
     offset: 0
     steps: 0
-    duration: 5600
+    duration: 504000000
     transport: none
     diffusivity: 0.143
     inlet: 295
@@ -345,8 +344,8 @@ validation:
     expected: 0
     tolerance: 0.01
   - name: Drag (µN/m)
-    expected: 78.6128939
-    tolerance: 0.78613
+    expected: 0.262042979666667
+    tolerance: 0.00262043333333333
 studies:
 - id: freight-hauler-drag
   hint: Inspect the gap between the cab and trailer and the pressure on the rear panel.
@@ -359,8 +358,8 @@ studies:
     method: Sweep
     axes:
     - key: Inlet speed
-      low: 15
-      high: 50
+      low: 0.05
+      high: 0.166666666666667
       count: 8
       spacing: Linear
     metric: Drag (µN/m)
@@ -410,13 +409,13 @@ studies:
 mesh_reference:
 - resolution: 54
   triangles: 4926
-  drag: 78.8376563
-  lift: 31.4015554
+  drag: 0.262792187666667
+  lift: 0.104671851333333
 - resolution: 66
   triangles: 6085
-  drag: 78.6128939
-  lift: 31.2334787
+  drag: 0.262042979666667
+  lift: 0.104111595666667
 - resolution: 78
   triangles: 7797
-  drag: 78.4578184
-  lift: 31.0121016
+  drag: 0.261526061333333
+  lift: 0.103373672

@@ -77,7 +77,7 @@ export function Results({
           return {key:name,display,baseline,change,difference:change===undefined?undefined:numeric(change,4),
             label:name==="Peak temperature"?"Nodal peak":optics.mode?name.replace(/^Mode \d+ · /,""):name};
         })}>
-      {wake && <div className="reading" data-help="Estimated from rising mean crossings of downstream transverse speed. Strouhal uses cylinder diameter and peak inlet speed. Confirm on a finer grid and another recording window.">
+      {wake && <div className="reading result-readout" data-help="Estimated from rising mean crossings of downstream transverse speed. Strouhal uses cylinder diameter and peak inlet speed. Confirm on a finer grid and another recording window.">
         {wake.warning ?? <>Shedding ≈ {formatQuantity(wake.hz!,"Hz",4)} · St ≈ {numeric(wake.strouhal!,3)}<br/><small>{wake.cycles} complete cycles · peak inlet speed</small></>}
       </div>}
       </Measurements></ResultSlot>

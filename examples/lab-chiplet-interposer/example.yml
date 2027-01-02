@@ -3,8 +3,7 @@ catalog_order: 319
 new: true
 name: Chiplet interposer
 category: Thermal
-description: Engineering showcase · Follow a compute tile pulse through a silicon
-  interposer and stacked memory.
+description: "Engineering showcase · Follow a compute tile pulse through a silicon interposer and stacked memory. Estimated domain · 45 × 30 × 7.5 mm."
 kind: volume
 thumbnail: thumbnail.webp
 thumbnail_caption: Temperature
@@ -36,9 +35,9 @@ model:
   project_format_version: 3
   name: Chiplet interposer
   size_micrometers:
-  - 9000.0
-  - 6000.0
-  - 1500.0
+  - 45000
+  - 30000
+  - 7500
   grid:
   - 18
   - 12
@@ -57,18 +56,18 @@ model:
     kind: box
     operation: layer
     center_micrometers:
-    - -1087.5
+    - -5437.5
     - 0.0
-    - 450.0
+    - 2250
     size_micrometers:
-    - 2625.0
-    - 2625.0
-    - 600.0
+    - 13125
+    - 13125
+    - 3000
     material:
       refractive_index: 1
       loss: 0
       thermal_conductivity: 45
-      volumetric_heat_source: 1400000000.0
+      volumetric_heat_source: 56000000
       electrical_conductivity: 0.0001
       relative_permittivity: 1
       capacity: 2200000
@@ -81,9 +80,9 @@ model:
     - 0.0
     - 0.0
     size_micrometers:
-    - 8850.0
-    - 5850.0
-    - 300.0
+    - 44250
+    - 29250
+    - 1500
     material:
       refractive_index: 1
       loss: 0
@@ -97,18 +96,18 @@ model:
     kind: box
     operation: layer
     center_micrometers:
-    - 975.0
-    - -997.5
-    - 450.0
+    - 4875
+    - -4987.5
+    - 2250
     size_micrometers:
-    - 1125.0
-    - 1560.0
-    - 600.0
+    - 5625
+    - 7800
+    - 3000
     material:
       refractive_index: 1
       loss: 0
       thermal_conductivity: 16
-      volumetric_heat_source: 100000000.0
+      volumetric_heat_source: 4000000
       electrical_conductivity: 0.0001
       relative_permittivity: 1
       capacity: 1800000
@@ -117,18 +116,18 @@ model:
     kind: box
     operation: layer
     center_micrometers:
-    - 2437.5
-    - -997.5
-    - 450.0
+    - 12187.5
+    - -4987.5
+    - 2250
     size_micrometers:
-    - 1125.0
-    - 1560.0
-    - 600.0
+    - 5625
+    - 7800
+    - 3000
     material:
       refractive_index: 1
       loss: 0
       thermal_conductivity: 16
-      volumetric_heat_source: 200000000.0
+      volumetric_heat_source: 8000000
       electrical_conductivity: 0.0001
       relative_permittivity: 1
       capacity: 1800000
@@ -137,18 +136,18 @@ model:
     kind: box
     operation: layer
     center_micrometers:
-    - 3787.5
-    - -997.5
-    - 450.0
+    - 18937.5
+    - -4987.5
+    - 2250
     size_micrometers:
-    - 1125.0
-    - 1560.0
-    - 600.0
+    - 5625
+    - 7800
+    - 3000
     material:
       refractive_index: 1
       loss: 0
       thermal_conductivity: 16
-      volumetric_heat_source: 300000000.0
+      volumetric_heat_source: 12000000
       electrical_conductivity: 0.0001
       relative_permittivity: 1
       capacity: 1800000
@@ -157,18 +156,18 @@ model:
     kind: box
     operation: layer
     center_micrometers:
-    - -3495.0
-    - -997.5
-    - 450.0
+    - -17475
+    - -4987.5
+    - 2250
     size_micrometers:
-    - 1125.0
-    - 1560.0
-    - 600.0
+    - 5625
+    - 7800
+    - 3000
     material:
       refractive_index: 1
       loss: 0
       thermal_conductivity: 16
-      volumetric_heat_source: 400000000.0
+      volumetric_heat_source: 16000000
       electrical_conductivity: 0.0001
       relative_permittivity: 1
       capacity: 1800000
@@ -177,18 +176,18 @@ model:
     kind: box
     operation: layer
     center_micrometers:
-    - 975.0
-    - 997.5
-    - 450.0
+    - 4875
+    - 4987.5
+    - 2250
     size_micrometers:
-    - 1125.0
-    - 1560.0
-    - 600.0
+    - 5625
+    - 7800
+    - 3000
     material:
       refractive_index: 1
       loss: 0
       thermal_conductivity: 16
-      volumetric_heat_source: 500000000.0
+      volumetric_heat_source: 20000000
       electrical_conductivity: 0.0001
       relative_permittivity: 1
       capacity: 1800000
@@ -197,18 +196,18 @@ model:
     kind: box
     operation: layer
     center_micrometers:
-    - 2437.5
-    - 997.5
-    - 450.0
+    - 12187.5
+    - 4987.5
+    - 2250
     size_micrometers:
-    - 1125.0
-    - 1560.0
-    - 600.0
+    - 5625
+    - 7800
+    - 3000
     material:
       refractive_index: 1
       loss: 0
       thermal_conductivity: 16
-      volumetric_heat_source: 600000000.0
+      volumetric_heat_source: 24000000
       electrical_conductivity: 0.0001
       relative_permittivity: 1
       capacity: 1800000
@@ -217,18 +216,18 @@ model:
     kind: box
     operation: layer
     center_micrometers:
-    - 3787.5
-    - 997.5
-    - 450.0
+    - 18937.5
+    - 4987.5
+    - 2250
     size_micrometers:
-    - 1125.0
-    - 1560.0
-    - 600.0
+    - 5625
+    - 7800
+    - 3000
     material:
       refractive_index: 1
       loss: 0
       thermal_conductivity: 16
-      volumetric_heat_source: 700000000.0
+      volumetric_heat_source: 28000000
       electrical_conductivity: 0.0001
       relative_permittivity: 1
       capacity: 1800000
@@ -237,18 +236,18 @@ model:
     kind: box
     operation: layer
     center_micrometers:
-    - -3495.0
-    - 997.5
-    - 450.0
+    - -17475
+    - 4987.5
+    - 2250
     size_micrometers:
-    - 1125.0
-    - 1560.0
-    - 600.0
+    - 5625
+    - 7800
+    - 3000
     material:
       refractive_index: 1
       loss: 0
       thermal_conductivity: 16
-      volumetric_heat_source: 800000000.0
+      volumetric_heat_source: 32000000
       electrical_conductivity: 0.0001
       relative_permittivity: 1
       capacity: 1800000
@@ -258,12 +257,12 @@ model:
     operation: layer
     center_micrometers:
     - 0.0
-    - -2527.5
-    - 360.0
+    - -12637.5
+    - 1800
     size_micrometers:
-    - 8250.0
-    - 270.0
-    - 420.0
+    - 41250
+    - 1350
+    - 2100
     material:
       refractive_index: 1
       loss: 0
@@ -278,12 +277,12 @@ model:
     operation: layer
     center_micrometers:
     - 0.0
-    - 2527.5
-    - 360.0
+    - 12637.5
+    - 1800
     size_micrometers:
-    - 8250.0
-    - 270.0
-    - 420.0
+    - 41250
+    - 1350
+    - 2100
     material:
       refractive_index: 1
       loss: 0
@@ -299,7 +298,7 @@ model:
   temperature: 298.15
   absorbing_layer: 0
   transient:
-    duration: 160000000
+    duration: 4000000000
     steps: 12
     initial: 298.15
     lumped: true
@@ -314,8 +313,8 @@ studies:
     method: Sweep
     axes:
     - key: 1 · Source · Heat source
-      low: 300000000.0
-      high: 2400000000.0
+      low: 12000000
+      high: 96000000
       count: 8
       spacing: Linear
     metric: Peak over time (K)

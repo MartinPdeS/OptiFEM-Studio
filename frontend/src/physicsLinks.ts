@@ -11,7 +11,7 @@ function toggleLink(d: Project, key: "joule"|"thermal"|"pockels", enabled: boole
 
 function opticalTransfer(d:Volume, mode:"off"|"heat"|"index"|"strain") {
   if (mode==="off") delete d.irradiance;
-  else d.irradiance ??= 1e9;
+  else d.irradiance ??= fittedDomain(d)?.embeddedBody ? 1e9 * 1.2 / d.size[0] : 1e9;
   const slope=d.opticalFeedback?.slope ?? 100;
   if (mode==="strain") d.opticalFeedback={slope,expansion:12,strain:-0.5,young:70,poisson:0.2};
   else if (mode==="index") d.opticalFeedback={slope};

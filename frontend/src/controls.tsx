@@ -1,5 +1,5 @@
+import { FieldPicker } from "./results/FieldPicker";
 import { Thermometer, Layers } from "lucide-react";
-import {resultFields} from "./fieldRegistry";
 import { ResultSlot } from "./ResultsPanel";
 import { InspectorCard } from "./InspectorCard";
 import studyLimits from "../../optifem_studio/limits.json";
@@ -737,14 +737,6 @@ export function ResultFields({
 }) {
 
   const options = optics.options ?? [];
-  const [query, search] = useState("");
-  useEffect(() => search(""), [run]);
-  const searchable = options.length > 5;
-  const term = searchable ? query.trim().toLowerCase() : "";
-  const registry=resultFields(model,fields);
-  const visible = term ? options.filter(({index, label}) =>
-    [label, registry[index].name, registry[index].unit, registry[index].group, registry[index].vector?"vector":"scalar"].some(value => value?.toLowerCase().includes(term))
-  ) : options;
   const links = stages(model,fields);
   const workflow = links.length>0;
   const defects=balances.temperatureDefects ?? ("couplingDefects" in balances ? balances.couplingDefects : undefined);
@@ -768,37 +760,32 @@ export function ResultFields({
   const position = hottest<0 ? undefined : model.format===3 ? points[hottest] :
     cells[hottest]?.reduce((sum,id)=>[sum[0]+points[id][0]/3,sum[1]+points[id][1]/3],[0,0]);
   const selected = options.find(option=>option.active)?.index ?? index;
-  const current = options.find(option=>option.index===selected);
+  const selector = (
+    <select aria-label={label} value={selected} disabled={hiddenField}
+      data-help={hiddenField ? "Show the "+scope?.toLowerCase()+" to inspect its field." : field.name==="Flux jump indicator" ? "Normal flux mismatch relative to the strongest element on this mesh. This is a refinement guide, not an error percentage." : undefined}
+      onChange={event=>{playPath(false);select(Number(event.target.value))}}>
+      {!options.some(option=>option.index===selected) && <option value={selected}>{field.name}</option>}
+      {options.map(option=><option key={option.index} value={option.index}>
+        {option.label}{fields[option.index].unit && option.label===fields[option.index].name?" · "+fields[option.index].unit:""}
+      </option>)}
+    </select>
+  );
   return (
     <>
     <ResultSlot name="field">
       <div className="plot-field">
-        <div className="field-heading" hidden={!scope && !searchable}>
-          <strong>{scope ? scope+" field" : "Field"}</strong>
-          {searchable && <div className="field-search">
-            <input type="search" disabled={hiddenField} aria-label="Filter fields" placeholder="Filter by name or unit" value={query}
-              onChange={event=>search(event.target.value)} onKeyDown={event=>{
-                if(event.key==="Escape")search("");
-                if(event.key==="Enter" && visible.length===1){
-                  event.preventDefault();
-                  playPath(false);select(visible[0].index);search("");
-                }
-              }}/>
-            <small role="status">{visible.length}/{options.length}</small>
-          </div>}
-        </div>
-        <div className="field-selector">
-        {temperature ? <Thermometer size={17}/> : <Layers size={17}/>}
-        <select aria-label={label} value={selected} disabled={hiddenField}
-          data-help={hiddenField ? "Show the "+scope?.toLowerCase()+" to inspect its field." : field.name==="Flux jump indicator" ? "Normal flux mismatch relative to the strongest element on this mesh. This is a refinement guide, not an error percentage." : undefined}
-          onChange={event=>{playPath(false);search("");select(Number(event.target.value))}}>
-          {!visible.some(option=>option.index===selected) &&
-            <option value={selected} disabled={!!term}>{!visible.length && term ? "No matches · " : ""}{current?.label ?? field.name}</option>}
-          {visible.map(option=><option key={option.index} value={option.index}>
-            {option.label}{fields[option.index].unit && option.label===fields[option.index].name?" · "+fields[option.index].unit:""}
-          </option>)}
-        </select>
-        </div>
+        {scope && <strong>{scope} field</strong>}
+        {optics.picker ? (
+          <FieldPicker title={optics.title} disabled={hiddenField}>
+            {options.length > 1 && selector}
+            {optics.picker}
+          </FieldPicker>
+        ) : (
+          <div className="field-selector">
+            {temperature ? <Thermometer size={17}/> : <Layers size={17}/>}
+            {selector}
+          </div>
+        )}
       </div>
       {position && <small className="plot-hotspot" data-help="Coordinates locate the hottest displayed cell center in 2D or vertex in 3D.">
         <Crosshair size={13}/> Hotspot · {position.map(v=>numeric(v,4)).join(", ")} µm
@@ -809,7 +796,7 @@ export function ResultFields({
       <details onToggle={event=>{if(!event.currentTarget.open)playPath(false)}}>
         <summary>Coupling sequence</summary>
         <button className="play-coupling" disabled={hiddenField} onClick={()=>{
-          if(!playingPath){search("");select(links[0].index);}
+          if(!playingPath){select(links[0].index);}
           playPath(!playingPath);
         }} title="Step through saved fields in transfer order. This is not a time simulation.">
           {playingPath?"Stop playback":"Play solved fields"} · {stepIndex+1}/{links.length}

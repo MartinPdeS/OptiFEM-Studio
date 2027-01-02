@@ -29,7 +29,7 @@
     "version": "0.7.0",
     "files": {
       "vendor/scientific-studio/LICENSE": "81ee7204da88f9cb786806e093a9de56a8e037423d446c22a1353b5847851fc2",
-      "vendor/scientific-studio/components.tsx": "b48bb73daf9d857875d08fe2582d09276e2840fb67be1969c4e821109b98d496",
+      "vendor/scientific-studio/components.tsx": "b9ab5a6bec08c681c642fb992120f9337196d5f636d802d952e5712de9caa9ce",
       "vendor/scientific-studio/design.ts": "0ba72b16951bd5005a267bb0730a9e339e9f01d6deb85b7f5e087515b388cb04",
       "vendor/scientific-studio/index.ts": "b27ea997b04494741744e5e713935c393e9b4c69907e8130aed9edad1a892269",
       "vendor/scientific-studio/measurements.ts": "4fef1d47bea03a0297a829be9adcbd4424243a087a7a6366b753b526c48c5831",

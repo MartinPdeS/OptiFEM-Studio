@@ -1,5 +1,7 @@
+import studyLimits from "../../optifem_studio/limits.json";
 import { machineModel, analysisDefaults, type AnalysisKind } from "./physicsRegistry";
 import referenceDimensions from "../../optifem_studio/hardware.json";
+import { exampleData } from "./exampleData";
 import { InspectorCard } from "./InspectorCard";
 import { LiveDesign } from "./LiveDesign";
 import { bindDimension } from "./geometry";
@@ -10,7 +12,7 @@ import {
 } from "lucide-react";
 import { NumberBox, Choice, Group } from "./controls";
 import { hardware, type Hardware } from "./hardware";
-import { selectPhysics, type Vec, Body, cornerProfile, extendEnd, fittedDomain } from "./solid";
+import { selectPhysics, type Volume, type Vec, Body, cornerProfile, extendEnd, fittedDomain } from "./solid";
 import type { useVolumeWorkspace } from "./volume";
 
 type Props = ReturnType<typeof useVolumeWorkspace>["VolumeGeometry"];
@@ -22,6 +24,9 @@ export function VolumeGeometry({ state }: { state: Props }) {
     setCornerSize, extension, setExtension, snap
   } = state;
   const domain = fittedDomain(draft);
+  const referenceSize = p.hardware && referenceDimensions[p.hardware].size.map(x => x * (domain?.referenceScale ?? 1));
+  const maxStretch = referenceSize && machineModel(p.analysis)
+    ? Math.min(4, studyLimits.maxLengthUm / Math.max(...referenceSize)) : 4;
   const count = draft.items.length + Number(!!domain);
   return <>
     {mode === "Geometry" && (
@@ -65,14 +70,22 @@ export function VolumeGeometry({ state }: { state: Props }) {
             onChange={id=>edit(d=>{
               const spec=referenceDimensions[id as Hardware];
               d.hardware=id as Hardware;
-              d.size=[...spec.size] as Vec;
+              // Fitted meshes retain their authoring units. Use the gallery's
+              // matching dimensions, stiffness and drive settings as a set.
+              const nominal = "referenceScale" in spec
+                ? exampleData.find(entry => entry.kind === "volume" && (entry.model as Volume).hardware === id)?.model as Volume | undefined
+                : undefined;
+              d.size=[...(nominal?.size ?? spec.size)] as Vec;
               d.grid=[10,10,10];
               selectPhysics(d,"solid");
               delete d.featureSizing;
               delete d.wallLayers;
               delete d.fluid;
               d.solid={young:205,poisson:.3,contrast:1,clamp:"y_min",face:"z_min",traction:0,stop:null,gap:.3,penalty:50,steps:2};
-              if("assembly" in spec)d.analysis=analysisDefaults(spec.assembly as AnalysisKind);
+              if (nominal?.solid && nominal.analysis) {
+                d.solid = structuredClone(nominal.solid);
+                d.analysis = structuredClone(nominal.analysis);
+              } else if("assembly" in spec)d.analysis=analysisDefaults(spec.assembly as AnalysisKind);
               else if("bladeRoot" in spec)d.analysis=analysisDefaults("axialStage");
               else if("shaft" in spec)d.analysis=analysisDefaults("rotation");
               else d.solid.traction=1;
@@ -218,8 +231,8 @@ export function VolumeGeometry({ state }: { state: Props }) {
                     parameters: p.parameters ?? "",
                     set: source => edit(d => bindDimension(d, selected, "size", i, source)),
                   }}
-                  max={p.hardware ? referenceDimensions[p.hardware].size[i]*(p.physics === "scattering" ? 1 : domain?.engineeringScale ?? 1)*(machineModel(p.analysis)?Math.min(4,1372000/Math.max(...referenceDimensions[p.hardware].size)):4) : 10000}
-                  min={p.hardware ? referenceDimensions[p.hardware].size[i]*(p.physics === "scattering" ? 1 : domain?.engineeringScale ?? 1)/4 : 0.001}
+                  max={referenceSize ? Math.min(studyLimits.maxLengthUm, referenceSize[i] * maxStretch) : studyLimits.maxLengthUm}
+                  min={referenceSize ? referenceSize[i] / 4 : 0.001}
                   onChange={(v) =>
                     edit((d) => {
                       const size = (d.items[selected] ?? d).size;

@@ -3,8 +3,7 @@ catalog_order: 334
 new: true
 name: PCB dogbone routing
 category: Electrical
-description: Engineering showcase · Compare conduction through bottlenecks between
-  offset copper lands.
+description: "Engineering showcase · Compare conduction through bottlenecks between offset copper lands. Estimated domain · 2.7 × 1.8 × 0.36 mm."
 kind: volume
 thumbnail: thumbnail.webp
 thumbnail_motion: rotate
@@ -33,15 +32,15 @@ validation:
   - Potential
   metrics:
   - name: Terminal current (A)
-    expected: 1.333287116944728
-    tolerance: 0.01333287116944728
+    expected: 3.99986135083418
+    tolerance: 0.0399986135083418
 model:
   project_format_version: 3
   name: PCB dogbone routing
   size_micrometers:
-  - 900
-  - 600
-  - 120
+  - 2700
+  - 1800
+  - 360
   grid:
   - 22
   - 16
@@ -59,13 +58,13 @@ model:
     kind: box
     operation: layer
     center_micrometers:
-    - -355
-    - -112
+    - -1065
+    - -336
     - 0
     size_micrometers:
-    - 190
-    - 258
-    - 120
+    - 570
+    - 774
+    - 360
     material:
       refractive_index: 1
       loss: 0
@@ -78,13 +77,13 @@ model:
     kind: box
     operation: layer
     center_micrometers:
-    - 355
-    - 112
+    - 1065
+    - 336
     - 0
     size_micrometers:
-    - 190
-    - 258
-    - 120
+    - 570
+    - 774
+    - 360
     material:
       refractive_index: 1
       loss: 0
@@ -98,12 +97,12 @@ model:
     operation: layer
     center_micrometers:
     - 0
-    - -96
+    - -288
     - 0
     size_micrometers:
-    - 550
-    - 48
-    - 120
+    - 1650
+    - 144
+    - 360
     material:
       refractive_index: 1
       loss: 0
@@ -116,13 +115,13 @@ model:
     kind: box
     operation: layer
     center_micrometers:
-    - 192
-    - -94
+    - 576
+    - -282
     - 0
     size_micrometers:
-    - 46
-    - 158
-    - 120
+    - 138
+    - 474
+    - 360
     material:
       refractive_index: 1
       loss: 0
@@ -139,9 +138,9 @@ model:
     - 0
     - 0
     size_micrometers:
-    - 550
-    - 48
-    - 120
+    - 1650
+    - 144
+    - 360
     material:
       refractive_index: 1
       loss: 0
@@ -154,13 +153,13 @@ model:
     kind: box
     operation: layer
     center_micrometers:
-    - -192
+    - -576
     - 0
     - 0
     size_micrometers:
-    - 46
-    - 158
-    - 120
+    - 138
+    - 474
+    - 360
     material:
       refractive_index: 1
       loss: 0
@@ -174,12 +173,12 @@ model:
     operation: layer
     center_micrometers:
     - 0
-    - 96
+    - 288
     - 0
     size_micrometers:
-    - 550
-    - 48
-    - 120
+    - 1650
+    - 144
+    - 360
     material:
       refractive_index: 1
       loss: 0
@@ -192,13 +191,13 @@ model:
     kind: box
     operation: layer
     center_micrometers:
-    - 192
-    - 94
+    - 576
+    - 282
     - 0
     size_micrometers:
-    - 46
-    - 158
-    - 120
+    - 138
+    - 474
+    - 360
     material:
       refractive_index: 1
       loss: 0
@@ -211,13 +210,13 @@ model:
     kind: box
     operation: layer
     center_micrometers:
-    - -239
+    - -717
     - 0
     - 0
     size_micrometers:
-    - 48
-    - 295
-    - 120
+    - 144
+    - 885
+    - 360
     material:
       refractive_index: 1
       loss: 0
@@ -230,13 +229,13 @@ model:
     kind: box
     operation: layer
     center_micrometers:
-    - 239
+    - 717
     - 0
     - 0
     size_micrometers:
-    - 48
-    - 295
-    - 120
+    - 144
+    - 885
+    - 360
     material:
       refractive_index: 1
       loss: 0
@@ -308,16 +307,16 @@ refinement:
     - 12
     - 3
     cells: 9522
-    value: 1.3483520605265007
+    value: 4.0450561815795
   - grid:
     - 22
     - 16
     - 4
     cells: 20088
-    value: 1.333287116944728
+    value: 3.99986135083418
   - grid:
     - 28
     - 20
     - 5
     cells: 30450
-    value: 1.3321708611064507
+    value: 3.99651258331935

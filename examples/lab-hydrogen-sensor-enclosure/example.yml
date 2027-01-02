@@ -3,8 +3,7 @@ catalog_order: 356
 new: true
 name: Hydrogen sensor enclosure
 category: Transport
-description: Engineering showcase · Track a dilute tracer through offset sensor baffles.
-  Buoyancy is omitted. Microscale tracer analogue.
+description: "Engineering showcase · Track a dilute tracer through offset sensor baffles. Buoyancy is omitted. Estimated domain · 10 × 5 × 1.5 mm. Illustrative transport coefficients."
 kind: volume
 thumbnail: thumbnail.webp
 thumbnail_caption: Tracer
@@ -39,9 +38,9 @@ model:
   project_format_version: 3
   name: Hydrogen sensor enclosure
   size_micrometers:
-  - 4
-  - 2
-  - 0.6
+  - 10000
+  - 5000
+  - 1500
   grid:
   - 28
   - 14
@@ -59,13 +58,13 @@ model:
     kind: box
     operation: layer
     center_micrometers:
-    - -1.4
-    - 0.32
+    - -3500
+    - 800
     - 0
     size_micrometers:
-    - 0.16
-    - 1.36
-    - 0.6
+    - 400
+    - 3400.0
+    - 1500
     material:
       refractive_index: 1
       loss: 0
@@ -78,13 +77,13 @@ model:
     kind: box
     operation: layer
     center_micrometers:
-    - -0.75
-    - -0.32
+    - -1875
+    - -800
     - 0
     size_micrometers:
-    - 0.16
-    - 1.36
-    - 0.6
+    - 400
+    - 3400.0
+    - 1500
     material:
       refractive_index: 1
       loss: 0
@@ -97,13 +96,13 @@ model:
     kind: box
     operation: layer
     center_micrometers:
-    - -0.1
-    - 0.32
+    - -250
+    - 800
     - 0
     size_micrometers:
-    - 0.16
-    - 1.36
-    - 0.6
+    - 400
+    - 3400.0
+    - 1500
     material:
       refractive_index: 1
       loss: 0
@@ -116,13 +115,13 @@ model:
     kind: box
     operation: layer
     center_micrometers:
-    - 0.55
-    - -0.32
+    - 1375
+    - -800
     - 0
     size_micrometers:
-    - 0.16
-    - 1.36
-    - 0.6
+    - 400
+    - 3400.0
+    - 1500
     material:
       refractive_index: 1
       loss: 0
@@ -135,13 +134,13 @@ model:
     kind: box
     operation: layer
     center_micrometers:
-    - 1.2
-    - 0.32
+    - 3000
+    - 800
     - 0
     size_micrometers:
-    - 0.16
-    - 1.36
-    - 0.6
+    - 400
+    - 3400.0
+    - 1500
     material:
       refractive_index: 1
       loss: 0
@@ -159,35 +158,35 @@ model:
   equations:
   - name: Tracer
     unit: '1'
-    diffusion: 2.0e-09
+    diffusion: 5.0e-07
     reaction: 0
     source: 0
     drift:
-    - 0.01
+    - 0.001
     - 0
     - 0
     coupling:
     - 0
     regions:
       '1':
-        diffusion: 1.3e-09
-        reaction: 16800.0
+        diffusion: 3.25e-07
+        reaction: 0.672
         source: 0
       '2':
-        diffusion: 1.3e-09
-        reaction: 20160.0
+        diffusion: 3.25e-07
+        reaction: 0.8064
         source: 0
       '3':
-        diffusion: 1.3e-09
-        reaction: 23520.0
+        diffusion: 3.25e-07
+        reaction: 0.9408
         source: 0
       '4':
-        diffusion: 1.3e-09
-        reaction: 16800.0
+        diffusion: 3.25e-07
+        reaction: 0.672
         source: 0
       '5':
-        diffusion: 1.3e-09
-        reaction: 20160.0
+        diffusion: 3.25e-07
+        reaction: 0.8064
         source: 0
     faces:
     - kind: fixed
@@ -203,7 +202,7 @@ model:
     - kind: flux
       value: 0
     evolution:
-      duration: 0.00055
+      duration: 13.75
       steps: 24
 studies:
 - id: lab-hydrogen-sensor-enclosure
@@ -215,8 +214,8 @@ studies:
     method: Sweep
     axes:
     - key: Integration duration
-      low: 0.00016
-      high: 0.00076
+      low: 4
+      high: 19
       count: 8
       spacing: Linear
     metric: Mean Tracer (1)

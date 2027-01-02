@@ -106,7 +106,7 @@ export function ModelEquations({ model, editor, children }: {
     <section className="physics-actions">
       {!model.equations && rows.length > 0 && (
         <button type="button" className="choose-physics" aria-expanded={showChoices}
-          data-help={domain?.engineeringScale ? "Scattering uses the optical replica. Flow, mechanics and heat use a 10,000× larger lab replica." : domain?.studies ? "Keep the mesh and switch the equations. Returning to solid mechanics restores the drive. Check the material properties for each new field." : undefined}
+          data-help={domain?.embeddedBody ? "Switch the simulation domain while keeping the aircraft dimensions." : domain?.studies ? "Keep the mesh and switch the equations. Returning to solid mechanics restores the drive. Check the material properties for each new field." : undefined}
           aria-label={changeOnly ? "Change physics" : "Add or replace physics"}
           onClick={() => {search("");choose(!choosing)}}>
           {changeOnly ? <ArrowLeftRight/> : <Plus/>}
@@ -133,7 +133,7 @@ export function ModelEquations({ model, editor, children }: {
             </div>
           </details>}
           {!fixed && <>
-          {domain?.engineeringScale && <small>Scattering uses the optical replica. Other studies use a 10,000× larger lab replica.</small>}
+          {domain?.embeddedBody && <small>Aircraft dimensions stay fixed across studies.</small>}
           {editor.dimension === 2 && additions.length > 0 && <h3>Add physics</h3>}
           {editor.dimension===2 && <button aria-label="Fluid flow" data-help="Switch to a fluid channel. Existing shapes become solid obstacles." onClick={()=>{choose(false);editor.toggle("flow")}}><PhysicsMark kind="flow"/><span>Fluid flow<small>Velocity and pressure · replaces current physics</small></span></button>}
           {additions.map((kind) => {
@@ -160,8 +160,8 @@ export function ModelEquations({ model, editor, children }: {
                   {kind !== "joule" &&
                     kind !== "electrothermal" &&
                     kind !== "wave" &&
-                    kind !== "scattering" && <small>{kind === "solid" ? domain?.engineeringScale ? "Wing loads, airflow deformation and vibration modes" : "Displacement, rotating machinery and surface loads" :
-                      kind === "fluid" ? domain?.engineeringScale ? "Airflow, pressure, drag and lift" : "Velocity, pressure and wall coupling" : quantities[kind]}</small>}
+                    kind !== "scattering" && <small>{kind === "solid" ? domain?.embeddedBody ? "Wing loads, airflow deformation and vibration modes" : "Displacement, rotating machinery and surface loads" :
+                      kind === "fluid" ? domain?.embeddedBody ? "Airflow, pressure, drag and lift" : "Velocity, pressure and wall coupling" : quantities[kind]}</small>}
                   {model.format === 3 && kind === "joule" && (
                     <small>{domain?.studies ? "DC conduction and heat transfer" : "Fixed resistivity"}</small>
                   )}

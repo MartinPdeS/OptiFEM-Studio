@@ -1,3 +1,4 @@
+import { FieldChoices, FieldPicker } from "./results/FieldPicker";
 import { packMesh } from "./lattice";
 import { propagationLimit } from "./waveLayers";
 import { ResultSlot } from "./ResultsPanel";
@@ -172,50 +173,69 @@ export function WavefieldControls({
     id = requestAnimationFrame(frame);
     return () => cancelAnimationFrame(id);
   }, [playing, volume, scattering, dynamic, w.speed, setPreview, pending]);
+  const source = model.physics === "scattering" ? w.source ?? "total" : undefined;
+  const quantity = scattering ? "Scattering" : volume ? optical : "Signed";
+  const names = {
+    Propagation: "Wave propagation", Intensity: source ? "Field |E|²" : "Total |E|²",
+    Phase: "Phase", Signed: "Signed field", Energy: "Energy density",
+    Enhancement: "Enhancement |E/E₀|²", Incident: "Incident |E₀|²", Scattering: "Scattering",
+  };
+  const quantities: (keyof typeof names)[] = strengthAvailable
+    ? ["Propagation", "Intensity", "Phase", "Signed"] : ["Signed"];
+  if (strengthAvailable && model.physics === "wave" && energyMaterials(model)) quantities.push("Energy");
+  if (strengthAvailable && (tem || source === "total")) quantities.push("Enhancement");
+  if (strengthAvailable && tem) quantities.push("Incident", "Scattering");
+  const selected = !scattering && (!volume || complex)
+    ? components.find(c => c.name === component) ?? components[0] : undefined;
+  const title = [names[quantity], source, selected?.name].filter(Boolean).join(" · ");
+  const peak = selected && <div className="result-readout wave-peak" data-help="Maximum component amplitude over the mesh and a full phase cycle.">
+    <span>Peak |{selected.name}|</span><strong>{formatQuantity(selected.peak, selected.real.unit, 5)}</strong>
+  </div>;
   return (
+    <>
+    <ResultSlot name="overview">{peak}</ResultSlot>
+    <ResultSlot name="field">
+      <div className="plot-field" data-wave-quantity={quantity} data-wave-source={source}>
+        <FieldPicker title={title}>
+          <div className="em-columns">
+            <div>
+              <FieldChoices label="Optical quantity" values={quantities} names={names} active={quantity}
+                choose={next => {
+                  play(false);
+                  const scalar = next !== "Signed" && next !== "Scattering";
+                  change({
+                    preset:undefined, strength:scalar, scattering:next==="Scattering",
+                    optical:scalar ? next : "Intensity", maximum:undefined, cutoff:next==="Phase"?5:12,
+                    ...(preview===null ? {} : {degrees:preview}),
+                  });
+                }}/>
+            </div>
+            <div>
+              {source && <FieldChoices label="Field source" active={source}
+                values={["total", "incident", "scattered"] as const}
+                names={{total:"Total", incident:"Incident", scattered:"Scattered"}}
+                choose={source => change({
+                  source, maximum:undefined, component:undefined,
+                  optical:optical==="Enhancement" ? "Intensity" : optical,
+                })}/>}
+              {selected && <FieldChoices label="Component" active={selected.name}
+                values={components.map(c => c.name)} choose={component => change({component})}/>}
+              {!selected && !source && <div className="em-scalar">
+                <small>{scattering ? "Power flow" : "Scalar field"}</small>
+                {scattering ? "Change relative to the incident wave" :
+                  optical === "Energy" ? "Cycle-averaged energy per unit volume" :
+                  optical === "Enhancement" ? "Intensity relative to the incident wave" :
+                  optical === "Incident" ? "Incident electric field magnitude squared" :
+                  "Total electric field magnitude squared"}
+              </div>}
+            </div>
+          </div>
+        </FieldPicker>
+      </div>
+      {peak}
+    </ResultSlot>
     <ResultSlot name="playback">
     <div className="wave-controls">
-      {strengthAvailable && (
-        <label className="wave-quantity">Optical quantity
-          <select aria-label="Optical quantity" value={scattering ? "Scattering" : volume ? optical : "Signed"}
-            onChange={event=>{
-              const next=event.target.value;
-              play(false);
-              const scalar=next!=="Signed" && next!=="Scattering";
-              change({
-                preset:undefined, strength:scalar, scattering:next==="Scattering",
-                optical:scalar ? next as WaveSettings["optical"] : "Intensity",
-                maximum:undefined, cutoff:next==="Phase"?5:12,
-                ...(preview===null ? {} : {degrees:preview}),
-              });
-            }}>
-            <option value="Propagation">Wave propagation</option>
-            <option value="Intensity">{model.physics==="scattering"?"Field |E|²":"Total |E|²"}</option>
-            <option value="Phase">Phase</option>
-            <option value="Signed">Signed field</option>
-            {model.physics==="wave" && !!energyMaterials(model) && <option value="Energy">Energy density</option>}
-            {(tem || (model.physics==="scattering" && (w.source??"total")==="total")) &&
-              <option value="Enhancement">Enhancement |E/E₀|²</option>}
-            {tem && <option value="Incident">Incident |E₀|²</option>}
-            {tem && <option value="Scattering">Scattering</option>}
-          </select>
-        </label>
-      )}
-      {model.physics === "scattering" && (
-        <Choice
-          label="Field source"
-          value={w.source ?? "total"}
-          choices={{ total: "Total", incident: "Incident", scattered: "Scattered" }}
-          onChange={(v) =>
-            change({
-              source: v as WaveSettings["source"],
-              maximum: undefined,
-              component: undefined,
-              optical: optical === "Enhancement" ? "Intensity" : optical,
-            })
-          }
-        />
-      )}
       {scattering ? (
         tem.homogeneous ? (
           <small role="note">No optical contrast. Only the numerical residual is shown.</small>
@@ -275,12 +295,6 @@ export function WavefieldControls({
         )
       ) : (
         <>
-          <Choice
-            label="Component"
-            value={components.find((c) => c.name === component)?.name ?? components[0].name}
-            choices={Object.fromEntries(components.map((c) => [c.name, c.name]))}
-            onChange={(component) => change({ component })}
-          />
           {!volume && (
             <label data-help="Red and blue mark ±% of peak. Near 0% they approach the same zero crossing.">
               Level · {level}%
@@ -502,6 +516,7 @@ export function WavefieldControls({
       )}
     </div>
     </ResultSlot>
+    </>
   );
 }
 

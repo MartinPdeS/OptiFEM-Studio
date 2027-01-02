@@ -3,8 +3,7 @@ catalog_order: 322
 new: true
 name: Microwave oven cavity insert
 category: Maxwell
-description: Engineering showcase · Inspect the standing wave between two partial
-  reflectors around a dielectric load. Matched guide test, without free-space radiation.
+description: "Engineering showcase · Inspect the standing wave between two partial reflectors around a dielectric load. Matched guide test, without free-space radiation. Estimated domain · 47.4 × 18.96 × 142.2 mm."
 kind: volume
 thumbnail: thumbnail.webp
 thumbnail_caption: Wave propagation
@@ -37,9 +36,9 @@ model:
   project_format_version: 3
   name: Microwave oven cavity insert
   size_micrometers:
-  - 600
-  - 240
-  - 1800
+  - 47400
+  - 18960
+  - 142200
   grid:
   - 14
   - 3
@@ -59,11 +58,11 @@ model:
     center_micrometers:
     - 0
     - 0
-    - -303
+    - -23937
     size_micrometers:
-    - 600
-    - 240
-    - 73
+    - 47400
+    - 18960
+    - 5767
     material:
       refractive_index: 2.66
       loss: 0
@@ -78,11 +77,11 @@ model:
     center_micrometers:
     - 0
     - 0
-    - -467
+    - -36893
     size_micrometers:
-    - 600
-    - 240
-    - 73
+    - 47400
+    - 18960
+    - 5767
     material:
       refractive_index: 2.66
       loss: 0
@@ -97,11 +96,11 @@ model:
     center_micrometers:
     - 0
     - 0
-    - -631
+    - -49849
     size_micrometers:
-    - 600
-    - 240
-    - 73
+    - 47400
+    - 18960
+    - 5767
     material:
       refractive_index: 2.66
       loss: 0
@@ -116,11 +115,11 @@ model:
     center_micrometers:
     - 0
     - 0
-    - 303
+    - 23937
     size_micrometers:
-    - 600
-    - 240
-    - 73
+    - 47400
+    - 18960
+    - 5767
     material:
       refractive_index: 2.66
       loss: 0
@@ -135,11 +134,11 @@ model:
     center_micrometers:
     - 0
     - 0
-    - 467
+    - 36893
     size_micrometers:
-    - 600
-    - 240
-    - 73
+    - 47400
+    - 18960
+    - 5767
     material:
       refractive_index: 2.66
       loss: 0
@@ -154,11 +153,11 @@ model:
     center_micrometers:
     - 0
     - 0
-    - 631
+    - 49849
     size_micrometers:
-    - 600
-    - 240
-    - 73
+    - 47400
+    - 18960
+    - 5767
     material:
       refractive_index: 2.66
       loss: 0
@@ -171,13 +170,13 @@ model:
     kind: box
     operation: layer
     center_micrometers:
-    - -80
+    - -6320
     - 0
     - 0
     size_micrometers:
-    - 270
-    - 240
-    - 280
+    - 21330
+    - 18960
+    - 22120
     material:
       refractive_index: 1.8
       loss: 0.024
@@ -191,7 +190,7 @@ model:
   sink: z_min
   temperature: 293.15
   absorbing_layer: 0
-  wavelength_micrometers: 1550
+  wavelength_micrometers: 122450
   linear_solver: direct
 studies:
 - id: lab-microwave-oven-cavity-insert
@@ -203,8 +202,8 @@ studies:
     method: Sweep
     axes:
     - key: wavelength
-      low: 1380
-      high: 1720
+      low: 109020
+      high: 135880
       count: 8
       spacing: Linear
     metric: Transmission

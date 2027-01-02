@@ -13,7 +13,7 @@ import { color, geometryColors } from "./model";
 import { defaultMeshView, Vec, Volume, VolumeResult } from "./solid";
 
 import { curvedSurface, interpolate, roundLayers } from "./surfaces";
-export const views = ["Solids", "Mesh", "Surface", "Slice", "Clip", "Isosurface", "Volume", "Streamlines", "Deformation", "Wavefield"];
+export const views = ["Solids", "Mesh", "Surface", "Slice", "Clip", "Isosurface", "Volume", "Streamlines", "Deformation", "Wavefield", "Far field"];
 export function defaultMaximumMarker(view: string, fieldName: string) {
   return view === "Surface" && !/temperature/i.test(fieldName);
 }
@@ -192,7 +192,7 @@ export function volumeFigure(
     (view === "Slice" || view === "Isosurface") && options.ghost);
   let contextShell: import("./geometryShell").Shell | undefined;
   // The box and the inner no-slip wall are both exterior faces of the fluid.
-  // Reverse the latter so normals point away from the motorcycle.
+  // Reverse the latter so normals point away from the obstacle.
   let obstacle: number[][] | undefined;
   if (defaultMeshView(p) === "Object") {
     const faces = shells.get(r) ?? meshFaces(r, () => 1);
@@ -337,7 +337,7 @@ export function volumeFigure(
         scale,
       });
     } else if (objectOnly && surface.length) {
-      data.push({type:"surface",name:"Motorcycle wall",points,triangles:surface,color:"#86b5d8"});
+      data.push({type:"surface",name:"Obstacle wall",points,triangles:surface,color:"#86b5d8"});
     } else if (geometry && surface.length) {
       // A material can contain several independently refinable primitives.
       // Compare both cells at the interface so even a removed bore is pickable.
@@ -768,5 +768,5 @@ export function volumeFigure(
     if (peak) marks.push({ at: peak, text: "Max · " + formatQuantity(high,field.unit,5) });
   }
   for(const [iso,at] of labelsByValue)marks.push({at,text:formatQuantity(iso,field?.unit??"",4),contour:true});
-  return { flowLayer, obstacle, opacityKnots:options.opacityKnots, data, foregroundMesh, meshView:view==="Mesh", meshEdges:whole, revealPoor:whole && options.revealPoor, lineSource:scalarLines ? flux?.name : undefined, contextShell, deformationMesh, marks, flaggedCells, domain: p.size, grid: options.grid, ink, cut, trajectories, scaleFactor:scale.scaleFactor, palette, bottom, top, plane };
+  return { flowLayer, reference: p.windTunnel, obstacle, opacityKnots:options.opacityKnots, data, foregroundMesh, meshView:view==="Mesh", meshEdges:whole, revealPoor:whole && options.revealPoor, lineSource:scalarLines ? flux?.name : undefined, contextShell, deformationMesh, marks, flaggedCells, domain: p.size, grid: options.grid, ink, cut, trajectories, scaleFactor:scale.scaleFactor, palette, bottom, top, plane };
 }

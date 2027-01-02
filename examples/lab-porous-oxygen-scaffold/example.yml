@@ -3,8 +3,7 @@ catalog_order: 353
 new: true
 name: Porous oxygen scaffold
 category: Transport
-description: Engineering showcase · Inspect concentration behind a close-packed array
-  of oxygen sinks. Microscale tracer analogue.
+description: "Engineering showcase · Inspect concentration behind a close-packed array of oxygen sinks. Estimated domain · 4 × 2 × 0.6 mm. Illustrative transport coefficients."
 kind: volume
 thumbnail: thumbnail.webp
 thumbnail_caption: Tracer
@@ -39,9 +38,9 @@ model:
   project_format_version: 3
   name: Porous oxygen scaffold
   size_micrometers:
-  - 4
-  - 2
-  - 0.6
+  - 4000
+  - 2000
+  - 600
   grid:
   - 28
   - 14
@@ -59,13 +58,13 @@ model:
     kind: cylinder
     operation: layer
     center_micrometers:
-    - -1.5
-    - -0.42
+    - -1500
+    - -420
     - 0
     size_micrometers:
-    - 0.42
-    - 0.42
-    - 0.6
+    - 420
+    - 420
+    - 600
     material:
       refractive_index: 1
       loss: 0
@@ -78,13 +77,13 @@ model:
     kind: cylinder
     operation: layer
     center_micrometers:
-    - -1.5
-    - 0.14
+    - -1500
+    - 140
     - 0
     size_micrometers:
-    - 0.42
-    - 0.42
-    - 0.6
+    - 420
+    - 420
+    - 600
     material:
       refractive_index: 1
       loss: 0
@@ -97,13 +96,13 @@ model:
     kind: cylinder
     operation: layer
     center_micrometers:
-    - -1.5
-    - 0.7
+    - -1500
+    - 700
     - 0
     size_micrometers:
-    - 0.42
-    - 0.42
-    - 0.6
+    - 420
+    - 420
+    - 600
     material:
       refractive_index: 1
       loss: 0
@@ -116,13 +115,13 @@ model:
     kind: cylinder
     operation: layer
     center_micrometers:
-    - -0.8
-    - -0.7
+    - -800
+    - -700
     - 0
     size_micrometers:
-    - 0.42
-    - 0.42
-    - 0.6
+    - 420
+    - 420
+    - 600
     material:
       refractive_index: 1
       loss: 0
@@ -135,13 +134,13 @@ model:
     kind: cylinder
     operation: layer
     center_micrometers:
-    - -0.8
-    - -0.14
+    - -800
+    - -140
     - 0
     size_micrometers:
-    - 0.42
-    - 0.42
-    - 0.6
+    - 420
+    - 420
+    - 600
     material:
       refractive_index: 1
       loss: 0
@@ -154,13 +153,13 @@ model:
     kind: cylinder
     operation: layer
     center_micrometers:
-    - -0.8
-    - 0.42
+    - -800
+    - 420
     - 0
     size_micrometers:
-    - 0.42
-    - 0.42
-    - 0.6
+    - 420
+    - 420
+    - 600
     material:
       refractive_index: 1
       loss: 0
@@ -173,13 +172,13 @@ model:
     kind: cylinder
     operation: layer
     center_micrometers:
-    - -0.1
-    - -0.42
+    - -100
+    - -420
     - 0
     size_micrometers:
-    - 0.42
-    - 0.42
-    - 0.6
+    - 420
+    - 420
+    - 600
     material:
       refractive_index: 1
       loss: 0
@@ -192,13 +191,13 @@ model:
     kind: cylinder
     operation: layer
     center_micrometers:
-    - -0.1
-    - 0.14
+    - -100
+    - 140
     - 0
     size_micrometers:
-    - 0.42
-    - 0.42
-    - 0.6
+    - 420
+    - 420
+    - 600
     material:
       refractive_index: 1
       loss: 0
@@ -211,13 +210,13 @@ model:
     kind: cylinder
     operation: layer
     center_micrometers:
-    - -0.1
-    - 0.7
+    - -100
+    - 700
     - 0
     size_micrometers:
-    - 0.42
-    - 0.42
-    - 0.6
+    - 420
+    - 420
+    - 600
     material:
       refractive_index: 1
       loss: 0
@@ -230,13 +229,13 @@ model:
     kind: cylinder
     operation: layer
     center_micrometers:
-    - 0.6
-    - -0.7
+    - 600
+    - -700
     - 0
     size_micrometers:
-    - 0.42
-    - 0.42
-    - 0.6
+    - 420
+    - 420
+    - 600
     material:
       refractive_index: 1
       loss: 0
@@ -249,13 +248,13 @@ model:
     kind: cylinder
     operation: layer
     center_micrometers:
-    - 0.6
-    - -0.14
+    - 600
+    - -140
     - 0
     size_micrometers:
-    - 0.42
-    - 0.42
-    - 0.6
+    - 420
+    - 420
+    - 600
     material:
       refractive_index: 1
       loss: 0
@@ -268,13 +267,13 @@ model:
     kind: cylinder
     operation: layer
     center_micrometers:
-    - 0.6
-    - 0.42
+    - 600
+    - 420
     - 0
     size_micrometers:
-    - 0.42
-    - 0.42
-    - 0.6
+    - 420
+    - 420
+    - 600
     material:
       refractive_index: 1
       loss: 0
@@ -287,13 +286,13 @@ model:
     kind: cylinder
     operation: layer
     center_micrometers:
-    - 1.3
-    - -0.42
+    - 1300
+    - -420
     - 0
     size_micrometers:
-    - 0.42
-    - 0.42
-    - 0.6
+    - 420
+    - 420
+    - 600
     material:
       refractive_index: 1
       loss: 0
@@ -306,13 +305,13 @@ model:
     kind: cylinder
     operation: layer
     center_micrometers:
-    - 1.3
-    - 0.14
+    - 1300
+    - 140
     - 0
     size_micrometers:
-    - 0.42
-    - 0.42
-    - 0.6
+    - 420
+    - 420
+    - 600
     material:
       refractive_index: 1
       loss: 0
@@ -325,13 +324,13 @@ model:
     kind: cylinder
     operation: layer
     center_micrometers:
-    - 1.3
-    - 0.7
+    - 1300
+    - 700
     - 0
     size_micrometers:
-    - 0.42
-    - 0.42
-    - 0.6
+    - 420
+    - 420
+    - 600
     material:
       refractive_index: 1
       loss: 0
@@ -349,75 +348,75 @@ model:
   equations:
   - name: Tracer
     unit: '1'
-    diffusion: 2.0e-09
+    diffusion: 2.0e-07
     reaction: 0
     source: 0
     drift:
-    - 0.01
+    - 0.001
     - 0
     - 0
     coupling:
     - 0
     regions:
       '1':
-        diffusion: 1.3e-09
-        reaction: 11400.0
+        diffusion: 1.3e-07
+        reaction: 1.14
         source: 0
       '2':
-        diffusion: 1.3e-09
-        reaction: 13680.0
+        diffusion: 1.3e-07
+        reaction: 1.368
         source: 0
       '3':
-        diffusion: 1.3e-09
-        reaction: 15960.0
+        diffusion: 1.3e-07
+        reaction: 1.596
         source: 0
       '4':
-        diffusion: 1.3e-09
-        reaction: 11400.0
+        diffusion: 1.3e-07
+        reaction: 1.14
         source: 0
       '5':
-        diffusion: 1.3e-09
-        reaction: 13680.0
+        diffusion: 1.3e-07
+        reaction: 1.368
         source: 0
       '6':
-        diffusion: 1.3e-09
-        reaction: 15960.0
+        diffusion: 1.3e-07
+        reaction: 1.596
         source: 0
       '7':
-        diffusion: 1.3e-09
-        reaction: 11400.0
+        diffusion: 1.3e-07
+        reaction: 1.14
         source: 0
       '8':
-        diffusion: 1.3e-09
-        reaction: 13680.0
+        diffusion: 1.3e-07
+        reaction: 1.368
         source: 0
       '9':
-        diffusion: 1.3e-09
-        reaction: 15960.0
+        diffusion: 1.3e-07
+        reaction: 1.596
         source: 0
       '10':
-        diffusion: 1.3e-09
-        reaction: 11400.0
+        diffusion: 1.3e-07
+        reaction: 1.14
         source: 0
       '11':
-        diffusion: 1.3e-09
-        reaction: 13680.0
+        diffusion: 1.3e-07
+        reaction: 1.368
         source: 0
       '12':
-        diffusion: 1.3e-09
-        reaction: 15960.0
+        diffusion: 1.3e-07
+        reaction: 1.596
         source: 0
       '13':
-        diffusion: 1.3e-09
-        reaction: 11400.0
+        diffusion: 1.3e-07
+        reaction: 1.14
         source: 0
       '14':
-        diffusion: 1.3e-09
-        reaction: 13680.0
+        diffusion: 1.3e-07
+        reaction: 1.368
         source: 0
       '15':
-        diffusion: 1.3e-09
-        reaction: 15960.0
+        diffusion: 1.3e-07
+        reaction: 1.596
         source: 0
     faces:
     - kind: fixed
@@ -433,7 +432,7 @@ model:
     - kind: flux
       value: 0
     evolution:
-      duration: 0.00055
+      duration: 5.5
       steps: 24
 studies:
 - id: lab-porous-oxygen-scaffold
@@ -445,8 +444,8 @@ studies:
     method: Sweep
     axes:
     - key: Integration duration
-      low: 0.00016
-      high: 0.00076
+      low: 1.6
+      high: 7.6
       count: 8
       spacing: Linear
     metric: Mean Tracer (1)

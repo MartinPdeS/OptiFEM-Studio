@@ -3,8 +3,7 @@ catalog_order: 306
 new: true
 name: Parallel robotic gripper
 category: Mechanics
-description: Engineering showcase · Compress a compliant jaw through its tip pads
-  and inspect the flexures. Scaled extruded section.
+description: "Engineering showcase · Compress a compliant jaw through its tip pads and inspect the flexures. Estimated domain · 110 × 78 × 6.6 mm."
 kind: volume
 thumbnail: thumbnail.webp
 thumbnail_motion: rotate
@@ -34,15 +33,15 @@ validation:
   - Von Mises stress
   metrics:
   - name: Peak displacement (nm)
-    expected: 116.3347528980883
-    tolerance: 1.163347528980883
+    expected: 11633.4752898088
+    tolerance: 116.334752898088
 model:
   project_format_version: 3
   name: Parallel robotic gripper
   size_micrometers:
-  - 1100.0
-  - 780.0
-  - 66
+  - 110000
+  - 78000
+  - 6600
   grid:
   - 38
   - 31
@@ -60,13 +59,13 @@ model:
     kind: extrusion
     operation: layer
     center_micrometers:
-    - -347.32
+    - -34732
     - 0.0
     - 0
     size_micrometers:
-    - 405.36
-    - 780.0
-    - 66
+    - 40536
+    - 78000
+    - 6600
     material:
       refractive_index: 1
       loss: 0
@@ -131,18 +130,18 @@ model:
       - -0.4050020249796969
     - - 0.5
       - -0.4572425793368498
-    mesh_size_micrometers: 30
+    mesh_size_micrometers: 3000
   - name: Web 2
     kind: extrusion
     operation: layer
     center_micrometers:
-    - 202.68000000000006
-    - -196.32460594137143
+    - 20268.0
+    - -19632.4605941371
     - 0
     size_micrometers:
-    - 694.64
-    - 320.64921188274286
-    - 66
+    - 69464
+    - 32064.9211882743
+    - 6600
     material:
       refractive_index: 1
       loss: 0
@@ -193,18 +192,18 @@ model:
       - 0.3284729917873219
     - - -0.06720027640216514
       - 0.2066078235428782
-    mesh_size_micrometers: 30
+    mesh_size_micrometers: 3000
   - name: Web 3
     kind: extrusion
     operation: layer
     center_micrometers:
-    - 202.68000000000006
-    - 196.32460594137143
+    - 20268.0
+    - 19632.4605941371
     - 0
     size_micrometers:
-    - 694.64
-    - 320.64921188274286
-    - 66
+    - 69464
+    - 32064.9211882743
+    - 6600
     material:
       refractive_index: 1
       loss: 0
@@ -255,7 +254,7 @@ model:
       - 0.37292146405312177
     - - -0.5
       - 0.5
-    mesh_size_micrometers: 30
+    mesh_size_micrometers: 3000
   voltage: 2
   electrodes: x
   sink: z_min
@@ -270,7 +269,7 @@ model:
     face: x_max
     traction: -0.33
     stop: null
-    gap: 0.3
+    gap: 30
     penalty: 50
     steps: 1
     freestanding: true
@@ -330,16 +329,16 @@ refinement:
     - 23
     - 2
     cells: 4656
-    value: 111.7316494151984
+    value: 11173.1649415198
   - grid:
     - 38
     - 31
     - 3
     cells: 9072
-    value: 116.3347528980883
+    value: 11633.4752898088
   - grid:
     - 48
     - 39
     - 4
     cells: 21696
-    value: 127.08007706979848
+    value: 12708.0077069798

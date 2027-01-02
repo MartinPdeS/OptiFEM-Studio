@@ -3,8 +3,7 @@ catalog_order: 339
 new: true
 name: Transformer condenser bushing
 category: Electrical
-description: Engineering showcase · Inspect a graded dielectric stack around a terminal
-  and a grounded flange.
+description: "Engineering showcase · Inspect a graded dielectric stack around a terminal and a grounded flange. Estimated domain · 1.62 × 1.08 × 0.216 m."
 kind: volume
 thumbnail: thumbnail.webp
 thumbnail_motion: rotate
@@ -33,15 +32,15 @@ validation:
   - Potential
   metrics:
   - name: Stored energy (J)
-    expected: 1.5187021597180605e-15
-    tolerance: 1.5187021597180606e-17
+    expected: 2.73366388749251e-12
+    tolerance: 2.73366388749251e-14
 model:
   project_format_version: 3
   name: Transformer condenser bushing
   size_micrometers:
-  - 900
-  - 600
-  - 120
+  - 1620000
+  - 1080000
+  - 216000
   grid:
   - 22
   - 16
@@ -60,12 +59,12 @@ model:
     operation: layer
     center_micrometers:
     - 0
-    - -169
+    - -304200
     - 0
     size_micrometers:
-    - 48
-    - 262
-    - 120
+    - 86400
+    - 471600
+    - 216000
     material:
       refractive_index: 1
       loss: 0
@@ -79,12 +78,12 @@ model:
     operation: layer
     center_micrometers:
     - 0
-    - 271
+    - 487800
     - 0
     size_micrometers:
-    - 810
-    - 50
-    - 120
+    - 1458000
+    - 90000
+    - 216000
     material:
       refractive_index: 1
       loss: 0
@@ -98,12 +97,12 @@ model:
     operation: layer
     center_micrometers:
     - 0
-    - -22
+    - -39600
     - 0
     size_micrometers:
-    - 375
-    - 24
-    - 120
+    - 675000
+    - 43200
+    - 216000
     material:
       refractive_index: 1
       loss: 0
@@ -117,12 +116,12 @@ model:
     operation: layer
     center_micrometers:
     - 0
-    - 22
+    - 39600
     - 0
     size_micrometers:
-    - 339
-    - 24
-    - 120
+    - 610200
+    - 43200
+    - 216000
     material:
       refractive_index: 1
       loss: 0
@@ -136,12 +135,12 @@ model:
     operation: layer
     center_micrometers:
     - 0
-    - 66
+    - 118800
     - 0
     size_micrometers:
-    - 303
-    - 24
-    - 120
+    - 545400
+    - 43200
+    - 216000
     material:
       refractive_index: 1
       loss: 0
@@ -155,12 +154,12 @@ model:
     operation: layer
     center_micrometers:
     - 0
-    - 110
+    - 198000
     - 0
     size_micrometers:
-    - 267
-    - 24
-    - 120
+    - 480600
+    - 43200
+    - 216000
     material:
       refractive_index: 1
       loss: 0
@@ -174,12 +173,12 @@ model:
     operation: layer
     center_micrometers:
     - 0
-    - 154
+    - 277200
     - 0
     size_micrometers:
-    - 231
-    - 24
-    - 120
+    - 415800
+    - 43200
+    - 216000
     material:
       refractive_index: 1
       loss: 0
@@ -193,12 +192,12 @@ model:
     operation: layer
     center_micrometers:
     - 0
-    - 198
+    - 356400
     - 0
     size_micrometers:
-    - 195
-    - 24
-    - 120
+    - 351000
+    - 43200
+    - 216000
     material:
       refractive_index: 1
       loss: 0
@@ -212,12 +211,12 @@ model:
     operation: layer
     center_micrometers:
     - 0
-    - 93
+    - 167400
     - 0
     size_micrometers:
-    - 76
-    - 254
-    - 120
+    - 136800
+    - 457200
+    - 216000
     material:
       refractive_index: 1
       loss: 0
@@ -296,16 +295,16 @@ refinement:
     - 12
     - 3
     cells: 10692
-    value: 1.5224810302005403e-15
+    value: 2.74046585436097e-12
   - grid:
     - 22
     - 16
     - 4
     cells: 19584
-    value: 1.5187021597180605e-15
+    value: 2.73366388749251e-12
   - grid:
     - 28
     - 20
     - 5
     cells: 28080
-    value: 1.5172820850035208e-15
+    value: 2.73110775300634e-12

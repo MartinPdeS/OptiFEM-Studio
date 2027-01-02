@@ -270,7 +270,6 @@
   background:var(--tint); color:var(--blue); border:0;
 }
 .studio-inspector .material-header .browse-materials:hover {box-shadow:inset 0 0 0 1px var(--blue)}
-#root .studio-inspector .material-regions {padding:10px var(--gutter);border-bottom:var(--divider)}
 .material-regions:has([data-inline=true]) .material-columns,
 .material-list[data-inline=true] .assignment-row {
   display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);

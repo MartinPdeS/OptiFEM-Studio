@@ -1437,6 +1437,7 @@ export type FieldControlsProps = {
   };
   sampling?:{method:string;quadratic:boolean;set:(method:string)=>void};
   phase?:{value:number;set:(value:number)=>void};
+  streamlineSettings?:{controls:ReactNode;count?:number};
   stream?:{mode:string;region:string;regions:string[];set:(mode:string,region:string)=>void};
   actions?:ReactNode;
   colorOptions?:ReactNode;
@@ -1451,7 +1452,7 @@ export type FieldControlsProps = {
 
 // Canvas implementations retain the native sample representation. The same
 // control tree drives both React editors and the standalone browser adapter.
-export function FieldControls({view,select,appearance,change,capabilities,actions,colorOptions,mobility,nodalDifference,settingsHost,inline,gallery,allowStyleSaving=true,crop,objects,limits,sampling,phase,stream}: FieldControlsProps) {
+export function FieldControls({view,select,appearance,change,capabilities,actions,colorOptions,mobility,nodalDifference,settingsHost,inline,gallery,allowStyleSaving=true,crop,objects,limits,sampling,phase,stream,streamlineSettings}: FieldControlsProps) {
   const choices=(Object.keys(fieldViews) as FieldView[]).filter(key=>
     key==="Streamlines" ? capabilities.vectors : key==="Deformation" ? capabilities.displacement : true);
   const scalar=view!=="Streamlines" && view!=="Deformation";
@@ -1548,7 +1549,12 @@ export function FieldControls({view,select,appearance,change,capabilities,action
           <input type="checkbox" aria-label={item.name} checked={item.visible} onChange={e=>group.toggle(k,e.target.checked)}/></label>)}
       </details>)}
     </div></details>}
-    <details key={view} open={!gallery && (!inline || !["Slice","Surface","Deformation"].includes(view))} className="field-visual"><summary>{inline?view+" settings":"Visualization"}</summary><div className="viewport-appearance">
+    <details key={view} open={!gallery && (!inline || !["Slice","Surface","Deformation"].includes(view))} className={streamlineSettings?"field-visual stream-settings":"field-visual"}>
+      <summary>{streamlineSettings ? "Streamlines" : inline ? view+" settings" : "Visualization"}
+        {streamlineSettings?.count!==undefined && <small>{streamlineSettings.count} paths</small>}
+      </summary>
+      <div className="viewport-appearance">
+      {streamlineSettings?.controls}
       {sampling&&<label>Sampling<select value={sampling.method} onChange={e=>sampling.set(e.target.value)}>
         {sampling.quadratic&&<option value="quadratic">Quadratic · by material</option>}
         <option value="material">By material</option><option value="raw">Raw elements</option><option value="nodal">Smooth across all</option>

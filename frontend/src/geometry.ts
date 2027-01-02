@@ -1,3 +1,4 @@
+import studyLimits from "../../optifem_studio/limits.json";
 import { pattern } from "./inspection";
 import type { Project, Point } from "./model";
 import type { Volume } from "./solid";
@@ -60,12 +61,12 @@ export function resolveGeometry(model: Model) {
       if (!source.trim()) continue;
       const value = length(source);
       if (model.format === 3) {
-        if (property === "size" && (value < 0.001 || value > 1e4)) throw Error("Enter a size from 0.001 to 10000 µm.");
+        if (property === "size" && (value < 0.001 || value > studyLimits.maxLengthUm)) throw Error("Enter a size from 1 nm to 2 km.");
         const part = model.items[index];
         const vector = property === "size" ? (part ?? model).size : part.center;
         vector[axis] = value;
       } else if (index < 0) {
-        if (value < 0.001 || value > 1e5) throw Error("Domain dimensions must be 0.001–100000 µm.");
+        if (value < 0.001 || value > studyLimits.maxLengthUm) throw Error("Domain dimensions must be 1 nm to 2 km.");
         model[lengths[axis]] = value;
       } else {
         if (property === "size" && value <= 0) throw Error("Lengths must be positive");

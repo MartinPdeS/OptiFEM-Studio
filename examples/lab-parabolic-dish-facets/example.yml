@@ -3,8 +3,7 @@ catalog_order: 321
 new: true
 name: Parabolic dish facets
 category: Maxwell
-description: Engineering showcase · Inspect interference near a stepped dielectric
-  reflector. Matched guide test, without free-space radiation.
+description: "Engineering showcase · Inspect interference near a stepped dielectric reflector. Matched guide test, without free-space radiation. Estimated domain · 120 × 48 × 360 mm."
 kind: volume
 thumbnail: thumbnail.webp
 thumbnail_caption: Wave propagation
@@ -37,9 +36,9 @@ model:
   project_format_version: 3
   name: Parabolic dish facets
   size_micrometers:
-  - 600
-  - 240
-  - 1800
+  - 120000
+  - 48000
+  - 360000
   grid:
   - 14
   - 3
@@ -57,13 +56,13 @@ model:
     kind: box
     operation: layer
     center_micrometers:
-    - -252
+    - -50400
     - 0
-    - 389
+    - 77800
     size_micrometers:
-    - 84
-    - 240
-    - 96
+    - 16800
+    - 48000
+    - 19200
     material:
       refractive_index: 2.64
       loss: 0
@@ -76,13 +75,13 @@ model:
     kind: box
     operation: layer
     center_micrometers:
-    - -168
+    - -33600
     - 0
-    - 59
+    - 11800
     size_micrometers:
-    - 84
-    - 240
-    - 96
+    - 16800
+    - 48000
+    - 19200
     material:
       refractive_index: 2.64
       loss: 0
@@ -95,13 +94,13 @@ model:
     kind: box
     operation: layer
     center_micrometers:
-    - -84
+    - -16800
     - 0
-    - -139
+    - -27800
     size_micrometers:
-    - 84
-    - 240
-    - 96
+    - 16800
+    - 48000
+    - 19200
     material:
       refractive_index: 2.64
       loss: 0
@@ -116,11 +115,11 @@ model:
     center_micrometers:
     - 0
     - 0
-    - -205
+    - -41000
     size_micrometers:
-    - 84
-    - 240
-    - 96
+    - 16800
+    - 48000
+    - 19200
     material:
       refractive_index: 2.64
       loss: 0
@@ -133,13 +132,13 @@ model:
     kind: box
     operation: layer
     center_micrometers:
-    - 84
+    - 16800
     - 0
-    - -139
+    - -27800
     size_micrometers:
-    - 84
-    - 240
-    - 96
+    - 16800
+    - 48000
+    - 19200
     material:
       refractive_index: 2.64
       loss: 0
@@ -152,13 +151,13 @@ model:
     kind: box
     operation: layer
     center_micrometers:
-    - 168
+    - 33600
     - 0
-    - 59
+    - 11800
     size_micrometers:
-    - 84
-    - 240
-    - 96
+    - 16800
+    - 48000
+    - 19200
     material:
       refractive_index: 2.64
       loss: 0
@@ -171,13 +170,13 @@ model:
     kind: box
     operation: layer
     center_micrometers:
-    - 252
+    - 50400
     - 0
-    - 389
+    - 77800
     size_micrometers:
-    - 84
-    - 240
-    - 96
+    - 16800
+    - 48000
+    - 19200
     material:
       refractive_index: 2.64
       loss: 0
@@ -191,7 +190,7 @@ model:
   sink: z_min
   temperature: 293.15
   absorbing_layer: 0
-  wavelength_micrometers: 1550
+  wavelength_micrometers: 310000
   linear_solver: direct
 studies:
 - id: lab-parabolic-dish-facets
@@ -203,8 +202,8 @@ studies:
     method: Sweep
     axes:
     - key: wavelength
-      low: 1380
-      high: 1720
+      low: 276000
+      high: 344000
       count: 8
       spacing: Linear
     metric: Transmission

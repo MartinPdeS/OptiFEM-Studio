@@ -3,8 +3,7 @@ catalog_order: 324
 new: true
 name: Radar corner insert
 category: Maxwell
-description: Engineering showcase · Inspect paired dielectric facets forming a right
-  angle. Matched guide test, without free-space radiation.
+description: "Engineering showcase · Inspect paired dielectric facets forming a right angle. Matched guide test, without free-space radiation. Estimated domain · 60 × 24 × 180 mm."
 kind: volume
 thumbnail: thumbnail.webp
 thumbnail_caption: Wave propagation
@@ -37,9 +36,9 @@ model:
   project_format_version: 3
   name: Radar corner insert
   size_micrometers:
-  - 600
-  - 240
-  - 1800
+  - 60000
+  - 24000
+  - 180000
   grid:
   - 14
   - 3
@@ -57,13 +56,13 @@ model:
     kind: box
     operation: layer
     center_micrometers:
-    - -252
+    - -25200
     - 0
-    - 135
+    - 13500
     size_micrometers:
-    - 84
-    - 240
-    - 96
+    - 8400
+    - 24000
+    - 9600
     material:
       refractive_index: 2.64
       loss: 0
@@ -76,13 +75,13 @@ model:
     kind: box
     operation: layer
     center_micrometers:
-    - -168
+    - -16800
     - 0
-    - 50
+    - 5000
     size_micrometers:
-    - 84
-    - 240
-    - 96
+    - 8400
+    - 24000
+    - 9600
     material:
       refractive_index: 2.64
       loss: 0
@@ -95,13 +94,13 @@ model:
     kind: box
     operation: layer
     center_micrometers:
-    - -84
+    - -8400
     - 0
-    - -35
+    - -3500
     size_micrometers:
-    - 84
-    - 240
-    - 96
+    - 8400
+    - 24000
+    - 9600
     material:
       refractive_index: 2.64
       loss: 0
@@ -116,11 +115,11 @@ model:
     center_micrometers:
     - 0
     - 0
-    - -120
+    - -12000
     size_micrometers:
-    - 84
-    - 240
-    - 96
+    - 8400
+    - 24000
+    - 9600
     material:
       refractive_index: 2.64
       loss: 0
@@ -133,13 +132,13 @@ model:
     kind: box
     operation: layer
     center_micrometers:
-    - 84
+    - 8400
     - 0
-    - -35
+    - -3500
     size_micrometers:
-    - 84
-    - 240
-    - 96
+    - 8400
+    - 24000
+    - 9600
     material:
       refractive_index: 2.64
       loss: 0
@@ -152,13 +151,13 @@ model:
     kind: box
     operation: layer
     center_micrometers:
-    - 168
+    - 16800
     - 0
-    - 50
+    - 5000
     size_micrometers:
-    - 84
-    - 240
-    - 96
+    - 8400
+    - 24000
+    - 9600
     material:
       refractive_index: 2.64
       loss: 0
@@ -171,13 +170,13 @@ model:
     kind: box
     operation: layer
     center_micrometers:
-    - 252
+    - 25200
     - 0
-    - 135
+    - 13500
     size_micrometers:
-    - 84
-    - 240
-    - 96
+    - 8400
+    - 24000
+    - 9600
     material:
       refractive_index: 2.64
       loss: 0
@@ -191,7 +190,7 @@ model:
   sink: z_min
   temperature: 293.15
   absorbing_layer: 0
-  wavelength_micrometers: 1550
+  wavelength_micrometers: 155000
   linear_solver: direct
 studies:
 - id: lab-radar-corner-insert
@@ -203,8 +202,8 @@ studies:
     method: Sweep
     axes:
     - key: wavelength
-      low: 1380
-      high: 1720
+      low: 138000
+      high: 172000
       count: 8
       spacing: Linear
     metric: Transmission

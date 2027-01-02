@@ -19,7 +19,14 @@ from OptiFEM.multiphysics import (
     ThermalProperties,
     ThermalSolver,
 )
-from .limits import HISTORY_SAMPLES, OPTICAL_RESOLUTION_MAX, POOR_QUALITY, MODE_MAX, SCALAR_RESOLUTION_MAX
+from .limits import (
+    MAX_LENGTH_UM,
+    HISTORY_SAMPLES,
+    OPTICAL_RESOLUTION_MAX,
+    POOR_QUALITY,
+    MODE_MAX,
+    SCALAR_RESOLUTION_MAX,
+)
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -179,14 +186,14 @@ def calculate(
     maximum = OPTICAL_RESOLUTION_MAX if optical else SCALAR_RESOLUTION_MAX
     if type(resolution) is not int or not 4 <= resolution <= maximum:
         raise ValueError(f"Choose a mesh resolution from 4 to {maximum}.")
-    size = np.array([_number(value=project[key], low=0.001, high=1e5) for key in ("w", "h")])
+    size = np.array([_number(value=project[key], low=0.001, high=MAX_LENGTH_UM) for key in ("w", "h")])
     guide = Waveguide(size=size * 1e-6, background=_medium(data=project["bg"]), resolution=resolution)
     operations = []
     sources = [project["bg"]]
     for index, item in enumerate(project["items"], 1):
         center = np.array([_number(value=item[key]) for key in ("x", "y")])
         extent = np.array([_number(value=item[key], low=1e-6) for key in ("w", "h")])
-        if np.any(abs(center) + extent / 2 > size / 2 + 1e-10):
+        if np.any(abs(center) + extent / 2 > size / 2 + np.maximum(1e-10, size * 1e-14)):
             raise ValueError(f"Shape {index} extends outside the domain. Resize the domain or move the shape.")
         options = dict(name=f"region{index}", material=_medium(data=item["mat"]))
         position = center * 1e-6

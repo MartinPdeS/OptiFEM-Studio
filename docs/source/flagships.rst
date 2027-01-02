@@ -16,6 +16,23 @@ the mesh counts exclude absorbing layers. A smaller change between meshes
 measures sensitivity to that particular refinement. It cannot establish
 the accuracy of a material law, boundary treatment or geometry approximation.
 
+Reading model dimensions
+------------------------
+
+Gallery descriptions distinguish engineering estimates from documented
+dimensions. A domain includes the surrounding medium. An outline measures
+the obstacle itself. Studio stores lengths in micrometres even for large
+structures. Existing saved projects and archived runs keep their original
+dimensions. Open a fresh gallery example to use the current size.
+
+The **Faceted aircraft scatterer** scales the complete mesh to the
+`NASA Common Research Model span of 58.76 m <https://ntrs.nasa.gov/api/citations/20170009449/downloads/20170009449.pdf#page=35>`_.
+The wavelength increases in the same proportion to preserve resolution
+and electrical size. This long-wave example uses a dielectric airframe.
+The **Eiffel Tower crosswind** outline uses the
+`330 m overall height <https://www.toureiffel.paris/en/news/history-and-culture/300-330-meters-story-towers-height>`_
+with simplified proportions.
+
 Engineering showcase
 --------------------
 
@@ -116,9 +133,9 @@ switch between a detailed reference and the medium solver surface.
      - 1.100
      - 1.139
    * - Webb, peak displacement (µm)
-     - 3.994
-     - 4.203
-     - 4.231
+     - 229.4
+     - 241.5
+     - 243.1
    * - Antonius, first frequency (Hz)
      - 387.45
      - 322.13
@@ -137,8 +154,9 @@ alongside displacement since the loaded patch changes slightly with the mesh.
 **Webb mirror thermal drift** uses part 11 of the
 `NASA printable model <https://science.nasa.gov/asset/webb/webb-telescope-model-for-3d-printing-detailed-version/>`_.
 The fixed rear support stays at 293.15 K. Heating the simplified aluminium
-assembly at 80 kW/m³ raises peak temperature by 2.60 K on the medium mesh.
-The calculation describes a print-scale demonstrator. Predicting optical
+assembly at 24.24 W/m³ raises peak temperature by 2.60 K on the medium mesh.
+The printable geometry is enlarged to the approximate
+`6.5 m mirror diameter <https://science.nasa.gov/mission/webb/fact-sheet/>`_. Predicting optical
 performance of the flight telescope is outside its scope.
 
 **Antonius violin plate** uses an outline estimated from a
@@ -170,8 +188,8 @@ at 293.15 K and omit airflow and interface resistance.
 
 **Stellarator blanket cooling** uses
 `Proxima Fusion's scaled stellarator <https://github.com/proximafusion/open_stellarator_models>`_.
-Compare the reference coils with the fitted blanket. The miniature uses
-the file's millimetre dimensions. Heat is generated throughout the blanket
+Compare the reference coils with the fitted blanket. The coil envelope is estimated
+at 16 m by analogy with `Wendelstein 7-X <https://www.ipp.mpg.de/3766317/W7X_en.pdf#page=2>`_. Heat is generated throughout the blanket
 and removed through five outer bands. This is a conduction study only.
 The model does not simulate plasma confinement or predict reactor loads.
 
@@ -205,7 +223,7 @@ Wind tunnels · where does the air go?
 Search **flagship wind tunnel** in the model gallery. Start with the
 **Four-element high-lift wing**. Switch between speed and pressure, then
 zoom into the three slots in the mesh. Run the eight inlet speeds from
-15 to 50 mm/s. Compare drag and signed lift per metre of span. Move one
+0.25 to 0.833 mm/s. Compare drag and signed lift per metre of span. Move one
 flap and repeat the study with the same inlet speeds.
 
 Other sections show the roof and wheel wakes of an endurance prototype,
@@ -228,8 +246,8 @@ the computed field. Grey tones distinguish parts.
 * The motorcycle follows the side projection of the
   `OpenFOAM motorBike mesh <https://github.com/OpenFOAM/OpenFOAM-2.2.x/blob/master/tutorials/resources/geometry/motorBike.obj.gz>`_.
   Projecting the triangles onto the x–z plane gives a silhouette for each
-  component. The model uses simplified convex outlines on a half-millimetre
-  grid, circular tyres and an elliptical helmet. The wheelbase is 25 mm.
+  component. The model uses simplified convex outlines on a 30 mm
+  grid, circular tyres and an elliptical helmet. The wheelbase is 1.5 m.
 * The plane follows the side elevation of the
   `U-6A Beaver <https://commons.wikimedia.org/wiki/File:De_Havilland_Canada_U-6A_Beaver_3-view_line_drawing.png>`_.
   The tower follows the arch and deck proportions in
@@ -262,10 +280,11 @@ the computed field. Grey tones distinguish parts.
   The resulting diameter is 4.88 mm and the pitches are 11 and 12.7 mm.
   The fins are simplified planar obstructions.
 
-The eleven archived models use a peak inlet speed of 40 mm/s and fixed
-tunnel walls. The separate Formula car preset uses 55 mm/s. Tracers move through a steady velocity field. These are small,
-two-dimensional demonstrations. Wall confinement, scale and the missing
-third dimension limit comparisons with full-size vehicles or machinery.
+The gallery uses fixed tunnel walls and very low inlet speeds. Increasing
+all lengths by a factor and dividing velocity by the same factor preserves
+the original Reynolds number. Tracer travel time increases with the square
+of that factor. These steady laminar studies illustrate flow patterns.
+Road or flight conditions would require a different flow model.
 
 In the source checkout, open ``showcase/wind-tunnels/index.html`` to browse
 the saved runs. Open an ``.ofem`` file in Studio to inspect the solved mesh
@@ -286,18 +305,18 @@ three-dimensional velocity solution. Small gaps visible in the original
 design are sealed in the calculation. Use **Surface** and **Pressure** to
 inspect the computed wall pressure, or **Slice** to look through the wake.
 
-The model uses a 1:500 scale in a 10 × 4 × 4 mm tunnel. The stationary
-wheels clear the floor. The peak inlet speed is 0.05 m/s. Air density is
+The model uses the benchmark geometry in a 5 × 2 × 2 m tunnel. The stationary
+wheels clear the floor. The peak inlet speed is 0.0001 m/s. Air density is
 1.2 kg/m³ and dynamic viscosity is 1.82 × 10⁻⁵ Pa·s. The side walls,
 floor, ceiling and rider assembly impose no slip. The four-speed study
 compares pressure span and outflow under steady laminar conditions.
 
 ================  ============  ===================  ===============
-Wall triangles    Tetrahedra    Pressure span (mPa)  Inflow (mm³/s)
+Wall triangles    Tetrahedra    Pressure span (nPa)  Inflow (mm³/s)
 ================  ============  ===================  ===============
-1,200             4,884         19.030               342.27
-2,400             10,738        19.121               348.01
-4,400             21,861        20.662               351.00
+1,200             4,884         76.12                171135
+2,400             10,738        76.48                174005
+4,400             21,861        82.65                175500
 ================  ============  ===================  ===============
 
 Both surface fidelity and air mesh density change with refinement.

@@ -1,5 +1,5 @@
+import studyLimits from "../../optifem_studio/limits.json";
 import { engineeringIssue } from "./engineeringModel";
-import referenceDimensions from "../../optifem_studio/hardware.json";
 import { opticalSample } from "./spectra";
 import {dimensions} from "./inspection";
 import { fittedDomain, type BoundaryTarget, constrainProfile, cornerProfile, validProfile, Body, Volume, VolumeResult, Vec, Medium, Contact, Scalar } from "./solid";
@@ -225,16 +225,15 @@ export function validate(p: Volume, r?: VolumeResult | null) {
   if (p.structural && (!(p.structural.young>=1e-6 && p.structural.young<=1e5) ||
       !(p.structural.poisson>=-0.99 && p.structural.poisson<=0.499) || Math.abs(p.structural.expansion)>1e4))
     issues.push({mode:"Physics",message:"Check elastic properties. Use a positive modulus and a Poisson ratio from −0.99 to 0.499."});
-  const original = p.hardware && referenceDimensions[p.hardware].size.map(x => x * (p.physics === "scattering" ? 1 : fittedDomain(p)?.engineeringScale ?? 1));
-  if (original && p.size.some((v,i)=>v < original[i]/4 || v > 4*original[i]))
+  if (p.hardware && fittedDomain(p)?.referenceScale === undefined)
     issues.push({mode:"Geometry",message:"Keep each fitted dimension within 25–400% of the original.", item:-1});
-  if (p.size.some((v) => v < 0.001 || v > (p.hardware ? 1372000 : 10000)))
+  if (p.size.some((v) => v < 0.001 || v > studyLimits.maxLengthUm))
     issues.push({ mode: "Geometry", message: "Check domain dimensions.", item: -1 });
   if (p.items.length && p.items[0].op !== "layer")
     issues.push({ mode: "Geometry", message: "Start with a material layer.", item: 0 });
   p.items.forEach((s, i) => {
     const dims=dimensions(s);
-    if (s.center.some((v, k) => Math.abs(v) * 2 + dims[k] > p.size[k] + 1e-10))
+    if (s.center.some((v, k) => Math.abs(v) * 2 + dims[k] > p.size[k] + Math.max(1e-10, p.size[k] * 1e-13)))
       issues.push({ mode: "Geometry", message: s.name + " exceeds domain.", item: i });
     else if (p.physics === "scattering" && s.center.some((v, k) => Math.abs(v) * 2 + dims[k] >= p.size[k]))
       issues.push({ mode: "Geometry", message: "Leave background around " + s.name + " on all six sides.", item: i });
@@ -366,7 +365,7 @@ export function rescaleGrid(p: Volume, grid: Vec) {
   const factor = Math.cbrt(p.grid.reduce((v, n, i) => (v * n) / grid[i], 1));
   if (factor !== 1)
     for (const item of p.items)
-      if (item.meshSize) item.meshSize = Math.min(1e4, +(item.meshSize * factor).toPrecision(12));
+      if (item.meshSize) item.meshSize = Math.min(studyLimits.maxLengthUm, +(item.meshSize * factor).toPrecision(12));
   delete p.bisections;
   delete p.waveSteps;
   p.grid = grid;

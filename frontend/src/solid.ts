@@ -11,9 +11,9 @@ export type Vec = [number, number, number];
 // Air domains derived from the OpenFOAM surface, ordered coarse to fine.
 // Grid triples identify the offline meshes. Values are pressure spans in Pa.
 export const motorBikeLevels: {grid: Vec; cells: number; value: number}[] = [
-  { grid: [16, 6, 6], cells: 4884, value: 0.019030429612913898 },
-  { grid: [20, 8, 8], cells: 10738, value: 0.019120807422652476 },
-  { grid: [25, 10, 10], cells: 21861, value: 0.020661776386422616 },
+  { grid: [16, 6, 6], cells: 4884, value: 7.612171845165559e-08 },
+  { grid: [20, 8, 8], cells: 10738, value: 7.64832296906099e-08 },
+  { grid: [25, 10, 10], cells: 21861, value: 8.264710554569046e-08 },
 ];
 
 // Finer wall meshes have no precomputed pressure reference.
@@ -24,7 +24,7 @@ const motorBikeMeshes: {grid: Vec; cells: number}[] = [
 ];
 
 export function defaultMeshView(p: Volume) {
-  if (p.windTunnel || (p.physics === "fluid" && fittedDomain(p)?.engineeringScale)) return "Object";
+  if (p.windTunnel || (p.physics === "fluid" && fittedDomain(p)?.embeddedBody)) return "Object";
   if (p.items.length || (p.physics === "scattering" && p.fittedRegions?.length)) return "Solids";
   return "Full mesh";
 }
@@ -33,7 +33,8 @@ export function defaultMeshView(p: Volume) {
 // Inspectors use these capabilities regardless of the project or gallery name.
 export function fittedDomain(p: Volume): {
   studies?: readonly string[];
-  engineeringScale?: number;
+  embeddedBody?: boolean;
+  referenceScale?: number;
   shaft?: boolean;
   assembly?: string;
   blades?: boolean;
@@ -53,8 +54,10 @@ export function fittedDomain(p: Volume): {
   const blades = !!spec && "bladeRoot" in spec;
   const assembly = spec && "assembly" in spec ? spec.assembly : undefined;
   const studies = spec && "studies" in spec ? spec.studies : undefined;
-  const engineeringScale = "engineeringScale" in spec ? spec.engineeringScale : undefined;
-  return {title, faces, shaft, blades, assembly, studies, engineeringScale, levels: [8, 10, 13, 17, 22].map((n, i) => ({grid: [n,n,n], cells: cells[i]}))};
+  const embeddedBody = "embeddedBody" in spec && spec.embeddedBody;
+  const scales = [1, ...("referenceScale" in spec ? [spec.referenceScale] : []), ...(embeddedBody ? [10000] : [])];
+  const referenceScale = scales.find(scale => p.size.every((x,i) => x >= spec.size[i]*scale/4 && x <= spec.size[i]*scale*4));
+  return {title, faces, shaft, blades, assembly, studies, embeddedBody, referenceScale, levels: [8, 10, 13, 17, 22].map((n, i) => ({grid: [n,n,n], cells: cells[i]}))};
 }
 
 export const transitionDefaults = {midpoint:320,width:10,latent_heat:2e7,hot_ratio:1.5,relaxation_time:50,relaxed_ratio:.9};
@@ -277,27 +280,22 @@ export function selectPhysics(model: Volume, kind: PhysicsChoice) {
       delete model.transient;
     }
     if (target !== "joule") delete model.feedback;
-    if (model.physics === "solid" && !domain.engineeringScale) {
+    if (model.physics === "solid" && !domain.embeddedBody) {
       model.sink = model.solid?.clamp ?? "y_min";
       delete model.contacts;
     }
-    if (domain.engineeringScale) {
-      // Preserve dimension edits when switching between optical and lab replicas.
-      if ((target === "scattering") !== (model.physics === "scattering")) {
-        const factor = target === "scattering" ? 1 / domain.engineeringScale : domain.engineeringScale;
-        model.size = model.size.map(x => x * factor) as Vec;
-      }
+    if (domain.embeddedBody) {
       delete model.waveSteps;
       delete model.irradiance;
       delete model.opticalFeedback;
       delete model.deposition;
       if (target === "heat" && model.airframeHeating === undefined) {
-        model.airframeHeating = 1e6;
+        model.airframeHeating = 1e6 * (12000 / model.size[0]) ** 2;
         model.sink = "y_min";
       }
       if (model.physics === "heat") model.airframeHeating = model.bg.q;
       model.bg.q = target === "heat" ? model.airframeHeating ?? 0 : 0;
-      if (target === "fluid") model.fluid ??= {inlet:"x_min",outlet:"x_max",speed:.01,density:1.225,viscosity:1.81e-5,model:"newtonian",scale:.1,steps:1,duration:0,drag:0};
+      if (target === "fluid") model.fluid ??= {inlet:"x_min",outlet:"x_max",speed:.01 * 12000 / model.size[0],density:1.225,viscosity:1.81e-5,model:"newtonian",scale:.1,steps:1,duration:0,drag:0};
       if (target === "solid") model.solid ??= {young:70,poisson:.33,contrast:1,freestanding:true,clamp:"y_min",face:"z_min",traction:.001,stop:null,gap:1,penalty:50,steps:2};
     }
     if (target === "solid" || target === "scattering" || target === "fluid") delete model.contacts;
@@ -480,7 +478,7 @@ export function parseVolume(input: unknown): Volume {
       ![s.young,s.poisson,s.contrast,s.steps,s.traction,s.gap,s.penalty].every(Number.isFinite) ||
       !Number.isInteger(s.steps) || s.steps<1 || s.steps>100 || s.young<=0 || s.contrast<=0 || s.gap<0 || s.penalty<=0 || s.poisson<-.99 || s.poisson>.49))
     throw Error("Invalid solid settings.");
-  if (s?.airspeed !== undefined && (!fittedDomain(p)?.engineeringScale || !s.freestanding ||
+  if (s?.airspeed !== undefined && (!fittedDomain(p)?.embeddedBody || !s.freestanding ||
       !Number.isFinite(s.airspeed) || s.airspeed < 1e-10 || s.airspeed > 1e3))
     throw Error("Air loading requires a fitted air domain and a positive speed.");
   if (s && ((s.freestanding !== undefined && typeof s.freestanding !== "boolean") ||
@@ -684,7 +682,7 @@ export function validProfile(points: Point[]) {
 
 export function extendEnd(solid: Body, distance:number, sign:-1|1) {
   if (solid.kind==="sphere" || solid.bindings?.[2] || solid.centerBindings?.[2] ||
-      !Number.isFinite(distance) || distance<=0 || solid.size[2]+distance>10000)
+      !Number.isFinite(distance) || distance<=0 || solid.size[2]+distance>studyLimits.maxLengthUm)
     throw Error("Choose a positive extension on a solid with unbound depth and Z center.");
   solid.center[2]+=sign*distance/2;
   solid.size[2]+=distance;

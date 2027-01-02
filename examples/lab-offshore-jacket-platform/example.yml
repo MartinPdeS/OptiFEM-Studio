@@ -3,8 +3,7 @@ catalog_order: 305
 new: true
 name: Offshore jacket platform
 category: Mechanics
-description: Engineering showcase · Inspect the braced legs under platform compression.
-  Scaled extruded section.
+description: "Engineering showcase · Inspect the braced legs under platform compression. Estimated domain · 88 × 110 × 6.6 m."
 kind: volume
 thumbnail: thumbnail.webp
 thumbnail_motion: rotate
@@ -34,15 +33,15 @@ validation:
   - Von Mises stress
   metrics:
   - name: Peak displacement (nm)
-    expected: 34.799270302388244
-    tolerance: 0.34799270302388247
+    expected: 3479927.03023882
+    tolerance: 34799.2703023882
 model:
   project_format_version: 3
   name: Offshore jacket platform
   size_micrometers:
-  - 880.0
-  - 1100.0
-  - 66
+  - 88000000
+  - 110000000
+  - 6600000
   grid:
   - 35
   - 38
@@ -61,12 +60,12 @@ model:
     operation: layer
     center_micrometers:
     - 0.0
-    - -508.1897144985527
+    - -50818971.4498553
     - 0
     size_micrometers:
-    - 770.2067807682562
-    - 83.62057100289468
-    - 66
+    - 77020678.0768256
+    - 8362057.10028947
+    - 6600000
     material:
       refractive_index: 1
       loss: 0
@@ -105,18 +104,18 @@ model:
       - 0.5
     - - 0.47762598551040425
       - 0.5
-    mesh_size_micrometers: 30
+    mesh_size_micrometers: 3000000
   - name: Web 2
     kind: extrusion
     operation: layer
     center_micrometers:
-    - 326.6201561194912
-    - -414.8453477273668
+    - 32662015.6119491
+    - -41484534.7727367
     - 0
     size_micrometers:
-    - 82.50123318348619
-    - 103.06816253947707
-    - 66
+    - 8250123.31834862
+    - 10306816.2539477
+    - 6600000
     material:
       refractive_index: 1
       loss: 0
@@ -133,18 +132,18 @@ model:
       - 0.5
     - - 0.24254447428759673
       - 0.5
-    mesh_size_micrometers: 30
+    mesh_size_micrometers: 3000000
   - name: Web 3
     kind: extrusion
     operation: layer
     center_micrometers:
-    - -326.6201561194911
-    - -414.8453477273668
+    - -32662015.6119491
+    - -41484534.7727367
     - 0
     size_micrometers:
-    - 82.5012331834863
-    - 103.06816253947707
-    - 66
+    - 8250123.31834863
+    - 10306816.2539477
+    - 6600000
     material:
       refractive_index: 1
       loss: 0
@@ -161,18 +160,18 @@ model:
       - -0.5
     - - -0.5
       - -0.5
-    mesh_size_micrometers: 30
+    mesh_size_micrometers: 3000000
   - name: Web 4
     kind: extrusion
     operation: layer
     center_micrometers:
     - 0.0
-    - -414.8453477273668
+    - -41484534.7727367
     - 0
     size_micrometers:
-    - 419.1293479446533
-    - 103.06816253947707
-    - 66
+    - 41912934.7944653
+    - 10306816.2539477
+    - 6600000
     material:
       refractive_index: 1
       loss: 0
@@ -205,18 +204,18 @@ model:
       - 0.5
     - - 0.5
       - 0.5
-    mesh_size_micrometers: 30
+    mesh_size_micrometers: 3000000
   - name: Web 5
     kind: extrusion
     operation: layer
     center_micrometers:
     - 0.0
-    - -303.5408730208924
+    - -30354087.3020892
     - 0
     size_micrometers:
-    - 693.2607487001164
-    - 119.54078687347177
-    - 66
+    - 69326074.8700116
+    - 11954078.6873472
+    - 6600000
     material:
       refractive_index: 1
       loss: 0
@@ -277,18 +276,18 @@ model:
       - 0.5
     - - 0.4644648934208959
       - 0.5
-    mesh_size_micrometers: 30
+    mesh_size_micrometers: 3000000
   - name: Web 6
     kind: extrusion
     operation: layer
     center_micrometers:
-    - 280.7461516682442
-    - -192.24362120984063
+    - 28074615.1668244
+    - -19224362.1209841
     - 0
     size_micrometers:
-    - 82.4982561792917
-    - 103.05371674863164
-    - 66
+    - 8249825.61792917
+    - 10305371.6748632
+    - 6600000
     material:
       refractive_index: 1
       loss: 0
@@ -305,18 +304,18 @@ model:
       - 0.5
     - - 0.24257126949657326
       - 0.5
-    mesh_size_micrometers: 30
+    mesh_size_micrometers: 3000000
   - name: Web 7
     kind: extrusion
     operation: layer
     center_micrometers:
-    - -280.7461516682442
-    - -192.24362120984063
+    - -28074615.1668244
+    - -19224362.1209841
     - 0
     size_micrometers:
-    - 82.4982561792917
-    - 103.05371674863164
-    - 66
+    - 8249825.61792917
+    - 10305371.6748632
+    - 6600000
     material:
       refractive_index: 1
       loss: 0
@@ -333,18 +332,18 @@ model:
       - -0.5
     - - -0.5
       - -0.5
-    mesh_size_micrometers: 30
+    mesh_size_micrometers: 3000000
   - name: Web 8
     kind: extrusion
     operation: layer
     center_micrometers:
     - 0.0
-    - -192.24362120984063
+    - -19224362.1209841
     - 0
     size_micrometers:
-    - 358.4687920253917
-    - 103.05371674863164
-    - 66
+    - 35846879.2025392
+    - 10305371.6748632
+    - 6600000
     material:
       refractive_index: 1
       loss: 0
@@ -377,18 +376,18 @@ model:
       - 0.5
     - - 0.5
       - 0.5
-    mesh_size_micrometers: 30
+    mesh_size_micrometers: 3000000
   - name: Web 9
     kind: extrusion
     operation: layer
     center_micrometers:
-    - -2.842170943040401e-14
-    - -80.83799901988391
+    - -2.8421709430404e-09
+    - -8083799.90198839
     - 0
     size_micrometers:
-    - 601.515716801817
-    - 119.75752763128185
-    - 66
+    - 60151571.6801817
+    - 11975752.7631282
+    - 6600000
     material:
       refractive_index: 1
       loss: 0
@@ -447,18 +446,18 @@ model:
       - 0.5
     - - 0.4589707133621196
       - 0.5
-    mesh_size_micrometers: 30
+    mesh_size_micrometers: 3000000
   - name: Web 10
     kind: extrusion
     operation: layer
     center_micrometers:
-    - 234.82527734316147
-    - 30.585539449577254
+    - 23482527.7343161
+    - 3058553.94495773
     - 0
     size_micrometers:
-    - 82.50564059179015
-    - 103.0895493076406
-    - 66
+    - 8250564.05917902
+    - 10308954.9307641
+    - 6600000
     material:
       refractive_index: 1
       loss: 0
@@ -475,18 +474,18 @@ model:
       - 0.5
     - - 0.2425048079489247
       - 0.5
-    mesh_size_micrometers: 30
+    mesh_size_micrometers: 3000000
   - name: Web 11
     kind: extrusion
     operation: layer
     center_micrometers:
-    - -234.82527734316142
-    - 30.585539449577254
+    - -23482527.7343161
+    - 3058553.94495773
     - 0
     size_micrometers:
-    - 82.50564059179018
-    - 103.0895493076406
-    - 66
+    - 8250564.05917902
+    - 10308954.9307641
+    - 6600000
     material:
       refractive_index: 1
       loss: 0
@@ -503,18 +502,18 @@ model:
       - -0.5
     - - -0.5
       - -0.5
-    mesh_size_micrometers: 30
+    mesh_size_micrometers: 3000000
   - name: Web 12
     kind: extrusion
     operation: layer
     center_micrometers:
-    - -2.842170943040401e-14
-    - 30.585539449577254
+    - -2.8421709430404e-09
+    - 3058553.94495773
     - 0
     size_micrometers:
-    - 298.1399572687573
-    - 103.0895493076406
-    - 66
+    - 29813995.7268757
+    - 10308954.9307641
+    - 6600000
     material:
       refractive_index: 1
       loss: 0
@@ -547,18 +546,18 @@ model:
       - 0.5
     - - 0.5
       - 0.5
-    mesh_size_micrometers: 30
+    mesh_size_micrometers: 3000000
   - name: Web 13
     kind: extrusion
     operation: layer
     center_micrometers:
     - 0.0
-    - 142.15322951216194
+    - 14215322.9512162
     - 0
     size_micrometers:
-    - 509.6665837391531
-    - 120.04583081752878
-    - 66
+    - 50966658.3739153
+    - 12004583.0817529
+    - 6600000
     material:
       refractive_index: 1
       loss: 0
@@ -615,18 +614,18 @@ model:
       - 0.5
     - - 0.45146008119140413
       - 0.5
-    mesh_size_micrometers: 30
+    mesh_size_micrometers: 3000000
   - name: Web 14
     kind: extrusion
     operation: layer
     center_micrometers:
-    - 188.9502822895347
-    - 253.19207282455295
+    - 18895028.2289535
+    - 25319207.2824553
     - 0
     size_micrometers:
-    - 82.28766997177789
-    - 102.03185580725312
-    - 66
+    - 8228766.99717779
+    - 10203185.5807253
+    - 6600000
     material:
       refractive_index: 1
       loss: 0
@@ -643,18 +642,18 @@ model:
       - 0.5
     - - 0.24447161820623609
       - 0.5
-    mesh_size_micrometers: 30
+    mesh_size_micrometers: 3000000
   - name: Web 15
     kind: extrusion
     operation: layer
     center_micrometers:
-    - -188.9502822895347
-    - 253.19207282455295
+    - -18895028.2289535
+    - 25319207.2824553
     - 0
     size_micrometers:
-    - 82.28766997177792
-    - 102.03185580725312
-    - 66
+    - 8228766.99717779
+    - 10203185.5807253
+    - 6600000
     material:
       refractive_index: 1
       loss: 0
@@ -671,18 +670,18 @@ model:
       - -0.5
     - - -0.5
       - -0.5
-    mesh_size_micrometers: 30
+    mesh_size_micrometers: 3000000
   - name: Web 16
     kind: extrusion
     operation: layer
     center_micrometers:
     - 0.0
-    - 253.19207282455295
+    - 25319207.2824553
     - 0
     size_micrometers:
-    - 234.13500177058816
-    - 102.03185580725312
-    - 66
+    - 23413500.1770588
+    - 10203185.5807253
+    - 6600000
     material:
       refractive_index: 1
       loss: 0
@@ -715,18 +714,18 @@ model:
       - 0.5
     - - 0.5
       - 0.5
-    mesh_size_micrometers: 30
+    mesh_size_micrometers: 3000000
   - name: Web 17
     kind: extrusion
     operation: layer
     center_micrometers:
     - 0.0
-    - 427.10400036408976
+    - 42710400.036409
     - 0
     size_micrometers:
-    - 880.0
-    - 245.7919992718205
-    - 66
+    - 88000000
+    - 24579199.927182
+    - 6600000
     material:
       refractive_index: 1
       loss: 0
@@ -787,7 +786,7 @@ model:
       - -0.5
     - - -0.2322389571318409
       - -0.4072711913351789
-    mesh_size_micrometers: 30
+    mesh_size_micrometers: 3000000
   voltage: 2
   electrodes: x
   sink: z_min
@@ -802,7 +801,7 @@ model:
     face: y_max
     traction: -0.33
     stop: null
-    gap: 0.3
+    gap: 30000
     penalty: 50
     steps: 1
     freestanding: true
@@ -862,16 +861,16 @@ refinement:
     - 28
     - 2
     cells: 7836
-    value: 34.28626291028877
+    value: 3428626.29102888
   - grid:
     - 35
     - 38
     - 3
     cells: 15408
-    value: 34.799270302388244
+    value: 3479927.03023882
   - grid:
     - 44
     - 48
     - 4
     cells: 33132
-    value: 35.634678218803444
+    value: 3563467.82188034

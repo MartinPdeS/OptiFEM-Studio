@@ -3,8 +3,7 @@ catalog_order: 328
 new: true
 name: Dielectric lens antenna
 category: Maxwell
-description: Engineering showcase · Inspect the phase delay through unequal dielectric
-  thicknesses. Matched guide test, without free-space radiation.
+description: "Engineering showcase · Inspect the phase delay through unequal dielectric thicknesses. Matched guide test, without free-space radiation. Estimated domain · 24 × 9.6 × 72 mm."
 kind: volume
 thumbnail: thumbnail.webp
 thumbnail_caption: Wave propagation
@@ -37,9 +36,9 @@ model:
   project_format_version: 3
   name: Dielectric lens antenna
   size_micrometers:
-  - 600
-  - 240
-  - 1800
+  - 24000
+  - 9600
+  - 72000
   grid:
   - 14
   - 3
@@ -57,13 +56,13 @@ model:
     kind: box
     operation: layer
     center_micrometers:
-    - -252
+    - -10080
     - 0
     - 0
     size_micrometers:
-    - 84
-    - 240
-    - 128
+    - 3360
+    - 9600
+    - 5120
     material:
       refractive_index: 2.64
       loss: 0
@@ -76,13 +75,13 @@ model:
     kind: box
     operation: layer
     center_micrometers:
-    - -168
+    - -6720
     - 0
     - 0
     size_micrometers:
-    - 84
-    - 240
-    - 252
+    - 3360
+    - 9600
+    - 10080
     material:
       refractive_index: 2.64
       loss: 0
@@ -95,13 +94,13 @@ model:
     kind: box
     operation: layer
     center_micrometers:
-    - -84
+    - -3360
     - 0
     - 0
     size_micrometers:
-    - 84
-    - 240
-    - 376
+    - 3360
+    - 9600
+    - 15040
     material:
       refractive_index: 2.64
       loss: 0
@@ -118,9 +117,9 @@ model:
     - 0
     - 0
     size_micrometers:
-    - 84
-    - 240
-    - 500
+    - 3360
+    - 9600
+    - 20000
     material:
       refractive_index: 2.64
       loss: 0
@@ -133,13 +132,13 @@ model:
     kind: box
     operation: layer
     center_micrometers:
-    - 84
+    - 3360
     - 0
     - 0
     size_micrometers:
-    - 84
-    - 240
-    - 376
+    - 3360
+    - 9600
+    - 15040
     material:
       refractive_index: 2.64
       loss: 0
@@ -152,13 +151,13 @@ model:
     kind: box
     operation: layer
     center_micrometers:
-    - 168
+    - 6720
     - 0
     - 0
     size_micrometers:
-    - 84
-    - 240
-    - 252
+    - 3360
+    - 9600
+    - 10080
     material:
       refractive_index: 2.64
       loss: 0
@@ -171,13 +170,13 @@ model:
     kind: box
     operation: layer
     center_micrometers:
-    - 252
+    - 10080
     - 0
     - 0
     size_micrometers:
-    - 84
-    - 240
-    - 128
+    - 3360
+    - 9600
+    - 5120
     material:
       refractive_index: 2.64
       loss: 0
@@ -191,7 +190,7 @@ model:
   sink: z_min
   temperature: 293.15
   absorbing_layer: 0
-  wavelength_micrometers: 1550
+  wavelength_micrometers: 62000
   linear_solver: direct
 studies:
 - id: lab-dielectric-lens-antenna
@@ -203,8 +202,8 @@ studies:
     method: Sweep
     axes:
     - key: wavelength
-      low: 1380
-      high: 1720
+      low: 55200
+      high: 68800
       count: 8
       spacing: Linear
     metric: Transmission

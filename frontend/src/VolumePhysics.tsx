@@ -70,9 +70,9 @@ export function VolumePhysics({ state }: { state: Props }) {
                 <span>{row.label}<small>{row.target} · {row.value}</small></span><ChevronRight size={15}/>
               </button>)}</div>
           </InspectorCard>}
-        {domain?.engineeringScale && !boundaries && <p className="reading">
-          {p.physics === "scattering" ? "Optical replica · airframe and surrounding field" :
-            p.physics === "fluid" ? "Lab replica · air around a rigid airframe" : "Lab replica · solid airframe"}
+        {domain?.embeddedBody && !boundaries && <p className="reading">
+          {p.physics === "scattering" ? "Airframe and surrounding field" :
+            p.physics === "fluid" ? "Air around a rigid airframe" : "Solid airframe"}
           {" · nominal length "}{formatQuantity(p.size[0]*2/3*1e-6,"m",3)}
         </p>}
         {!boundaries && <CouplingGraph model={p} edit={edit}/>}

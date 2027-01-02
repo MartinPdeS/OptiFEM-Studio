@@ -3,7 +3,7 @@ schema_version: 2
 catalog_order: 484
 new: true
 category: Heat transfer
-description: Follow heat from the combustor liner and two turbine stages to 28 blade cooling passages and the shaft. Three compressor rows see progressively warmer air. Prescribed film temperatures drive steady conduction and thermal expansion in a bonded, stationary engine.
+description: "Follow heat from the combustor liner and two turbine stages to 28 blade cooling passages and the shaft. Three compressor rows see progressively warmer air. Prescribed film temperatures drive steady conduction and thermal expansion in a bonded, stationary engine. Estimated engine length · 3.45 m."
 kind: volume
 thumbnail: thumbnail.webp
 thumbnail_caption: Temperature
@@ -35,15 +35,15 @@ validation:
     expected: 1041.451798
     tolerance: 0.11
   - name: Peak displacement (nm)
-    expected: 1263101.98
-    tolerance: 130
+    expected: 12631019.8
+    tolerance: 1300
 model:
   project_format_version: 3
   name: Cutaway turbofan engine
   size_micrometers:
-  - 301974
-  - 283553
-  - 345000
+  - 3019740
+  - 2835530
+  - 3450000
   grid:
   - 10
   - 10
@@ -71,9 +71,9 @@ model:
     turbine_inlet_kelvin: 1120
     turbine_exit_kelvin: 850
     blade_coolant_kelvin: 380
-    compressor_film: 95
-    gas_film: 180
-    coolant_film: 900
+    compressor_film: 9.5
+    gas_film: 18
+    coolant_film: 90
   structural:
     clamp: z_max
     young: 195

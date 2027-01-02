@@ -653,10 +653,10 @@ time. Video export requires a browser with canvas recording support.
 Formula car wind tunnel
 ^^^^^^^^^^^^^^^^^^^^^^^
 
-Open **Formula car wind tunnel** and solve to follow air around a miniature
+Open **Formula car wind tunnel** and solve to follow air around a full-size
 open-wheel car. Play the tracers to see the velocity distribution in the
 steady solution. In **Studies**, open **Formula car drag and lift** to
-compare eight peak inlet speeds from 20 to 90 mm/s.
+compare eight peak inlet speeds from 0.16 to 0.72 mm/s.
 
 In **Physics**, **Measure drag and lift** enables the symmetric viscous
 stress formulation and sums the fluid forces on all internal obstacle

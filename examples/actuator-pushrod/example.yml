@@ -1,8 +1,6 @@
 name: Actuator pushrod
 category: Mechanics
-description: Compress a polymer actuator rod with a stiff central spine and two end
-  fittings. Find the largest sampled thrust that keeps the first resonance above the
-  drive band.
+description: "Compress a polymer actuator rod with a stiff central spine and two end fittings. Find the largest sampled thrust that keeps the first resonance above the drive band. Estimated domain · 90 × 24 × 16 mm."
 kind: volume
 thumbnail: thumbnail.webp
 thumbnail_motion: rotate
@@ -11,9 +9,9 @@ model:
   project_format_version: 3
   name: Actuator pushrod
   size_micrometers:
-  - 9000
-  - 2400
-  - 1600
+  - 90000
+  - 24000
+  - 16000
   grid:
   - 16
   - 6
@@ -31,13 +29,13 @@ model:
     kind: box
     operation: layer
     center_micrometers:
-    - -3937.5
+    - -39375
     - 0
     - 0
     size_micrometers:
-    - 1125
-    - 2400
-    - 1600
+    - 11250
+    - 24000
+    - 16000
     material:
       refractive_index: 1
       loss: 0
@@ -54,9 +52,9 @@ model:
     - 0
     - 0
     size_micrometers:
-    - 6750
-    - 800
-    - 800
+    - 67500
+    - 8000
+    - 8000
     material:
       refractive_index: 1
       loss: 0
@@ -69,13 +67,13 @@ model:
     kind: box
     operation: layer
     center_micrometers:
-    - 3937.5
+    - 39375
     - 0
     - 0
     size_micrometers:
-    - 1125
-    - 2400
-    - 1600
+    - 11250
+    - 24000
+    - 16000
     material:
       refractive_index: 1
       loss: 0
@@ -98,7 +96,7 @@ model:
     face: x_max
     traction: -6
     stop: null
-    gap: 0.3
+    gap: 3
     penalty: 50
     steps: 4
     modal_density: 1400
@@ -131,18 +129,17 @@ validation:
   - First mode amplitude
   metrics:
   - name: Clamp reaction (N)
-    expected: 23.04
-    tolerance: 0.001
+    expected: 2304
+    tolerance: 0.1
   - name: Prestressed frequency (Hz)
-    expected: 7437
-    tolerance: 3
+    expected: 743.7
+    tolerance: 0.3
   - name: Buckling load factor
     expected: 7.898
     tolerance: 0.01
 studies:
 - id: pushrod-thrust
-  hint: Keep the first mode above 7.4 kHz. Compare the frequency limit with the linear
-    buckling factor as thrust rises.
+  hint: "Keep the first mode above 740 Hz. Compare the frequency limit with the linear buckling factor as thrust rises."
   order: 56
   plan:
     version: 1
@@ -162,7 +159,7 @@ studies:
     target: 0
     constraint: Prestressed frequency (Hz)
     direction: ≥
-    limit: 7400
+    limit: 740
     seed: 42
     draws: 12
     plots:

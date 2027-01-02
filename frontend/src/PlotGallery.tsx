@@ -16,6 +16,11 @@ export function PlotIcon({ label, palette }: { label: string; palette: Palette }
       <linearGradient id={id} x2="0" y2="1">{stops}</linearGradient>
       <radialGradient id={id+"r"}>{stops}</radialGradient>
     </defs>
+    {label==="Far field" && <>
+      <path d="M5 33H60M26 5V51" stroke="currentColor" opacity=".45"/>
+      <path d="M26 33C-1 48 4 14 26 33C28 4 61 4 58 22C55 38 39 42 26 33Z" fill={radial} stroke="#fff9"/>
+      <path d="M26 33Q52 2 58 22M26 33Q55 38 58 22M35 14Q51 19 47 36" stroke="#fff9"/>
+    </>}
     {label==="Surface" && <>
       <path fill={fill} d="M7 16 32 4 57 16 57 39 32 52 7 39Z"/>
       <path fill={colors.at(-1)} d="M7 16 32 4 57 16 32 29Z"/>

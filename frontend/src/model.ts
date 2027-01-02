@@ -399,8 +399,8 @@ export function parse(doc: Project) {
     doc.format !== 2 ||
     doc.w < 0.001 ||
     doc.h < 0.001 ||
-    doc.w > 1e5 ||
-    doc.h > 1e5 ||
+    doc.w > studyLimits.maxLengthUm ||
+    doc.h > studyLimits.maxLengthUm ||
     doc.items.length > 24 ||
     !["off", "static", "current"].includes(doc.physics.electric)
   )

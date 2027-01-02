@@ -4,6 +4,7 @@ import json
 from importlib.resources import files
 
 _limits = json.loads(files(__package__).joinpath("limits.json").read_text(encoding="utf-8"))
+MAX_LENGTH_UM = _limits["maxLengthUm"]
 OPTICAL_RESOLUTION_MAX = _limits["opticalResolutionMax"]
 HISTORY_SAMPLES = _limits["historySamples"]
 POOR_QUALITY = _limits["poorQuality"]

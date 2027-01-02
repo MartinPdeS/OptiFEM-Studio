@@ -3,8 +3,7 @@ schema_version: 2
 catalog_order: 495
 new: true
 category: Mechanics
-description: A 1.2 m test rotor with twisted blades. Wind torque drives a generator against shaft drag. Feathering reduces thrust and driving torque.
-  No wake field is solved.
+description: "A 240 m rotor with twisted blades. Wind torque drives a generator against shaft drag. Feathering reduces thrust and driving torque. No wake field is solved. Estimated offshore reference size."
 kind: volume
 thumbnail: thumbnail.webp
 thumbnail_caption: Displacement
@@ -31,18 +30,18 @@ validation:
   - Displacement
   metrics:
   - name: Axial thrust (N)
-    expected: 79.8014799494265
-    tolerance: 0.07980147994942649
+    expected: 3192059.19797706
+    tolerance: 3192.05919797706
   - name: Peak displacement (nm)
-    expected: 382294.3545567592
-    tolerance: 382.2943545567592
+    expected: 76458870.9113518
+    tolerance: 76458.8709113518
 model:
   project_format_version: 3
   name: Offshore wind turbine · scale rotor
   size_micrometers:
-  - 1200000
-  - 1200000
-  - 70000
+  - 240000000
+  - 240000000
+  - 14000000
   grid:
   - 10
   - 10
@@ -70,7 +69,7 @@ model:
     face: z_min
     traction: 0
     stop: null
-    gap: 0.3
+    gap: 60
     penalty: 50
     steps: 2
   analysis:
@@ -79,7 +78,7 @@ model:
       rotor_density: 1650
       wind_velocity: 12
       tip_ratio: 5
-      generator_drag: 0.0478809
+      generator_drag: 76609440
       air_mass_density: 1.225
       feather_angle: 0
       power_factor: 0.4

@@ -62,7 +62,7 @@ for (const [name, levels] of windTunnels) {
   flagships.set(name, {
     quantity: "Drag per span (µN/m)",
     settings: "Fluid triangles · " + levels.map(row => row.triangles.toLocaleString()).join(" / "),
-    values: levels.map(row => row.drag.toFixed(3)).join(" / "),
+    values: levels.map(row => row.drag.toPrecision(4)).join(" / "),
     interpretation: "The preset uses the middle mesh. Drag differs from the finer mesh by " +
       change.toPrecision(2) + "%. Compare lift separately. Fixed tunnel walls influence both loads."
   });

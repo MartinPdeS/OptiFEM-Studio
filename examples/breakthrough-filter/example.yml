@@ -1,7 +1,6 @@
 name: Contaminant breakthrough filter
 category: Transport
-description: Watch a concentration step travel through staggered reactive beds. Look
-  for contaminant reaching the far end through gaps in the filter.
+description: "Watch a concentration step travel through staggered reactive beds. Look for contaminant reaching the far end through gaps in the filter. Estimated domain · 40 × 20 × 6 mm. Illustrative transport coefficients."
 kind: volume
 thumbnail: thumbnail.webp
 thumbnail_caption: Tracer
@@ -9,9 +8,9 @@ model:
   project_format_version: 3
   name: Contaminant breakthrough filter
   size_micrometers:
-  - 4
-  - 2
-  - 0.6
+  - 40000
+  - 20000
+  - 6000
   grid:
   - 32
   - 16
@@ -28,13 +27,13 @@ model:
   - kind: box
     name: Reactive bed
     center_micrometers:
-    - -0.875
-    - -0.3125
+    - -8750
+    - -3125
     - 0
     size_micrometers:
-    - 0.5
-    - 1.375
-    - 0.6
+    - 5000
+    - 13750
+    - 6000
     operation: layer
     material:
       refractive_index: 1.6
@@ -47,13 +46,13 @@ model:
   - kind: box
     name: Second bed
     center_micrometers:
-    - 0.125
-    - 0.3125
+    - 1250
+    - 3125
     - 0
     size_micrometers:
-    - 0.5
-    - 1.375
-    - 0.6
+    - 5000
+    - 13750
+    - 6000
     operation: union
     material:
       refractive_index: 1.6
@@ -66,13 +65,13 @@ model:
   - kind: box
     name: Third bed
     center_micrometers:
-    - 1.125
-    - -0.3125
+    - 11250
+    - -3125
     - 0
     size_micrometers:
-    - 0.5
-    - 1.375
-    - 0.6
+    - 5000
+    - 13750
+    - 6000
     operation: union
     material:
       refractive_index: 1.6
@@ -91,19 +90,19 @@ model:
   equations:
   - name: Tracer
     unit: '1'
-    diffusion: 2.0e-09
+    diffusion: 2.0e-06
     reaction: 0
     source: 0
     drift:
-    - 0.01
+    - 0.001
     - 0
     - 0
     coupling:
     - 0
     regions:
       '1':
-        diffusion: 2.0e-09
-        reaction: 22000
+        diffusion: 2.0e-06
+        reaction: 0.22
         source: 0
     faces:
     - kind: fixed
@@ -119,7 +118,7 @@ model:
     - kind: flux
       value: 0
     evolution:
-      duration: 0.00055
+      duration: 55
       steps: 40
 schema_version: 2
 catalog_order: 253
@@ -157,8 +156,8 @@ studies:
     method: Sweep
     axes:
     - key: Integration duration
-      low: 0.0001
-      high: 0.0007
+      low: 10
+      high: 70
       count: 7
       spacing: Linear
     metric: Peak Tracer at +X (1)

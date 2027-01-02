@@ -3,8 +3,7 @@ catalog_order: 303
 new: true
 name: Formula suspension wishbone
 category: Mechanics
-description: Engineering showcase · Follow the axial load path through two tapered
-  arms to the upright. Scaled extruded section.
+description: "Engineering showcase · Follow the axial load path through two tapered arms to the upright. Estimated domain · 517 × 425 × 33 mm."
 kind: volume
 thumbnail: thumbnail.webp
 thumbnail_motion: rotate
@@ -34,15 +33,15 @@ validation:
   - Von Mises stress
   metrics:
   - name: Peak displacement (nm)
-    expected: 3.3219179912305004
-    tolerance: 0.033219179912305004
+    expected: 1660.95899561525
+    tolerance: 16.6095899561525
 model:
   project_format_version: 3
   name: Formula suspension wishbone
   size_micrometers:
-  - 1034.0
-  - 850.0
-  - 66
+  - 517000
+  - 425000
+  - 33000
   grid:
   - 38
   - 34
@@ -61,12 +60,12 @@ model:
     operation: layer
     center_micrometers:
     - 0.0
-    - -200.03445661450138
+    - -100017.228307251
     - 0
     size_micrometers:
-    - 1034.0
-    - 449.93108677099724
-    - 66
+    - 517000
+    - 224965.543385499
+    - 33000
     material:
       refractive_index: 1
       loss: 0
@@ -125,18 +124,18 @@ model:
       - -0.5
     - - -0.5
       - -0.5
-    mesh_size_micrometers: 30
+    mesh_size_micrometers: 15000
   - name: Web 2
     kind: extrusion
     operation: layer
     center_micrometers:
     - 0.0
-    - 224.96554338549862
+    - 112482.771692749
     - 0
     size_micrometers:
-    - 1034.0
-    - 400.06891322900276
-    - 66
+    - 517000
+    - 200034.456614501
+    - 33000
     material:
       refractive_index: 1
       loss: 0
@@ -185,7 +184,7 @@ model:
       - -0.5
     - - -0.12765957446808512
       - -0.5
-    mesh_size_micrometers: 30
+    mesh_size_micrometers: 15000
   voltage: 2
   electrodes: x
   sink: z_min
@@ -200,7 +199,7 @@ model:
     face: x_max
     traction: -0.33
     stop: null
-    gap: 0.3
+    gap: 150
     penalty: 50
     steps: 1
     freestanding: true
@@ -260,16 +259,16 @@ refinement:
     - 26
     - 2
     cells: 4062
-    value: 3.323712302737611
+    value: 1661.85615136881
   - grid:
     - 38
     - 34
     - 3
     cells: 8109
-    value: 3.3219179912305004
+    value: 1660.95899561525
   - grid:
     - 48
     - 42
     - 4
     cells: 13896
-    value: 3.324983670460731
+    value: 1662.49183523037

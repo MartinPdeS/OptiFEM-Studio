@@ -3,8 +3,7 @@ catalog_order: 329
 new: true
 name: Shielded enclosure vents
 category: Maxwell
-description: Engineering showcase · Compare leakage through staggered openings in
-  two lossy dielectric screens. Matched guide test, without free-space radiation.
+description: "Engineering showcase · Compare leakage through staggered openings in two lossy dielectric screens. Matched guide test, without free-space radiation. Estimated domain · 24 × 9.6 × 72 mm."
 kind: volume
 thumbnail: thumbnail.webp
 thumbnail_caption: Wave propagation
@@ -37,9 +36,9 @@ model:
   project_format_version: 3
   name: Shielded enclosure vents
   size_micrometers:
-  - 600
-  - 240
-  - 1800
+  - 24000
+  - 9600
+  - 72000
   grid:
   - 14
   - 3
@@ -57,13 +56,13 @@ model:
     kind: box
     operation: layer
     center_micrometers:
-    - -241
+    - -9640
     - 0
-    - -228
+    - -9120
     size_micrometers:
-    - 80
-    - 240
-    - 122
+    - 3200
+    - 9600
+    - 4880
     material:
       refractive_index: 2.26
       loss: 0.5
@@ -76,13 +75,13 @@ model:
     kind: box
     operation: layer
     center_micrometers:
-    - -127
+    - -5080
     - 0
-    - -228
+    - -9120
     size_micrometers:
-    - 80
-    - 240
-    - 122
+    - 3200
+    - 9600
+    - 4880
     material:
       refractive_index: 2.26
       loss: 0.5
@@ -95,13 +94,13 @@ model:
     kind: box
     operation: layer
     center_micrometers:
-    - -13
+    - -520
     - 0
-    - -228
+    - -9120
     size_micrometers:
-    - 80
-    - 240
-    - 122
+    - 3200
+    - 9600
+    - 4880
     material:
       refractive_index: 2.26
       loss: 0.5
@@ -114,13 +113,13 @@ model:
     kind: box
     operation: layer
     center_micrometers:
-    - 101
+    - 4040
     - 0
-    - -228
+    - -9120
     size_micrometers:
-    - 80
-    - 240
-    - 122
+    - 3200
+    - 9600
+    - 4880
     material:
       refractive_index: 2.26
       loss: 0.5
@@ -133,13 +132,13 @@ model:
     kind: box
     operation: layer
     center_micrometers:
-    - 215
+    - 8600
     - 0
-    - -228
+    - -9120
     size_micrometers:
-    - 80
-    - 240
-    - 122
+    - 3200
+    - 9600
+    - 4880
     material:
       refractive_index: 2.26
       loss: 0.5
@@ -152,13 +151,13 @@ model:
     kind: box
     operation: layer
     center_micrometers:
-    - -215
+    - -8600
     - 0
-    - 228
+    - 9120
     size_micrometers:
-    - 80
-    - 240
-    - 122
+    - 3200
+    - 9600
+    - 4880
     material:
       refractive_index: 2.26
       loss: 0.5
@@ -171,13 +170,13 @@ model:
     kind: box
     operation: layer
     center_micrometers:
-    - -101
+    - -4040
     - 0
-    - 228
+    - 9120
     size_micrometers:
-    - 80
-    - 240
-    - 122
+    - 3200
+    - 9600
+    - 4880
     material:
       refractive_index: 2.26
       loss: 0.5
@@ -190,13 +189,13 @@ model:
     kind: box
     operation: layer
     center_micrometers:
-    - 13
+    - 520
     - 0
-    - 228
+    - 9120
     size_micrometers:
-    - 80
-    - 240
-    - 122
+    - 3200
+    - 9600
+    - 4880
     material:
       refractive_index: 2.26
       loss: 0.5
@@ -209,13 +208,13 @@ model:
     kind: box
     operation: layer
     center_micrometers:
-    - 127
+    - 5080
     - 0
-    - 228
+    - 9120
     size_micrometers:
-    - 80
-    - 240
-    - 122
+    - 3200
+    - 9600
+    - 4880
     material:
       refractive_index: 2.26
       loss: 0.5
@@ -228,13 +227,13 @@ model:
     kind: box
     operation: layer
     center_micrometers:
-    - 241
+    - 9640
     - 0
-    - 228
+    - 9120
     size_micrometers:
-    - 80
-    - 240
-    - 122
+    - 3200
+    - 9600
+    - 4880
     material:
       refractive_index: 2.26
       loss: 0.5
@@ -248,7 +247,7 @@ model:
   sink: z_min
   temperature: 293.15
   absorbing_layer: 0
-  wavelength_micrometers: 1550
+  wavelength_micrometers: 62000
   linear_solver: direct
 studies:
 - id: lab-shielded-enclosure-vents
@@ -260,8 +259,8 @@ studies:
     method: Sweep
     axes:
     - key: wavelength
-      low: 1380
-      high: 1720
+      low: 55200
+      high: 68800
       count: 8
       spacing: Linear
     metric: Transmission

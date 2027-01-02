@@ -20,13 +20,11 @@
 .workspace.work2 .float-host .viewport .first-region{left:var(--center);width:min(420px,calc(100% - var(--reserve) - 25px))}
 
 .panel-intro{flex:none}
-.element-budget,.field-search,.property-preview{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
-.element-budget,.field-search{justify-content:space-between;font-variant-numeric:tabular-nums}
+.element-budget,.property-preview{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.element-budget{justify-content:space-between;font-variant-numeric:tabular-nums}
 .element-budget span:first-child{color:var(--ink);font-weight:550}
 .element-budget progress{width:100%;height:6px;accent-color:var(--blue)}
-.field-search{margin:4px 0 8px}
-.field-search input[type=search]{flex:1;min-width:0;color:var(--ink);background:var(--area);border:1px solid var(--line);border-radius:6px;padding:7px}
-.field-search small,.match-count{color:var(--mute)}
+.match-count{color:var(--mute)}
 .catalog-list button .property-preview{width:100%;grid-column:1/-1;font-size:11px;line-height:1.55;font-variant-numeric:tabular-nums}
 .property-preview:empty{display:none}
 .physics-actions div[role=group] button{padding:8px 10px;border-radius:7px}

@@ -21,7 +21,7 @@ Save the detailed component ZIP as webb.zip
 https://assets.science.nasa.gov/content/dam/science/missions/webb/outreach/migrated/2022/STScI-01G2ZGC3XJ31A395Z6WBVYKEEH.stl.zip
 Part 11, primary mirror and instruments. Display decimated from the STL.
 Thin skins and internal gaps are closed for the tetrahedral envelope.
-Nominal print dimensions are interpreted in mm. Uniform heating, aluminium
+Studio scales the print by 57.447 to approximate a 6.5 m mirror. Uniform heating, aluminium
 properties and a fixed, isothermal rear patch (original y < 365 mm) are
 illustrative. No optical figure, flight material or cryogenic performance is inferred.
 
@@ -76,8 +76,8 @@ The plate and pin bank start at 165 W/(m K) each. The pin tips are the sink. Thi
 
 Stellarator blanket cooling · Proxima Fusion · simplified scaled W7-X
 https://github.com/proximafusion/open_stellarator_models/tree/af86bcaee80301e02a099f9fcecaf5849b053231
-Save scaled_w7x_stellarator.step as w7x.step. The model uses the STEP
-millimetre scale literally, as a miniature. Coil surfaces are shown for
+Save scaled_w7x_stellarator.step as w7x.step. Studio scales the STEP
+model by 500 for an estimated 16 m coil envelope. Coil surfaces are shown for
 context. The thermal domain spans the two periodic CAD faces of solid 54.
 Five strips on the outer surface are cooled, one fifth of each period in
 the toroidal parameter. The strips extend through the wall. Both materials
@@ -110,9 +110,9 @@ Faceted aircraft scatterer · NASA Common Research Model
 https://www.nasa.gov/common_research_model/high-speed-crm/geometry/
 STP Files, Wing/Body/Nacelle/Pylon/Tail = 0 deg, DPW4_wbt_ih+0_n+p_v04.stp
 Rebuild with tools/aircraft_cad.py and the extracted NASA STEP file.
-Studio mirrors the half-model, scales it to 0.8 µm nose to tail and uses
-one lossy optical dielectric. The Geometry view shows the tessellated CAD.
+Studio mirrors the half-model, scales it to a 58.76 m wingspan and uses
+one lossy dielectric. The Geometry view shows the tessellated CAD.
 The five tetrahedral meshes share a closed, simplified boundary between
-air and dielectric. The mesh generator seals seams on a 1 nm lattice and
+air and dielectric. The mesh generator seals seams on a 1 nm lattice in the original mesh coordinates and
 regularizes the fuselage triangles. Thin features are approximate and the default scattering
-cross section is mesh-sensitive. This is an optical demonstration.
+cross section is mesh-sensitive. This example uses a long radio wavelength.

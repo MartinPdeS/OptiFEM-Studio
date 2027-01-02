@@ -3,16 +3,13 @@ import { ComparisonSummary, ComparisonViews, FieldReadout, Measurements, MetricC
 import {FieldLab} from "../vendor/scientific-plot/figures";
 import { NewtonHistory } from "./NewtonHistory";
 import { WavefieldControls } from "./Wavefield";
-import { StreamlineControls } from "./StreamlineControls";
 import { InspectorCard } from "./InspectorCard";
 import { RunInputs } from "./RunInputs";
 import { ResultCheck } from "./inspector";
 import { PortAnalysis } from "./PortAnalysis";
-import { FarPattern } from "./results/FarPattern";
 import { formatQuantity } from "./quantities";
 import { MeasurementSummary } from "./ResultTools";
 import { fieldRange } from "./fieldScale";
-import { ModelEquations } from "./guide";
 import { CropControl } from "./plane";
 import { Convergence } from "./panels3";
 import { Download, Trash2, Camera } from "lucide-react";
@@ -80,7 +77,7 @@ export function VolumeResults({ state }: { state: Props }) {
                 </select>
               </label>
             </ResultSlot>}
-            {field && view!=="Wavefield" && <><ResultSlot name="measure"><FieldReadout field={field}
+            {field && view!=="Far field" && view!=="Wavefield" && <><ResultSlot name="measure"><FieldReadout field={field}
               series={field.name===run.data.fields[fieldIndex]?.name ? state.trace?.map(row=>row[0]) : undefined}
               frame={state.frame} probe={state.probes.length?"Probe "+state.probes.length:undefined}
               history={()=>state.openDrawer("Time history")}/>
@@ -89,7 +86,7 @@ export function VolumeResults({ state }: { state: Props }) {
               <WavefieldControls model={run.project} key={run.id} components={state.components} tem={state.tem} options={state.options}
                 configure={state.configure} strengthAvailable={!!state.waveRows}
                 powerAvailable={run.data.fields.some(f=>f.name==="Power flow" && f.vectors)}/>
-            ) : field && (
+            ) : view!=="Far field" && field && (
               <ResultFields balances={run.data} optics={optics} model={run.project} points={run.data.points} cells={run.data.cells}
                 label="3D field"
                 scope={view==="Deformation" && run.data.rotor?.stator ? "Rotor" : undefined}
@@ -103,13 +100,8 @@ export function VolumeResults({ state }: { state: Props }) {
                 max={max}
               />
             )}
-          {state.canDerive&&state.activeField&&<div className="field-calculator"><FieldLab key={run.id+"-"+fieldIndex} fields={[state.activeField,...run.data.fields.filter(f=>f!==state.activeField && f.values.length===state.activeField?.values.length)]}
+          {view!=="Far field" && state.canDerive&&state.activeField&&<div className="field-calculator"><FieldLab key={run.id+"-"+fieldIndex} fields={[state.activeField,...run.data.fields.filter(f=>f!==state.activeField && f.values.length===state.activeField?.values.length)]}
             active={state.calculated?.name} apply={field=>{range(false);state.setDerived({base:state.activeField,field})}} reset={()=>{range(false);state.setDerived(undefined)}}/></div>}
-          {state.hasLines && <StreamlineControls
-            settings={{source:state.options.probeSeeds && state.probes.length ? "probes" : "domain",
-              ...state.options.seeding,density:state.options.density}}
-            probes={state.probes.length} count={state.figure?.trajectories.length} tubes={view==="Streamlines"}
-            change={({density,...seeding})=>state.configure({...state.options,probeSeeds:false,density,seeding})}/>}
           {view === "Clip" && <Group>
             <Check label="Clipping box" value={boxed}
               help="Trim both ends of each axis. The six faces sample the field inside the retained box."
@@ -117,14 +109,19 @@ export function VolumeResults({ state }: { state: Props }) {
             {bounds && <CropControl bounds={bounds} size={p.size} set={setBounds}/>}
           </Group>}
             <ResultSlot name="measure">
-            {result && <Measurements className="reading3" rows={result.metrics.filter(([key])=>!(field?.name==="Temperature" && ["Peak temperature (K)","Peak over time (K)"].includes(key))).map(([key, value]) => {
+            {result && <Measurements className="reading3" rows={[
+              ...(wave && result.ports ? [{
+                key:"port-balance", label:"Reflected + transmitted", display:numeric(balance, 6),
+                help:"Sum of reflected and transmitted input power fractions in the TEM mode, |S₁₁|² + |S₂₁|².",
+              }] : []),
+              ...result.metrics.filter(([key])=>!(field?.name==="Temperature" && ["Peak temperature (K)","Peak over time (K)"].includes(key))).map(([key, value]) => {
                     const baseline = reference?.data.metrics.find(([name]) => name === key)?.[1];
                     const unit = key.match(/\(([^)]+)\)$/)?.[1] ?? "";
                     const change = baseline === undefined ? undefined : value - baseline;
                     return {key,source:result.metricSources?.[key],label:key.replace(/ \([^)]+\)$/, ""),display:formatQuantity(value,unit,6),baseline,change,
                       difference:change===undefined?undefined:formatQuantity(change,unit,5)};
-                  })}>
-            {run.data.spectrumReading && <div className="reading" data-help="Apparent Q uses the sampled center wavelength divided by the interpolated half-depth width relative to the endpoint average. Repeat with finer spacing.">
+                  })]}>
+            {run.data.spectrumReading && <div className="reading result-readout" data-help="Apparent Q uses the sampled center wavelength divided by the interpolated half-depth width relative to the endpoint average. Repeat with finer spacing.">
               <small>{run.data.spectrumReading.metric} · sweep</small><br/>
               {typeof run.data.spectrumReading.estimate==="string" ? run.data.spectrumReading.estimate :
                 <>{run.data.spectrumReading.estimate.minimum?"Dip":"Peak"} · λ ≈ {formatQuantity(run.data.spectrumReading.estimate.center,"nm",5)} · Q ≈ {numeric(run.data.spectrumReading.estimate.q,3)}
@@ -144,9 +141,6 @@ export function VolumeResults({ state }: { state: Props }) {
                   )}
                   {wave && result.ports && (
                     <>
-                      <div className="metric" tabIndex={0} data-help="Sum of the reflected and transmitted fractions of input power in the transverse electromagnetic (TEM) mode, |S₁₁|² + |S₂₁|².">
-                        Reflected + transmitted<b>{numeric(balance, 6)}</b>
-                      </div>
                       {result.ports.S12&&<PortAnalysis key={run.id} modal={{left:1,frequency:299792458/(run.project.wavelength*1e-6),matrix:[[result.ports.S11,result.ports.S12],[result.ports.S21,result.ports.S22]]}}/>}
                       {powerNotice}
                     </>
@@ -240,7 +234,6 @@ export function VolumeResults({ state }: { state: Props }) {
                   {result.reusedThermalSystem && <div>Reused thermal system</div>}
                   {result.compute && <div>Compute · {result.compute}</div>}
             </InspectorCard>}
-            <InspectorCard title="Governing equations" expanded={false}><ModelEquations model={run.project}/></InspectorCard>
             </ResultSlot>
             <ResultSlot name="export">
               <button className="fields-export" onClick={()=>download(JSON.stringify({project:run.project,...run.data}),run.project.name+"-fields.json")}>
@@ -275,7 +268,7 @@ export function VolumeResults({ state }: { state: Props }) {
                   compareTo(+v);split(false);
                   paired(true);
                   range(false);
-                  if (view === "Streamlines" || view==="Deformation" || view==="Wavefield") show("Slice");
+                  if (view === "Streamlines" || view==="Deformation" || view==="Wavefield" || view==="Far field") show("Slice");
                 }}
               />
             )}
@@ -319,31 +312,12 @@ export function VolumeResults({ state }: { state: Props }) {
             </ResultSlot>
             {result?.fields.length ? (
               <>
-                  {field && min === max && (
+                  {view!=="Far field" && field && min === max && (
                     <p className="warn">{view === "Slice" ? "Constant field." : "Constant field. Use Slice."}</p>
                   )}
 
 
                 <ResultSlot name="measure">
-                {result.farField && (
-                  <Group name="Far field · µm²/sr" help="Check convergence in Mesh. Vary PML thickness separately.">
-                    <FarPattern rows={result.farField} angles={p.angles} elliptical={!!p.ellipticity} />
-                    <button
-                      className="soft"
-                      onClick={() =>
-                        download(
-                          [
-                            "sx,sy,sz,differential_um2_per_sr,weight_sr",
-                            ...result.farField!.map((row) => row.join(",")),
-                          ].join("\n"),
-                          p.name + "-far-field.csv",
-                        )
-                      }
-                    >
-                      Export angular data
-                    </button>
-                  </Group>
-                )}
                 {run.data.optimization && <SampledDesign data={run.data.optimization} selected={run.id} available={runs.map(r=>r.id)} open={id=>displayRun(runs.find(r=>r.id===id)!)}/>}
                 <Convergence runs={runs} run={run} />
                 {report.length > 0 && (

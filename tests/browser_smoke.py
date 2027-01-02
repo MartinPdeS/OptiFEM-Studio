@@ -239,6 +239,24 @@ def test_guided_inspectors(page):
     inspector.get_by_role("button", name="Unpin").wait_for()
 
 
+def test_aircraft_flow_uses_airframe_boundary(page):
+    """A fitted obstacle must not implicitly select the motorcycle reference."""
+    references = []
+    page.on("request", lambda request: references.append(request.url) if "motorBike.obj" in request.url else None)
+    page.goto(url + "&example=Faceted%20aircraft%20scatterer")
+    page.locator("[data-view=physics]").click()
+    page.get_by_role("button", name="Change physics").click()
+    page.get_by_role("group", name="Available physics").get_by_role("button", name="3D fluid flow").click()
+    page.locator(".bar .primary").click()
+    page.locator(".studio-navigation [data-view=result][aria-pressed=true]").wait_for(timeout=90000)
+    if not page.locator(".flow-scene").count():
+        page.get_by_role("button", name="Streamlines", exact=True).first.click()
+    page.locator(".flow-scene canvas").wait_for()
+    assert int(page.locator(".flow-scene").get_attribute("data-lines")) > 0
+    assert not page.get_by_role("button", name="Show solver boundary").count()
+    assert not references
+
+
 def test_motorbike(page):
     """Compare the OpenFOAM reference with the actual wall of the solved air domain."""
     page.set_default_timeout(60000)
@@ -1325,16 +1343,10 @@ def test_guided_workspace(*, page):
     advanced.locator("summary").click()
     assert advanced.get_by_label("Worker count").is_visible()
     page.locator(".bar .primary").click()
-    search = page.get_by_label("Filter fields")
-    search.wait_for(timeout=60000)
-    search.fill("fraction")
     field = page.get_by_role("combobox", name="3D field", exact=True)
-    assert field.locator("option:enabled").count() == 1
-    search.press("Enter")
-    assert search.input_value() == ""
-    search.fill("no match")
-    assert field.locator("option:checked").inner_text().startswith("No matches · Liquid fraction")
-    search.clear()
+    field.wait_for(timeout=60000)
+    assert not page.get_by_label("Filter fields").count()
+    field.select_option(value=field.locator("option", has_text="Liquid fraction").first.get_attribute("value"))
     assert field.locator("option").count() > 5
     assert field.locator("option:checked").inner_text().startswith("Liquid fraction")
 
@@ -1905,7 +1917,11 @@ def test_streamline_sources(page, volume):
     page.locator('.studio-navigation [data-view=result][aria-pressed=true]').wait_for(timeout=45000)
     page.get_by_role("button", name="Streamlines", exact=True).click()
     card = page.locator(".stream-settings:visible")
+    assert card.count() == 1
+    assert not page.get_by_text("Streamlines settings", exact=True).count()
     card.locator("summary").first.click()
+    if volume:
+        assert card.get_by_label("Animate direction").is_visible()
     source = card.get_by_label("Seed from")
     assert source.input_value() == "domain"
     plot = ".flow-scene" if volume else "canvas.stream-overlay"
@@ -1925,14 +1941,25 @@ def test_streamline_sources(page, volume):
     page.wait_for_function("s => +document.querySelector(s)?.dataset.lines > 0", arg=plot)
 
 
+def choose_wavefield(page, value):
+    """Choose one quantity, source or component in the Wavefield picker."""
+    page.locator("[data-wave-quantity] .field-picker-trigger").click()
+    popup = page.locator(".field-picker:popover-open")
+    box = popup.bounding_box()
+    popup.locator(f'button[value="{value}"]').click()
+    assert popup.bounding_box() == box
+    page.keyboard.press("Escape")
+    expect(popup).to_be_hidden()
+
+
 def test_layered_wavefield(page):
     """Start with wave propagation, then inspect the axial redistribution."""
     page.goto(url + "&example=Photonic%20crystal%20cavity")
     page.locator(".bar .primary").click()
     page.locator('.studio-navigation [data-view=result][aria-pressed=true]').wait_for(timeout=90000)
     card = page.locator(".wave-controls")
-    assert card.get_by_label("Optical quantity").input_value() == "Propagation"
-    card.get_by_label("Optical quantity").select_option("Scattering")
+    assert page.locator("[data-wave-quantity]").get_attribute("data-wave-quantity") == "Propagation"
+    choose_wavefield(page, "Scattering")
     page.get_by_label("3D wavefield").wait_for()
     assert "Along z" not in card.inner_text()
     assert card.get_by_label("Show", exact=True).input_value() == "lines"
@@ -1951,24 +1978,24 @@ def test_wavefield_quantity(page, tmp_path):
     """Select a quantity directly and retain its settings across tabs and project reloads."""
     page.goto(url + "&example=Photonic%20crystal%20channel")
     page.locator(".bar .primary").click()
-    quantity = page.get_by_label("Optical quantity")
+    quantity = page.locator("[data-wave-quantity]")
     quantity.wait_for(timeout=90000)
     assert not page.locator(".wave-controls").get_by_label("Preset", exact=True).count()
-    quantity.select_option("Intensity")
+    choose_wavefield(page, "Intensity")
     cutoff = page.get_by_label("Volume cutoff")
     cutoff.fill("24")
     page.get_by_role("tab", name="Measure", exact=True).click()
     page.get_by_role("tab", name="Plot", exact=True).click()
-    assert quantity.input_value() == "Intensity" and cutoff.input_value() == "24"
+    assert quantity.get_attribute("data-wave-quantity") == "Intensity" and cutoff.input_value() == "24"
     with page.expect_download() as save:
         page.get_by_title("Save 3D project", exact=True).click()
     project = tmp_path / "wavefield.ofem"
     save.value.save_as(project)
     page.goto(url.split("?")[0])
     page.locator("input[type=file]").first.set_input_files(project)
-    expect(quantity).to_have_value("Intensity")
+    expect(quantity).to_have_attribute("data-wave-quantity", "Intensity", timeout=30000)
     assert cutoff.input_value() == "24"
-    quantity.select_option("Propagation")
+    choose_wavefield(page, "Propagation")
     expect(page.get_by_label("Cycle angle")).to_be_visible()
     mask = page.get_by_label("Amplitude mask")
     expect(mask).to_be_hidden()
@@ -1985,8 +2012,8 @@ def test_split_ring_wavefield(page):
     tab = bar.get_by_role("button", name="Wavefield", exact=True)
     wave_position = tab.bounding_box()
     assert tab.get_attribute("aria-pressed") == "true"
-    assert page.get_by_label("Optical quantity").input_value() == "Propagation"
-    page.locator(".wave-controls").get_by_label("Optical quantity").select_option("Scattering")
+    assert page.locator("[data-wave-quantity]").get_attribute("data-wave-quantity") == "Propagation"
+    choose_wavefield(page, "Scattering")
     assert page.get_by_label("Line width").input_value() == "55"
     bar.get_by_role("button", name="Slice", exact=True).click()
     assert tab.bounding_box() == wave_position
@@ -2013,9 +2040,9 @@ def test_split_ring_wavefield(page):
     assert page.get_by_role("button", name="Plot settings").count() == 0
     assert lab.get_by_label("Cycle angle").count() == 0
     key = page.locator(".wave-key")
-    lab.get_by_label("Optical quantity").select_option("Signed")
+    choose_wavefield(page, "Signed")
     assert "Ey" in key.inner_text()
-    lab.get_by_label("Optical quantity").select_option("Scattering")
+    choose_wavefield(page, "Scattering")
     assert "ΔS" in key.inner_text() and "Scattered |E|²" not in key.inner_text()
     assert "No scattered" not in key.inner_text()
     assert "Reflected" not in lab.inner_text() and "Transmitted" not in key.inner_text()
@@ -2033,7 +2060,7 @@ def test_split_ring_wavefield(page):
     assert lab.get_by_label("Line width").count() == 0
     lab.get_by_label("Show", exact=True).select_option(label="Lines")
     assert lab.get_by_label("Line width").input_value() == "50"
-    lab.get_by_label("Optical quantity").select_option("Signed")
+    choose_wavefield(page, "Signed")
     assert "Ey" in key.inner_text()
     # Along z both sheets cover the centre. Reversing the field swaps
     # their signs, and the farther sheet still contributes to the pixel.
@@ -2054,14 +2081,14 @@ def test_split_ring_wavefield(page):
             assert red > blue > green
     lab.get_by_label("Isosurface level").fill("28")
     page.get_by_role("button", name="Reset isometric view").click()
-    lab.get_by_label("Component").select_option(label="Ez")
+    choose_wavefield(page, "Ez")
     lab.get_by_label("Cycle angle").fill("90")
     assert "Ez" in key.inner_text() and "90°" in key.inner_text()
     before = scene.screenshot()
     lab.get_by_role("button", name="Play cycle").click()
     page.wait_for_function("""() => document.querySelector('[aria-label="Cycle angle"]').value !== '90'""")
     lab.get_by_role("button", name="Pause cycle").click()
-    lab.get_by_label("Optical quantity").select_option("Intensity")
+    choose_wavefield(page, "Intensity")
     assert lab.get_by_label("Cycle angle").count() == 0
     assert scene.screenshot() != before
     # A camera parallel to a box axis must still integrate the field.
@@ -2514,8 +2541,7 @@ def test_editor_workflows(*, page):
                 assert layout == baseline, (example, width, destination)
         assert not equations.is_visible()
         page.get_by_role("tab", name="Measure", exact=True).click()
-        page.locator(".inspector-card > summary").filter(has_text="Governing equations").click()
-        equations.wait_for()
+        assert not page.locator(".result-measure").get_by_text("Governing equations", exact=True).count()
         page.get_by_role("tab", name="Plot", exact=True).click()
         assert page.locator("select:visible:not(.plot-field select)").evaluate_all(
             "menus => menus.every(menu => menu.querySelectorAll('option:not(:disabled)').length > 2)"
@@ -3675,12 +3701,16 @@ def test_optical_phase(*, page):
     assert map_button.bounding_box() == initial_position
     views.get_by_role("button", name="Vectors", exact=True).click()
     page.locator(".vector-view").wait_for()
-    page.locator(".em-controls").get_by_text("H", exact=True).click()
+    page.locator(".field-picker-trigger").click()
+    page.locator(".field-picker").get_by_text("H", exact=True).click()
+    page.keyboard.press("Escape")
     vector = page.get_by_role("group", name="Vector field", exact=True)
     assert vector.get_by_role("button", name="H", exact=True).get_attribute("aria-pressed") == "true"
     assert views.get_by_role("button", name="Vectors", exact=True).get_attribute("aria-pressed") == "true"
     vector.get_by_role("button", name="E", exact=True).click()
-    assert page.locator(".em-controls").get_by_text("E", exact=True).get_attribute("aria-pressed") == "true"
+    page.locator(".field-picker-trigger").click()
+    assert page.locator(".field-picker").get_by_text("E", exact=True).get_attribute("aria-pressed") == "true"
+    page.keyboard.press("Escape")
     page.get_by_role("button", name="Zoom in").click()
     assert page.get_by_role("button", name="Fit view").inner_text() == "125%"
     page.get_by_role("button", name="Fit view").click()
@@ -4173,30 +4203,35 @@ def test_keep_volume_plot(page):
     page.locator(".home-grid .model").get_by_text("Photonic crystal channel", exact=True).click()
     page.locator(".bar .primary").click()
     page.get_by_label("3D wavefield").wait_for(timeout=60000)
-    assert page.get_by_label("Optical quantity").input_value() == "Propagation"
-    page.locator(".wave-controls").get_by_label("Optical quantity").select_option("Scattering")
+    assert page.locator("[data-wave-quantity]").get_attribute("data-wave-quantity") == "Propagation"
+    choose_wavefield(page, "Scattering")
     assert page.get_by_label("Line width").input_value() == "55"
     assert "ΔS" in page.locator(".wave-key").inner_text()
     page.get_by_role("button", name="Slice", exact=True).click()
     quantity = page.get_by_role("group", name="Quantity", exact=True)
-    quantity.wait_for(timeout=60000)
+    page.locator(".field-picker-trigger").wait_for(timeout=60000)
     settings = page.get_by_role("tab", name="Plot", exact=True)
     settings.click()
     page.locator("#plot-settings .plot-colors > summary").click()
     palette = page.get_by_label("Palette", exact=True)
     palette.select_option("Viridis")
     page.keyboard.press("Escape")
+    page.locator(".field-picker-trigger").click()
     page.get_by_role("group", name="Component", exact=True).get_by_text("y", exact=True).click()
     page.get_by_role("group", name="Representation", exact=True).get_by_text("Real", exact=True).click()
+    page.keyboard.press("Escape")
     angle = page.get_by_label("Field angle")
     angle.fill("72")
+    page.locator(".field-picker-trigger").click()
     quantity.get_by_text("H", exact=True).click()
+    page.keyboard.press("Escape")
     assert angle.input_value() == "72"
     settings.click()
     assert palette.input_value() == "Viridis"
     page.keyboard.press("Escape")
     lines = page.get_by_role("button", name="Streamlines", exact=True)
     lines.click()
+    page.locator(".field-picker-trigger").click()
     quantity.get_by_text("S", exact=True).click()
     assert lines.get_attribute("aria-pressed") == "true"
     quantity.get_by_text("Intensity", exact=True).click()
@@ -4224,8 +4259,11 @@ def test_ports(*, page):
     presentation.click()
     assert page.get_by_role("button", name="Floor grid").is_enabled()
     page.locator(".bar .primary").click()
+    page.get_by_role("button", name="Slice", exact=True).click(timeout=60000)
+    page.locator(".field-picker-trigger").click(timeout=60000)
     page.get_by_role("group", name="Component", exact=True).get_by_text("y", exact=True).click(timeout=30000)
     page.get_by_role("group", name="Representation", exact=True).get_by_text("Real", exact=True).click()
+    page.keyboard.press("Escape")
     page.get_by_role("button", name="Play phase").click()
     page.wait_for_function("""() => {
         const button = document.querySelector('[aria-label="Pause phase"]');
@@ -4971,13 +5009,22 @@ def test_component_maps(*, page):
     page.goto(url.split("?")[0] + "?example=Biaxial%20guide")
     page.locator("#solve").click()
     panel = page.locator(".em-controls")
-    panel.wait_for(timeout=30000)
-    panel.get_by_role("group", name="Mode", exact=True).get_by_text("2", exact=True).click()
-    panel.get_by_text("E", exact=True).click()
-    panel.get_by_text("x", exact=True).click()
+    trigger = page.locator(".field-picker-trigger")
+    picker = page.locator(".field-picker")
+    trigger.click(timeout=30000)
+    size = picker.bounding_box()
+    button_size = trigger.bounding_box()
+    picker.get_by_role("group", name="Mode", exact=True).get_by_text("2", exact=True).click()
+    picker.get_by_text("E", exact=True).click()
+    picker.get_by_text("x", exact=True).click()
     exports = []
     for display in ["Imaginary", "Real"]:
-        panel.get_by_text(display, exact=True).click()
+        if not picker.is_visible():
+            trigger.click()
+        picker.get_by_text(display, exact=True).click()
+        assert picker.bounding_box() == size
+        page.keyboard.press("Escape")
+        expect(picker).to_be_hidden()
         if display == "Real":
             panel.get_by_label("Field angle").fill("90")
         with page.expect_download() as save:
@@ -4987,24 +5034,28 @@ def test_component_maps(*, page):
         exports.append([float(line.split(",")[-1]) for line in lines[1:]])
     assert len(exports[0]) == len(exports[1]) > 0
     assert max(abs(a - b) for a, b in zip(*exports)) < 1e-12
-    panel.get_by_text("Phase", exact=True).click()
+    trigger.click()
+    picker.get_by_text("Phase", exact=True).click()
     assert panel.get_by_text("rad", exact=True).count() == 1
-    panel.get_by_text("H", exact=True).click()
-    panel.get_by_text("z", exact=True).click()
-    panel.get_by_text("Magnitude", exact=True).click()
+    picker.get_by_text("H", exact=True).click()
+    picker.get_by_text("z", exact=True).click()
+    picker.get_by_text("Magnitude", exact=True).click()
     assert "Mode 2 · |Hz|" in panel.inner_text() and "A/m" in panel.inner_text()
-    panel.get_by_text("S", exact=True).click()
+    picker.get_by_text("S", exact=True).click()
     assert "Sz" in panel.inner_text() and "W/m²" in panel.inner_text()
-    panel.get_by_text("Energy", exact=True).click()
+    picker.get_by_text("Energy", exact=True).click()
+    assert picker.bounding_box() == size
+    assert trigger.bounding_box() == button_size
     assert "J/m³" in panel.inner_text()
-    assert not panel.get_by_role("group", name="Component", exact=True).count()
+    assert not picker.get_by_role("group", name="Component", exact=True).count()
     page.goto(url + "&example=Mie%20sphere")
     page.locator(".bar .primary").click()
-    source = panel.get_by_role("group", name="Source", exact=True)
+    trigger.click(timeout=60000)
+    source = picker.get_by_role("group", name="Source", exact=True)
     source.get_by_text("Total", exact=True).click(timeout=60000)
-    assert not panel.get_by_text("H", exact=True).count()
-    panel.get_by_text("Pol", exact=True).click()
-    panel.get_by_text("Imaginary", exact=True).click()
+    assert not picker.get_by_text("H", exact=True).count()
+    picker.get_by_text("Polarization", exact=True).click()
+    picker.get_by_text("Imaginary", exact=True).click()
     assert "Im(E · pol) · total" in panel.inner_text()
 
 
@@ -5196,8 +5247,10 @@ def test_volume_gif(page, name):
         assert page.get_by_role("button", name="Surface", exact=True).get_attribute("aria-pressed") == "true"
     if name == "Empty TEM guide":
         page.get_by_role("button", name="Slice", exact=True).click()
+        page.locator(".field-picker-trigger").click()
         page.get_by_role("group", name="Component", exact=True).get_by_text("y", exact=True).click()
         page.get_by_role("group", name="Representation", exact=True).get_by_text("Real", exact=True).click()
+        page.keyboard.press("Escape")
     page.get_by_role("tab", name="Export", exact=True).click()
     fps = page.get_by_role("combobox", name="GIF frame rate")
     assert fps.input_value() == "10"
@@ -6924,9 +6977,9 @@ def test_optical_volume(page):
     scene = page.get_by_label("3D wavefield")
     scene.wait_for(timeout=60000)
     controls = page.locator(".wave-controls")
-    quantity = controls.get_by_label("Optical quantity")
-    assert quantity.input_value() == "Propagation"
-    quantity.select_option("Intensity")
+    quantity = page.locator("[data-wave-quantity]")
+    assert quantity.get_attribute("data-wave-quantity") == "Propagation"
+    choose_wavefield(page, "Intensity")
     # The channel has orange hotspots separated by dark nodes. A uniform
     # front-face sample or an invalid ray exit would lose this contrast.
     page.wait_for_function("""() => {
@@ -6941,10 +6994,10 @@ def test_optical_volume(page):
       return gold>20 && dark>100;
     }""")
     before = scene.screenshot()
-    quantity.select_option("Phase")
+    choose_wavefield(page, "Phase")
     assert "+π" in page.locator(".wave-key").inner_text()
     assert before != scene.screenshot()
-    quantity.select_option("Propagation")
+    choose_wavefield(page, "Propagation")
     controls.get_by_label("Cycle angle").fill("0")
     first = scene.screenshot()
     controls.get_by_label("Cycle angle").fill("180")
@@ -6952,7 +7005,7 @@ def test_optical_volume(page):
     controls.get_by_role("button", name="Play cycle").click()
     page.wait_for_function("""() => document.querySelector('[aria-label="Cycle angle"]').value !== '180'""")
     controls.get_by_role("button", name="Pause cycle").click()
-    quantity.select_option("Intensity")
+    choose_wavefield(page, "Intensity")
     controls.get_by_text("Volume & scale", exact=True).click()
     controls.get_by_label("Scale", exact=True).select_option("40")
     assert "−40 dB" in page.locator(".wave-key").inner_text()
@@ -7005,8 +7058,8 @@ def test_metal_propagation(page):
     assert canvas.is_visible(), page.locator("body").inner_text()[-1200:]
     page.get_by_role("tab", name="Plot", exact=True).click()
     page.locator("[data-grid-quality]").filter(has_text="interpolation").wait_for(timeout=90000)
-    assert page.get_by_label("Field source", exact=True).input_value() == "scattered"
-    assert page.get_by_label("Optical quantity", exact=True).input_value() == "Propagation"
+    assert page.locator("[data-wave-source]").get_attribute("data-wave-source") == "scattered"
+    assert page.locator("[data-wave-quantity]").get_attribute("data-wave-quantity") == "Propagation"
     page.get_by_text("Volume & scale", exact=True).click()
     limit = page.get_by_label("Amplitude range", exact=True)
     assert limit.input_value() == "99"
@@ -7079,21 +7132,31 @@ def test_particle_wavefield(page):
     page.goto(url + "&example=Mie%20sphere")
     page.locator(".bar .primary").click()
     page.get_by_role("tab", name="Measure", exact=True).click(timeout=90000)
-    page.get_by_text("Explore 3D far field", exact=True).click(timeout=90000)
-    pattern = page.get_by_role("dialog", name="Far-field radiation pattern")
-    assert "Integrated scattering" in pattern.inner_text()
-    pattern.get_by_label("Radius mapping").select_option("sqrt")
+    measure = page.locator(".result-measure")
+    assert not measure.get_by_text("Governing equations", exact=True).count()
+    assert not measure.get_by_text("Far field", exact=False).count()
+    page.get_by_role("tab", name="Plot", exact=True).click()
+    far = page.get_by_role("button", name="Far field", exact=True)
+    far.click()
+    pattern = page.get_by_role("region", name="Far-field radiation pattern")
+    expect(pattern.locator("canvas")).to_be_visible()
+    expect(far).to_have_attribute("aria-pressed", "true")
+    expect(page.locator(".far-readout")).to_contain_text("Integrated scattering")
+    expect(page.locator(".far-cuts svg")).to_be_visible()
+    page.get_by_label("Radius mapping", exact=True).select_option("sqrt")
+    page.get_by_role("tab", name="Export", exact=True).click()
     with page.expect_download() as image:
-        pattern.get_by_text("PNG", exact=True).click()
+        page.get_by_role("button", name="Far-field image PNG").click()
     assert image.value.path().read_bytes().startswith(b"\x89PNG")
-    pattern.get_by_text("Close", exact=True).click()
+    with page.expect_download() as data:
+        page.get_by_role("button", name="Angular data CSV").click()
+    assert data.value.path().read_text().startswith("sx,sy,sz,differential_um2_per_sr,weight_sr")
     page.get_by_role("tab", name="Plot", exact=True).click()
     page.get_by_role("button", name="Wavefield", exact=True).click()
-    controls = page.locator(".wave-controls")
-    controls.get_by_label("Optical quantity").select_option("Intensity")
-    controls.get_by_label("Optical quantity").select_option("Enhancement")
+    choose_wavefield(page, "Intensity")
+    choose_wavefield(page, "Enhancement")
     assert "|E/E₀|²" in page.locator(".wave-key").inner_text()
-    controls.get_by_label("Field source").select_option("scattered")
+    choose_wavefield(page, "scattered")
     assert "scattered" in page.locator(".wave-key").inner_text()
 
 
@@ -7106,6 +7169,8 @@ def test_field_readout(page):
     panel.get_by_role("tab", name="Measure", exact=True).click(timeout=30000)
     current.wait_for()
     assert not current.locator("button").count()
+    values = panel.locator(".measurement-values")
+    assert values.evaluate("e => getComputedStyle(e).backgroundColor") == panel.locator(".field-summary").evaluate("e => getComputedStyle(e).backgroundColor")
     panel.get_by_role("button", name="Pin Bus voltage", exact=True).click()
     panel.locator("details[data-tone=measurement]>summary").click()
     assert "Bus voltage" in panel.locator(".fixed-readings").inner_text()

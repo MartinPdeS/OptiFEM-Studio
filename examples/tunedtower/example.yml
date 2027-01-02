@@ -3,8 +3,7 @@ schema_version: 2
 catalog_order: 608
 new: false
 category: Mechanics
-description: Can a tuned mass reduce roof motion? This original 1.2 m tabletop tower uses a fitted static sway shape,
-  2% primary damping and a two-mass harmonic base response. It is not a reconstruction of Taipei 101.
+description: "Can a tuned mass reduce roof motion? This original 480 m tower uses a fitted static sway shape, 2% primary damping and a two-mass harmonic base response. It is not a reconstruction of Taipei 101. Estimated dimensions and modal mass."
 kind: volume
 thumbnail: thumbnail.webp
 thumbnail_caption: Displacement
@@ -31,18 +30,18 @@ validation:
   - Displacement
   metrics:
   - name: Roof amplitude (mm)
-    expected: 0.43501680167169526
-    tolerance: 0.00043501680167169527
+    expected: 174.006720668678
+    tolerance: 0.174006720668678
   - name: Peak displacement (nm)
-    expected: 437427.06976407295
-    tolerance: 437.42706976407294
+    expected: 174970827.905629
+    tolerance: 174970.827905629
 model:
   project_format_version: 3
   name: Taipei-inspired tuned mass tower
   size_micrometers:
-  - 160000
-  - 160000
-  - 1200000
+  - 64000000
+  - 64000000
+  - 480000000
   grid:
   - 10
   - 10
@@ -63,22 +62,22 @@ model:
   absorbing_layer: 0
   wavelength_micrometers: 1
   solid:
-    young: 2.4
+    young: 24
     poisson: 0.29
     contrast: 1
     clamp: y_min
     face: z_min
     traction: 0
     stop: null
-    gap: 0.3
+    gap: 120
     penalty: 50
     steps: 2
   analysis:
     kind: tunedtower
     options:
-      excitation_hz: 13.3
-      ground_accel: 0.6
-      tower_mass: 22
+      excitation_hz: 0.266
+      ground_accel: 0.096
+      tower_mass: 220000000
       mass_ratio: 4
       tuning_ratio: 0.96
       damper_loss: 0.12
@@ -92,8 +91,8 @@ studies:
     method: Sweep
     axes:
     - key: Drive frequency
-      low: 10.3
-      high: 16.3
+      low: 0.206
+      high: 0.326
       count: 13
       spacing: Linear
     metric: Roof amplitude (mm)
@@ -124,16 +123,16 @@ refinement:
     - 8
     - 8
     cells: 2808
-    value: 0.4219384152034412
+    value: 168.775366081376
   - grid:
     - 10
     - 10
     - 10
     cells: 3346
-    value: 0.43501680167169526
+    value: 174.006720668678
   - grid:
     - 13
     - 13
     - 13
     cells: 5540
-    value: 0.47035450064781
+    value: 188.141800259124

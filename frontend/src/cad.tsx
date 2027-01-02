@@ -1,3 +1,4 @@
+import studyLimits from "../../optifem_studio/limits.json";
 import {AssemblyScene, hasAssemblyScene} from "./AssemblyScene";
 import { machineModel, controls, analyses, gasOptions } from "./physicsRegistry";
 import { Stator } from "./Stator";
@@ -280,8 +281,7 @@ export function Cad(props: Props) {
       return button;
     };
     if (bike.geometry) {
-      const bikeBody=referenceBody(bike.geometry);
-      scene.add(bikeBody);
+      scene.add(referenceBody(bike.geometry, p.size[0]));
     }
     let surfaceToggle: HTMLButtonElement | undefined;
     delete root.dataset.patches;
@@ -699,7 +699,7 @@ export function Cad(props: Props) {
           el.textContent = prefix + " " + numeric(s.size[k]) + " µm";
           if (!s.bindings?.[k]) {
             const commitDimension = (value: number, source = "") => {
-              if (value < 0.001 || value > 1e4 || (!source && value === s.size[k])) return;
+              if (value < 0.001 || value > studyLimits.maxLengthUm || (!source && value === s.size[k])) return;
               const next = structuredClone(s);
               if (source) (next.bindings ??= ["", "", ""])[k] = source;
               next.size[k] = value;
@@ -729,7 +729,7 @@ export function Cad(props: Props) {
               el.onlostpointercapture = cancel;
               el.onpointermove = (move) => {
                 const dx = move.clientX - start;
-                value = Math.abs(dx) < 3 ? s.size[k] : Math.max(0.001, Math.min(1e4, s.size[k] * Math.exp(dx / 180)));
+                value = Math.abs(dx) < 3 ? s.size[k] : Math.max(0.001, Math.min(studyLimits.maxLengthUm, s.size[k] * Math.exp(dx / 180)));
                 el.textContent = prefix + " " + numeric(value) + " µm";
               };
               el.onpointerup = () => {
@@ -756,7 +756,7 @@ export function Cad(props: Props) {
                 if (e.key === "Enter") {
                   try {
                     const { value } = dimensionInput(input.value, p.parameters);
-                    if (value < 0.001 || value > 1e4) throw Error("Enter a size from 0.001 to 10000 µm.");
+                    if (value < 0.001 || value > studyLimits.maxLengthUm) throw Error("Enter a size from 1 nm to 2 km.");
                     input.blur();
                   } catch (error) {
                     input.setCustomValidity((error as Error).message);

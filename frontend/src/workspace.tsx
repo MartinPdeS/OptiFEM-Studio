@@ -793,7 +793,7 @@ export function usePlanarWorkspace({ actions: toolbar, initial, active, light, c
         invoke(keys[k]);
         return;
       }
-      if (k === "escape" && document.querySelector(".volume-export:popover-open")) return;
+      if (k === "escape" && document.querySelector(".volume-export:popover-open,.field-picker:popover-open")) return;
       if (k === "escape" && alternate) { display("Map"); return; }
       if (k === "escape" && tab) {
         panel("");

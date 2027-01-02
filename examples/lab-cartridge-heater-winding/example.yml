@@ -3,8 +3,7 @@ catalog_order: 364
 new: true
 name: Cartridge heater winding
 category: Coupled
-description: Engineering showcase · Inspect current and temperature in an unwrapped
-  folded heating foil.
+description: "Engineering showcase · Inspect current and temperature in an unwrapped folded heating foil. Estimated domain · 60 × 36 × 6 mm."
 kind: volume
 thumbnail: thumbnail.webp
 thumbnail_motion: rotate
@@ -39,9 +38,9 @@ model:
   project_format_version: 3
   name: Cartridge heater winding
   size_micrometers:
+  - 60000
+  - 36000
   - 6000
-  - 3600
-  - 600
   grid:
   - 16
   - 10
@@ -60,13 +59,13 @@ model:
     kind: box
     operation: layer
     center_micrometers:
-    - -2600
+    - -26000
     - 0
-    - 240
+    - 2400
     size_micrometers:
-    - 800
-    - 3120
-    - 120
+    - 8000
+    - 31200
+    - 1200
     material:
       refractive_index: 1
       loss: 0
@@ -80,13 +79,13 @@ model:
     kind: box
     operation: layer
     center_micrometers:
-    - 2600
+    - 26000
     - 0
-    - 240
+    - 2400
     size_micrometers:
-    - 800
-    - 3120
-    - 120
+    - 8000
+    - 31200
+    - 1200
     material:
       refractive_index: 1
       loss: 0
@@ -102,11 +101,11 @@ model:
     center_micrometers:
     - 0
     - 0
-    - 240
+    - 2400
     size_micrometers:
-    - 4400
-    - 3040
-    - 120
+    - 44000
+    - 30400
+    - 1200
     material:
       refractive_index: 1
       loss: 0
@@ -120,13 +119,13 @@ model:
     kind: box
     operation: subtract
     center_micrometers:
-    - -1840
-    - 292
-    - 240
+    - -18400
+    - 2920
+    - 2400
     size_micrometers:
-    - 180
-    - 2544
-    - 120
+    - 1800
+    - 25440
+    - 1200
     material:
       refractive_index: 1
       loss: 0
@@ -140,13 +139,13 @@ model:
     kind: box
     operation: subtract
     center_micrometers:
-    - -1380
-    - -292
-    - 240
+    - -13800
+    - -2920
+    - 2400
     size_micrometers:
-    - 180
-    - 2544
-    - 120
+    - 1800
+    - 25440
+    - 1200
     material:
       refractive_index: 1
       loss: 0
@@ -160,13 +159,13 @@ model:
     kind: box
     operation: subtract
     center_micrometers:
-    - -920
-    - 292
-    - 240
+    - -9200
+    - 2920
+    - 2400
     size_micrometers:
-    - 180
-    - 2544
-    - 120
+    - 1800
+    - 25440
+    - 1200
     material:
       refractive_index: 1
       loss: 0
@@ -180,13 +179,13 @@ model:
     kind: box
     operation: subtract
     center_micrometers:
-    - -460
-    - -292
-    - 240
+    - -4600
+    - -2920
+    - 2400
     size_micrometers:
-    - 180
-    - 2544
-    - 120
+    - 1800
+    - 25440
+    - 1200
     material:
       refractive_index: 1
       loss: 0
@@ -201,12 +200,12 @@ model:
     operation: subtract
     center_micrometers:
     - 0
-    - 292
-    - 240
+    - 2920
+    - 2400
     size_micrometers:
-    - 180
-    - 2544
-    - 120
+    - 1800
+    - 25440
+    - 1200
     material:
       refractive_index: 1
       loss: 0
@@ -220,13 +219,13 @@ model:
     kind: box
     operation: subtract
     center_micrometers:
-    - 460
-    - -292
-    - 240
+    - 4600
+    - -2920
+    - 2400
     size_micrometers:
-    - 180
-    - 2544
-    - 120
+    - 1800
+    - 25440
+    - 1200
     material:
       refractive_index: 1
       loss: 0
@@ -240,13 +239,13 @@ model:
     kind: box
     operation: subtract
     center_micrometers:
-    - 920
-    - 292
-    - 240
+    - 9200
+    - 2920
+    - 2400
     size_micrometers:
-    - 180
-    - 2544
-    - 120
+    - 1800
+    - 25440
+    - 1200
     material:
       refractive_index: 1
       loss: 0
@@ -260,13 +259,13 @@ model:
     kind: box
     operation: subtract
     center_micrometers:
-    - 1380
-    - -292
-    - 240
+    - 13800
+    - -2920
+    - 2400
     size_micrometers:
-    - 180
-    - 2544
-    - 120
+    - 1800
+    - 25440
+    - 1200
     material:
       refractive_index: 1
       loss: 0
@@ -280,13 +279,13 @@ model:
     kind: box
     operation: subtract
     center_micrometers:
-    - 1840
-    - 292
-    - 240
+    - 18400
+    - 2920
+    - 2400
     size_micrometers:
-    - 180
-    - 2544
-    - 120
+    - 1800
+    - 25440
+    - 1200
     material:
       refractive_index: 1
       loss: 0

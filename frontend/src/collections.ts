@@ -5,7 +5,7 @@ export const highlights = new Map([
   ["Jet turbine rotor", ["How does vane angle change shaft power?", "One repeating stator passage drives a rotor momentum balance. Exhaust paths are illustrative."]],
   ["Stellarator blanket cooling", ["Where does the blanket run hottest?", "Five bands cool a uniformly heated blanket. Plasma dynamics are excluded."]],
   ["Plasmonic bowtie nanoantenna", ["How does polarization affect scattering?", "An 800 nm wave strikes two gold prisms at normal incidence."]],
-  ["Motorcycle wind tunnel", ["How does the rider redirect airflow?", "Flow uses a closed boundary at 1:500 scale."]],
+  ["Motorcycle wind tunnel", ["How does the rider redirect airflow?", "The full-size tunnel uses a low-speed laminar flow."]],
   ["Antonius violin plate", ["How does stiffness shift the resonance?", "The flat, isotropic plate is clamped at the neck and tail."]],
   ["Hollow-core antiresonant fiber", ["Where is light confined at 1550 nm?", "The finite jacket shows confinement qualitatively. Leakage loss is outside this model."]],
   ["EV traction motor", ["How does current change shaft speed?", "Load and drag balance motor torque. The winding estimate covers copper loss only."]],

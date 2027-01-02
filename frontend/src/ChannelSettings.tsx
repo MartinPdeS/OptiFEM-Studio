@@ -58,7 +58,7 @@ export function ChannelSettings({project, edit, panel}: {project:Project;edit:(c
         <NumberBox label="Lower sheath" value={flow.lowerSheath} unit="nL/s" min={0} max={1000} onChange={lowerSheath=>update({lowerSheath})}/>
         <small>Left sample · Teal sheath paths · Right outlet</small>
         <small>Expected outlet {(flow.sampleRate+flow.upperSheath+flow.lowerSheath).toPrecision(4)} nL/s</small>
-      </> : <NumberBox label="Left inlet" help="Speed at the channel center. It falls to zero at both walls. Increasing it raises the Reynolds number." unit="mm/s" min={.001} max={200} value={flow.speed} onChange={speed=>update({speed})}/>}
+      </> : <NumberBox label="Left inlet" help="Speed at the channel center. It falls to zero at both walls. Increasing it raises the Reynolds number." unit="mm/s" min={1e-8} max={200} value={flow.speed} onChange={speed=>update({speed})}/>}
       <small data-field="Right outlet">{flow.wake ? "2D wake · Extrapolated outlet" : "Right outlet · Free traction"}</small><br/><small>Walls and solids · No slip</small>
       </>}
     </Group>

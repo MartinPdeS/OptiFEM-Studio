@@ -1,7 +1,6 @@
 name: High-voltage cable termination
 category: Electrical
-description: Inspect the field at the grounded screen cutback on a 1 kV cable. Vary the permittivity
-  of the stress-control sleeve and compare stored energy.
+description: "Inspect the field at the grounded screen cutback on a 1 kV cable. Vary the permittivity of the stress-control sleeve and compare stored energy. Estimated domain · 90 × 90 × 180 mm."
 kind: volume
 thumbnail: thumbnail.webp
 thumbnail_motion: rotate
@@ -10,9 +9,9 @@ model:
   project_format_version: 3
   name: High-voltage cable termination
   size_micrometers:
-  - 3000.0
-  - 3000.0
-  - 6000.0
+  - 90000
+  - 90000
+  - 180000
   grid:
   - 22
   - 22
@@ -31,11 +30,11 @@ model:
     center_micrometers:
     - 0.0
     - 0.0
-    - -300.0
+    - -9000
     size_micrometers:
-    - 2000.0
-    - 2000.0
-    - 2600.0
+    - 60000
+    - 60000
+    - 78000
     operation: layer
     material:
       refractive_index: 1.6
@@ -45,17 +44,17 @@ model:
       relative_permittivity: 12
       electrical_conductivity: 1
     points: &id001 []
-    mesh_size_micrometers: 120.0
+    mesh_size_micrometers: 3600
   - kind: cylinder
     name: Screen
     center_micrometers:
     - 0.0
     - 0.0
-    - -1850.0
+    - -55500
     size_micrometers:
-    - 1700.0
-    - 1700.0
-    - 2300.0
+    - 51000
+    - 51000
+    - 69000
     operation: layer
     material:
       refractive_index: 1.6
@@ -65,7 +64,7 @@ model:
       relative_permittivity: 1
       electrical_conductivity: 1
     points: *id001
-    mesh_size_micrometers: 120.0
+    mesh_size_micrometers: 3600
   - kind: cylinder
     name: XLPE
     center_micrometers:
@@ -73,9 +72,9 @@ model:
     - 0.0
     - 0.0
     size_micrometers:
-    - 1400.0
-    - 1400.0
-    - 6000.0
+    - 42000
+    - 42000
+    - 180000
     operation: layer
     material:
       refractive_index: 1.6
@@ -85,7 +84,7 @@ model:
       relative_permittivity: 2.3
       electrical_conductivity: 1
     points: *id001
-    mesh_size_micrometers: 120.0
+    mesh_size_micrometers: 3600
   - kind: cylinder
     name: Core
     center_micrometers:
@@ -93,9 +92,9 @@ model:
     - 0.0
     - 0.0
     size_micrometers:
-    - 600.0
-    - 600.0
-    - 6000.0
+    - 18000
+    - 18000
+    - 180000
     operation: layer
     material:
       refractive_index: 1.6
@@ -105,7 +104,7 @@ model:
       relative_permittivity: 1
       electrical_conductivity: 1
     points: *id001
-    mesh_size_micrometers: 120.0
+    mesh_size_micrometers: 3600
   voltage: 1000
   electrodes: x
   sink: z_min
@@ -150,6 +149,6 @@ validation:
   - Potential
   metrics:
   - name: Capacitance (pF)
-    expected: 0.51820336
-    tolerance: 0.0010364067
+    expected: 15.5461008
+    tolerance: 0.031092201
 studies: []

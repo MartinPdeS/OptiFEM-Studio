@@ -30,18 +30,18 @@ export function FieldReadout({field, series, frame, history, probe}: {
   </section>;
 }
 
-type Reading = {key:string; source?:string; label:string; display:string; change?:number; baseline?:number; difference?:string};
+type Reading = {key:string; help?:string; source?:string; label:string; display:string; change?:number; baseline?:number; difference?:string};
 
 export function Measurements({rows,children,className=""}: {
   rows:Reading[]; children:ReactNode; className?:string;
 }) {
   const [pins,setPins] = useState<string[]>([]);
   const pinned=rows.filter(row=>pins.includes(row.key));
-  function reading({key,label,display,change,baseline,difference,source}:Reading) {
+  function reading({key,help,label,display,change,baseline,difference,source}:Reading) {
     const active=pins.includes(key);
     const Icon=active?PinOff:Pin;
     const percent=change!==undefined && baseline ? 100*change/Math.abs(baseline) : undefined;
-    return <div key={key} className="metric pinnable">
+    return <div key={key} className="metric pinnable" data-help={help}>
       <button type="button" aria-label={(active?"Unpin ":"Pin ")+label}
         onClick={()=>setPins(active?pins.filter(id=>id!==key):[...pins,key])}><Icon size={13}/></button>
       <span>{label}{source && <small className="measurement-source">{source}</small>}</span>
@@ -53,10 +53,12 @@ export function Measurements({rows,children,className=""}: {
     </div>;
   }
   return <>
-    {!!pinned.length && <section className="fixed-readings" aria-label="Pinned measurements">{pinned.map(reading)}</section>}
+    {!!pinned.length && <section className="fixed-readings result-readout" aria-label="Pinned measurements"><strong>Pinned</strong>{pinned.map(reading)}</section>}
     <InspectorCard title="Measurements" tone="measurement" className={className}>
       {children}
-      {rows.filter(row=>!pins.includes(row.key)).map(reading)}
+      <div className="result-readout measurement-values">
+        {rows.filter(row=>!pins.includes(row.key)).map(reading)}
+      </div>
     </InspectorCard>
   </>;
 }

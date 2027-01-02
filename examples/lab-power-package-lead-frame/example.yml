@@ -3,8 +3,7 @@ catalog_order: 367
 new: true
 name: Power package lead frame
 category: Coupled
-description: Engineering showcase · Inspect Joule heating and expansion around a die
-  pad and parallel leads.
+description: "Engineering showcase · Inspect Joule heating and expansion around a die pad and parallel leads. Estimated domain · 18 × 10.8 × 1.8 mm."
 kind: volume
 thumbnail: thumbnail.webp
 thumbnail_motion: rotate
@@ -33,15 +32,15 @@ validation:
   - Temperature
   metrics:
   - name: Peak displacement (nm)
-    expected: 5243.166836062916
-    tolerance: 52.43166836062917
+    expected: 15729.5005081888
+    tolerance: 157.295005081887
 model:
   project_format_version: 3
   name: Power package lead frame
   size_micrometers:
-  - 6000
-  - 3600
-  - 600
+  - 18000
+  - 10800
+  - 1800
   grid:
   - 16
   - 10
@@ -60,13 +59,13 @@ model:
     kind: box
     operation: layer
     center_micrometers:
-    - -2600
+    - -7800
     - 0
-    - 240
+    - 720
     size_micrometers:
-    - 800
-    - 3120
-    - 120
+    - 2400
+    - 9360
+    - 360
     material:
       refractive_index: 1
       loss: 0
@@ -80,13 +79,13 @@ model:
     kind: box
     operation: layer
     center_micrometers:
-    - 2600
+    - 7800
     - 0
-    - 240
+    - 720
     size_micrometers:
-    - 800
-    - 3120
-    - 120
+    - 2400
+    - 9360
+    - 360
     material:
       refractive_index: 1
       loss: 0
@@ -102,11 +101,11 @@ model:
     center_micrometers:
     - 0
     - 0
-    - 240
+    - 720
     size_micrometers:
-    - 3000
-    - 2960
-    - 120
+    - 9000
+    - 8880
+    - 360
     material:
       refractive_index: 1
       loss: 0
@@ -120,13 +119,13 @@ model:
     kind: box
     operation: layer
     center_micrometers:
-    - -1850
-    - -1272
-    - 240
+    - -5550
+    - -3816
+    - 720
     size_micrometers:
-    - 700
-    - 320
-    - 120
+    - 2100
+    - 960
+    - 360
     material:
       refractive_index: 1
       loss: 0
@@ -140,13 +139,13 @@ model:
     kind: box
     operation: layer
     center_micrometers:
-    - -1850
-    - -636
-    - 240
+    - -5550
+    - -1908
+    - 720
     size_micrometers:
-    - 700
-    - 320
-    - 120
+    - 2100
+    - 960
+    - 360
     material:
       refractive_index: 1
       loss: 0
@@ -160,13 +159,13 @@ model:
     kind: box
     operation: layer
     center_micrometers:
-    - -1850
+    - -5550
     - 0
-    - 240
+    - 720
     size_micrometers:
-    - 700
-    - 320
-    - 120
+    - 2100
+    - 960
+    - 360
     material:
       refractive_index: 1
       loss: 0
@@ -180,13 +179,13 @@ model:
     kind: box
     operation: layer
     center_micrometers:
-    - -1850
-    - 636
-    - 240
+    - -5550
+    - 1908
+    - 720
     size_micrometers:
-    - 700
-    - 320
-    - 120
+    - 2100
+    - 960
+    - 360
     material:
       refractive_index: 1
       loss: 0
@@ -200,13 +199,13 @@ model:
     kind: box
     operation: layer
     center_micrometers:
-    - -1850
-    - 1272
-    - 240
+    - -5550
+    - 3816
+    - 720
     size_micrometers:
-    - 700
-    - 320
-    - 120
+    - 2100
+    - 960
+    - 360
     material:
       refractive_index: 1
       loss: 0
@@ -220,13 +219,13 @@ model:
     kind: box
     operation: layer
     center_micrometers:
-    - 1850
-    - -1272
-    - 240
+    - 5550
+    - -3816
+    - 720
     size_micrometers:
-    - 700
-    - 320
-    - 120
+    - 2100
+    - 960
+    - 360
     material:
       refractive_index: 1
       loss: 0
@@ -240,13 +239,13 @@ model:
     kind: box
     operation: layer
     center_micrometers:
-    - 1850
-    - -636
-    - 240
+    - 5550
+    - -1908
+    - 720
     size_micrometers:
-    - 700
-    - 320
-    - 120
+    - 2100
+    - 960
+    - 360
     material:
       refractive_index: 1
       loss: 0
@@ -260,13 +259,13 @@ model:
     kind: box
     operation: layer
     center_micrometers:
-    - 1850
+    - 5550
     - 0
-    - 240
+    - 720
     size_micrometers:
-    - 700
-    - 320
-    - 120
+    - 2100
+    - 960
+    - 360
     material:
       refractive_index: 1
       loss: 0
@@ -280,13 +279,13 @@ model:
     kind: box
     operation: layer
     center_micrometers:
-    - 1850
-    - 636
-    - 240
+    - 5550
+    - 1908
+    - 720
     size_micrometers:
-    - 700
-    - 320
-    - 120
+    - 2100
+    - 960
+    - 360
     material:
       refractive_index: 1
       loss: 0
@@ -300,13 +299,13 @@ model:
     kind: box
     operation: layer
     center_micrometers:
-    - 1850
-    - 1272
-    - 240
+    - 5550
+    - 3816
+    - 720
     size_micrometers:
-    - 700
-    - 320
-    - 120
+    - 2100
+    - 960
+    - 360
     material:
       refractive_index: 1
       loss: 0
@@ -384,16 +383,16 @@ refinement:
     - 8
     - 3
     cells: 5040
-    value: 4707.7653972495045
+    value: 14123.2961917485
   - grid:
     - 16
     - 10
     - 4
     cells: 8100
-    value: 5243.166836062916
+    value: 15729.5005081888
   - grid:
     - 20
     - 12
     - 5
     cells: 15840
-    value: 5371.486504800574
+    value: 16114.4595144017

@@ -1,7 +1,6 @@
 name: Aircraft wing box
 category: Mechanics
-description: Apply lift to a cantilever wing box. A forward spar, a thinner rear spar
-  and transverse ribs support the skins. Compare trailing and leading edge travel.
+description: "Apply lift to a cantilever wing box. A forward spar, a thinner rear spar and transverse ribs support the skins. Compare trailing and leading edge travel. Estimated domain · 10 × 5 × 1 m."
 kind: volume
 thumbnail: thumbnail.webp
 thumbnail_motion: rotate
@@ -10,9 +9,9 @@ model:
   project_format_version: 3
   name: Aircraft wing box
   size_micrometers:
-  - 10000
-  - 5000
-  - 1000
+  - 10000000
+  - 5000000
+  - 1000000
   grid:
   - 24
   - 10
@@ -32,11 +31,11 @@ model:
     center_micrometers:
     - 0.0
     - 0.0
-    - 450.0
+    - 450000
     size_micrometers:
-    - 10000
-    - 5000
-    - 100
+    - 10000000
+    - 5000000
+    - 100000
     material:
       refractive_index: 1
       loss: 0
@@ -51,11 +50,11 @@ model:
     center_micrometers:
     - 0.0
     - 0.0
-    - -450.0
+    - -450000
     size_micrometers:
-    - 10000
-    - 5000
-    - 100
+    - 10000000
+    - 5000000
+    - 100000
     material:
       refractive_index: 1
       loss: 0
@@ -69,12 +68,12 @@ model:
     operation: layer
     center_micrometers:
     - 0.0
-    - -1550.0
+    - -1550000
     - 0.0
     size_micrometers:
-    - 10000
-    - 300
-    - 800
+    - 10000000
+    - 300000
+    - 800000
     material:
       refractive_index: 1
       loss: 0
@@ -88,12 +87,12 @@ model:
     operation: layer
     center_micrometers:
     - 0.0
-    - 1750.0
+    - 1750000
     - 0.0
     size_micrometers:
-    - 10000
-    - 100
-    - 800
+    - 10000000
+    - 100000
+    - 800000
     material:
       refractive_index: 1
       loss: 0
@@ -108,19 +107,19 @@ model:
     - ''
     center_bindings:
     - ''
-    - 1700 um + web / 2
+    - "1700000 um + web / 2"
     - ''
   - name: Rib 1
     kind: box
     operation: layer
     center_micrometers:
-    - -4900.0
-    - 150.0
+    - -4900000
+    - 150000
     - 0.0
     size_micrometers:
-    - 200
-    - 3100
-    - 800
+    - 200000
+    - 3100000
+    - 800000
     material:
       refractive_index: 1
       loss: 0
@@ -133,13 +132,13 @@ model:
     kind: box
     operation: layer
     center_micrometers:
-    - -2400.0
-    - 150.0
+    - -2400000
+    - 150000
     - 0.0
     size_micrometers:
-    - 200
-    - 3100
-    - 800
+    - 200000
+    - 3100000
+    - 800000
     material:
       refractive_index: 1
       loss: 0
@@ -152,13 +151,13 @@ model:
     kind: box
     operation: layer
     center_micrometers:
-    - 100.0
-    - 150.0
+    - 100000
+    - 150000
     - 0.0
     size_micrometers:
-    - 200
-    - 3100
-    - 800
+    - 200000
+    - 3100000
+    - 800000
     material:
       refractive_index: 1
       loss: 0
@@ -171,13 +170,13 @@ model:
     kind: box
     operation: layer
     center_micrometers:
-    - 2600.0
-    - 150.0
+    - 2600000
+    - 150000
     - 0.0
     size_micrometers:
-    - 200
-    - 3100
-    - 800
+    - 200000
+    - 3100000
+    - 800000
     material:
       refractive_index: 1
       loss: 0
@@ -190,13 +189,13 @@ model:
     kind: box
     operation: layer
     center_micrometers:
-    - 4900.0
-    - 150.0
+    - 4900000
+    - 150000
     - 0.0
     size_micrometers:
-    - 200
-    - 3100
-    - 800
+    - 200000
+    - 3100000
+    - 800000
     material:
       refractive_index: 1
       loss: 0
@@ -217,13 +216,13 @@ model:
     contrast: 1
     clamp: x_min
     face: z_max
-    traction: 0.08
+    traction: 0.004
     stop: null
-    gap: 0.3
+    gap: 300
     penalty: 50
     steps: 1
     freestanding: true
-  parameters: web = 100 um
+  parameters: "web = 100000 um"
 schema_version: 2
 catalog_order: 247
 new: true
@@ -252,11 +251,11 @@ validation:
   - Von Mises stress
   metrics:
   - name: Peak displacement (nm)
-    expected: 30906
-    tolerance: 927.18
+    expected: 1545300
+    tolerance: 46359
   - name: Clamp reaction (N)
-    expected: 4
-    tolerance: 0.004
+    expected: 200000
+    tolerance: 200
 studies:
 - id: wing-spar
   hint: Vary rear web thickness at fixed lift. Compare the free edge and the stress
@@ -268,8 +267,8 @@ studies:
     method: Sweep
     axes:
     - key: Parameter · web
-      low: 60
-      high: 180
+      low: 60000
+      high: 180000
       count: 7
       spacing: Linear
     metric: Peak von Mises (MPa)

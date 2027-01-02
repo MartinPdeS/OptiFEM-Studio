@@ -1,3 +1,4 @@
+import { FarPattern } from "./results/FarPattern";
 import {emptyLibrary,type WorkspaceLibrary} from "./workspaceLibrary";
 import {physicsPlot,physicsKey,metallicScattering} from "./physicsPlots";
 import {initialVisual,validateVisual} from "./Visualization";
@@ -354,7 +355,7 @@ export function useVolumeWorkspace({ initial }: { initial?: { model: Volume; sta
   const [clock]=useState(()=>new MotionClock());
   const [rate,setRate]=useState(1);
   const playback={clock,rate,setRate,cycling,cycle,exporting:exportIndex!==null};
-  const sceneTrack=mode==="Results" && visual.sequence && !["Wavefield","Streamlines"].includes(view);
+  const sceneTrack=mode==="Results" && visual.sequence && !["Wavefield","Streamlines","Far field"].includes(view);
   const clockActive=mode==="Results" && (view==="Deformation" || sceneTrack) && !timeline;
   useEffect(()=>{if(!clockActive && mode==="Results" && view!=="Deformation")cycle(false)},[clockActive,mode,view]);
   // Preview cycles loop exactly. Solved rotation keeps its physical rate
@@ -525,8 +526,9 @@ export function useVolumeWorkspace({ initial }: { initial?: { model: Volume; sta
   const tem = useMemo(()=>run && components.length && waveRows?.[0]?.length===12
     ? temReference(run.project,run.data) : undefined,[run,components,waveRows]);
   useEffect(()=>{
+    if (view==="Far field" && (!run?.data.farField?.length || reference)) show("Slice");
     if (view==="Wavefield" && !components.length) show("Slice");
-  },[view,components]);
+  },[view,components,run,reference]);
   const modelKind: ReturnType<typeof activePhysics> | "equations" | "coupled" = p.equations ? "equations" : scattering && p.irradiance !== undefined ? "coupled" : activePhysics(p);
   const boundaries = mode === "Physics" && p.physics!=="fluid" && p.physics!=="solid" && !wave && !scattering && !p.equations && editingFaces;
   const canvas = useRef<HTMLDivElement>(null);
@@ -534,7 +536,7 @@ export function useVolumeWorkspace({ initial }: { initial?: { model: Volume; sta
   const renderedPosition=useDeferredValue(position);
   const figure = useMemo(
     () =>
-      !cad && result && (mode === "Mesh" || field)
+      !cad && view!=="Far field" && result && (mode === "Mesh" || field)
         ? volumeFigure(
             p,
             result,
@@ -1121,7 +1123,7 @@ export function useVolumeWorkspace({ initial }: { initial?: { model: Volume; sta
   }, [draft, mesh, !!run, solving, error, mode]);
   useEffect(() => {
     function key(e: KeyboardEvent) {
-      if (document.querySelector("dialog[open]")) return;
+      if (document.querySelector("dialog[open],.field-picker:popover-open")) return;
       if (e.key === "Escape") {
         if(tab){panel("");return}
         if (!left && !placingProbe && !measuring && !presentation && !surfaceMenu && !context && !adding && !areaTool) toggleLeft(true);
@@ -1316,13 +1318,14 @@ export function useVolumeWorkspace({ initial }: { initial?: { model: Volume; sta
         store(old=>old.map(item=>item.id===run.id ? {...item,data} : item));
         range(false);
       }, trace, frame, openDrawer, canDerive,calculated,setDerived,activeField,
-      inspector, displayedFindings, optics, components, waveRows, tem, options, configure, probes, figure, hasLines,
+      inspector, displayedFindings, optics, components, waveRows, tem, options, configure, probes, figure,
       edit,
       mode, run, field, fieldIndex, pick, range, logarithm, view, show, min, max, boxed, setBounds, bounds, p,
       keptId, pin, refId, compareTo, stale, replace, go, runs, split, paired, reference, companion, delta,
       relative, pair, swipe, percent, result, wave, balance, powerNotice, displayRun, report
     },
     VolumeTools: {
+      hasLines, probes,
       manual,
       resetPhysicsPlot:()=>run && applyVolumePlot(run,true),
       inspectorData,visual,setVisual,clock,playback,timeline,airflow,setAirflow,stageRows,
@@ -1384,6 +1387,7 @@ export function VolumeStudio(props: { initial?: { model: Volume; state?: VolumeS
     mark, context, keymap, commands, kinds, create, multi, changeTool, runId,
     present, measure, warning, guidance, issues, budgetHelp, error, backgroundError, stage, scattering, activity, tab, panel
   } = panels.shell;
+  const farField = mode==="Results" && view==="Far field" && run?.data.farField?.length ? run.data.farField : undefined;
   const verification = useVerificationDock(mode==="Results", !!inspectorData?.fields.length, () => {
     if (mode!=="Results") go("Results");
     toggleLeft(true,"Results");
@@ -1686,9 +1690,10 @@ export function VolumeStudio(props: { initial?: { model: Volume; state?: VolumeS
         <div className="convergence-slot" ref={verification.attachDrawer}/>
         <ScientificViewport className="v-center"
           tools={<VolumeTools state={panels.VolumeTools}/>}
-          scene={<VolumeCanvas state={panels.VolumeCanvas}/>}
-          scale={<VolumeScale state={panels.VolumeCanvas}/>}
-          analysis={view!=="Wavefield" && <VolumeAnalysis state={panels.VolumeAnalysis}/>}
+          scene={farField && run ? <FarPattern key={run.id} rows={farField} angles={run.project.angles}
+            elliptical={!!run.project.ellipticity} name={run.project.name}/> : <VolumeCanvas state={panels.VolumeCanvas}/>}
+          scale={!farField && <VolumeScale state={panels.VolumeCanvas}/>}
+          analysis={!farField && view!=="Wavefield" && <VolumeAnalysis state={panels.VolumeAnalysis}/>}
         />
         {dock}
       </section></ResultsDock>

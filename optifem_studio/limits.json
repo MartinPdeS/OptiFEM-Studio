@@ -1,4 +1,5 @@
 {
+  "maxLengthUm": 2000000000,
   "opticalResolutionMax": 2048,
   "scalarResolutionMax": 2048,
   "sweepMax": 101,

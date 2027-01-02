@@ -3,8 +3,7 @@ catalog_order: 338
 new: true
 name: Coaxial launch collar
 category: Electrical
-description: Engineering showcase · Inspect axial fields at a flared center pin and
-  an annular return.
+description: "Engineering showcase · Inspect axial fields at a flared center pin and an annular return. Estimated domain · 9 × 6 × 1.2 mm."
 kind: volume
 thumbnail: thumbnail.webp
 thumbnail_motion: rotate
@@ -33,15 +32,15 @@ validation:
   - Potential
   metrics:
   - name: Stored energy (J)
-    expected: 9.813618642101386e-15
-    tolerance: 9.813618642101386e-17
+    expected: 9.81361864210139e-14
+    tolerance: 9.81361864210139e-16
 model:
   project_format_version: 3
   name: Coaxial launch collar
   size_micrometers:
-  - 900
-  - 600
-  - 120
+  - 9000
+  - 6000
+  - 1200
   grid:
   - 22
   - 16
@@ -63,9 +62,9 @@ model:
     - 0
     - 0
     size_micrometers:
-    - 560
-    - 560
-    - 120
+    - 5600
+    - 5600
+    - 1200
     material:
       refractive_index: 1
       loss: 0
@@ -82,9 +81,9 @@ model:
     - 0
     - 0
     size_micrometers:
-    - 480
-    - 480
-    - 120
+    - 4800
+    - 4800
+    - 1200
     material:
       refractive_index: 1
       loss: 0
@@ -101,9 +100,9 @@ model:
     - 0
     - 0
     size_micrometers:
-    - 420
-    - 420
-    - 120
+    - 4200
+    - 4200
+    - 1200
     material:
       refractive_index: 1
       loss: 0
@@ -118,11 +117,11 @@ model:
     center_micrometers:
     - 0
     - 0
-    - -48
+    - -480
     size_micrometers:
-    - 360
-    - 360
-    - 24
+    - 3600
+    - 3600
+    - 240
     material:
       refractive_index: 1
       loss: 0
@@ -137,11 +136,11 @@ model:
     center_micrometers:
     - 0
     - 0
-    - -24
+    - -240
     size_micrometers:
-    - 311
-    - 311
-    - 24
+    - 3110
+    - 3110
+    - 240
     material:
       refractive_index: 1
       loss: 0
@@ -158,9 +157,9 @@ model:
     - 0
     - 0
     size_micrometers:
-    - 262
-    - 262
-    - 24
+    - 2620
+    - 2620
+    - 240
     material:
       refractive_index: 1
       loss: 0
@@ -175,11 +174,11 @@ model:
     center_micrometers:
     - 0
     - 0
-    - 24
+    - 240
     size_micrometers:
-    - 213
-    - 213
-    - 24
+    - 2130
+    - 2130
+    - 240
     material:
       refractive_index: 1
       loss: 0
@@ -194,11 +193,11 @@ model:
     center_micrometers:
     - 0
     - 0
-    - 48
+    - 480
     size_micrometers:
-    - 164
-    - 164
-    - 24
+    - 1640
+    - 1640
+    - 240
     material:
       refractive_index: 1
       loss: 0
@@ -215,9 +214,9 @@ model:
     - 0
     - 0
     size_micrometers:
-    - 100
-    - 100
-    - 120
+    - 1000
+    - 1000
+    - 1200
     material:
       refractive_index: 1
       loss: 0
@@ -296,16 +295,16 @@ refinement:
     - 12
     - 3
     cells: 40740
-    value: 9.805306758992349e-15
+    value: 9.80530675899235e-14
   - grid:
     - 22
     - 16
     - 4
     cells: 54400
-    value: 9.813618642101386e-15
+    value: 9.81361864210139e-14
   - grid:
     - 28
     - 20
     - 5
     cells: 85200
-    value: 9.749120365510006e-15
+    value: 9.74912036551001e-14

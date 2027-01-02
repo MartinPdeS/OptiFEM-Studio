@@ -1,8 +1,6 @@
 name: Reinforced trim tab
 category: Mechanics
-description: Load a flexible trim tab with uniform pressure. Compare the free corners
-  to see how an offset spar twists the tab, then size the reinforcement for a tip
-  travel limit.
+description: "Load a flexible trim tab with uniform pressure. Compare the free corners to see how an offset spar twists the tab, then size the reinforcement for a tip travel limit. Estimated domain · 360 × 320 × 80 mm."
 kind: volume
 thumbnail: thumbnail.webp
 thumbnail_motion: rotate
@@ -11,9 +9,9 @@ model:
   project_format_version: 3
   name: Reinforced trim tab
   size_micrometers:
-  - 9000
-  - 8000
-  - 2000
+  - 360000
+  - 320000
+  - 80000
   grid:
   - 18
   - 8
@@ -32,12 +30,12 @@ model:
     operation: layer
     center_micrometers:
     - 0
-    - -3000
+    - -120000
     - 0
     size_micrometers:
-    - 9000
-    - 2000
-    - 2000
+    - 360000
+    - 80000
+    - 80000
     material:
       refractive_index: 1
       loss: 0
@@ -50,13 +48,13 @@ model:
     kind: box
     operation: layer
     center_micrometers:
-    - -3750
-    - 1000
+    - -150000
+    - 40000
     - 0
     size_micrometers:
-    - 1500
-    - 6000
-    - 2000
+    - 60000
+    - 240000
+    - 80000
     material:
       refractive_index: 1
       loss: 0
@@ -69,13 +67,13 @@ model:
     kind: box
     operation: layer
     center_micrometers:
-    - 750
+    - 30000
     - 0
     - 0
     size_micrometers:
-    - 1500
-    - 4000
-    - 2000
+    - 60000
+    - 160000
+    - 80000
     material:
       refractive_index: 1
       loss: 0
@@ -98,7 +96,7 @@ model:
     face: z_max
     traction: -0.02
     stop: null
-    gap: 0.3
+    gap: 12
     penalty: 50
     steps: 4
 schema_version: 2
@@ -128,11 +126,11 @@ validation:
   - Von Mises stress
   metrics:
   - name: Clamp reaction (N)
-    expected: 1.44
-    tolerance: 0.0001
+    expected: 2304
+    tolerance: 0.16
   - name: Peak displacement (nm)
-    expected: 26042
-    tolerance: 100
+    expected: 1041680
+    tolerance: 4000
 studies:
 - id: tab-stiffness
   hint: Minimize peak stress while limiting travel to 35 µm under 20 kPa. Inspect
@@ -155,7 +153,7 @@ studies:
     target: 0
     constraint: Peak displacement (nm)
     direction: ≤
-    limit: 35000
+    limit: 1400000
     seed: 42
     draws: 12
     plots:

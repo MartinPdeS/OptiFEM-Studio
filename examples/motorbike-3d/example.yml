@@ -1,8 +1,6 @@
 name: Motorcycle wind tunnel
 category: Fluid dynamics
-description: Flagship · Follow air around a racing motorcycle and rider from the OpenFOAM
-  motorBike benchmark. Compare the original 3D surface with the closed flow boundary
-  at 1:500 scale.
+description: "Flagship · Follow air around a racing motorcycle and rider from the OpenFOAM motorBike benchmark. Compare the original 3D surface with the closed flow boundary at the original benchmark size. Inlet speed preserves the original low Reynolds number."
 kind: volume
 thumbnail: thumbnail.webp
 thumbnail_caption: Air speed · 3D streamlines
@@ -10,9 +8,9 @@ model:
   project_format_version: 3
   name: Motorcycle wind tunnel
   size_micrometers:
-  - 10000
-  - 4000
-  - 4000
+  - 5000000
+  - 2000000
+  - 2000000
   grid:
   - 20
   - 8
@@ -35,7 +33,7 @@ model:
   fluid:
     inlet: x_min
     outlet: x_max
-    speed: 0.05
+    speed: 0.0001
     density: 1.2
     viscosity: 1.82e-05
     model: newtonian
@@ -73,13 +71,11 @@ validation:
     expected: 0
     tolerance: 0.001
   - name: Pressure span (Pa)
-    expected: 0.01912
-    tolerance: 0.0003
+    expected: 7.648e-08
+    tolerance: 1.2e-09
 studies:
 - id: motorbike-3d-speed
-  hint: Compare the pressure span and outflow at four peak inlet speeds. Inspect the
-    surface pressure and wake. These are scaled, steady laminar runs with stationary
-    wheels.
+  hint: "Compare the pressure span and outflow at four peak inlet speeds. Inspect the surface pressure and wake. These are low-speed, steady laminar runs with stationary wheels."
   order: 475
   plan:
     version: 1
@@ -87,8 +83,8 @@ studies:
     method: Sweep
     axes:
     - key: Drive speed
-      low: 0.02
-      high: 0.08
+      low: 4.0e-05
+      high: 0.00016
       count: 4
       spacing: Linear
     metric: Pressure span (Pa)

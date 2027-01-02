@@ -3,8 +3,7 @@ catalog_order: 358
 new: true
 name: Desalination spacer cell
 category: Transport
-description: Engineering showcase · Inspect concentration beside opposing rows of
-  reactive spacer filaments. Microscale tracer analogue.
+description: "Engineering showcase · Inspect concentration beside opposing rows of reactive spacer filaments. Estimated domain · 4 × 2 × 0.6 mm. Illustrative transport coefficients."
 kind: volume
 thumbnail: thumbnail.webp
 thumbnail_caption: Tracer
@@ -39,9 +38,9 @@ model:
   project_format_version: 3
   name: Desalination spacer cell
   size_micrometers:
-  - 4
-  - 2
-  - 0.6
+  - 4000
+  - 2000
+  - 600
   grid:
   - 28
   - 14
@@ -59,13 +58,13 @@ model:
     kind: cylinder
     operation: layer
     center_micrometers:
-    - -1.55
-    - 0.61
+    - -1550
+    - 610
     - 0
     size_micrometers:
-    - 0.5
-    - 0.5
-    - 0.6
+    - 500
+    - 500
+    - 600
     material:
       refractive_index: 1
       loss: 0
@@ -78,13 +77,13 @@ model:
     kind: cylinder
     operation: layer
     center_micrometers:
-    - -1.03
-    - -0.61
+    - -1030
+    - -610
     - 0
     size_micrometers:
-    - 0.5
-    - 0.5
-    - 0.6
+    - 500
+    - 500
+    - 600
     material:
       refractive_index: 1
       loss: 0
@@ -97,13 +96,13 @@ model:
     kind: cylinder
     operation: layer
     center_micrometers:
-    - -0.51
-    - 0.61
+    - -510
+    - 610
     - 0
     size_micrometers:
-    - 0.5
-    - 0.5
-    - 0.6
+    - 500
+    - 500
+    - 600
     material:
       refractive_index: 1
       loss: 0
@@ -116,13 +115,13 @@ model:
     kind: cylinder
     operation: layer
     center_micrometers:
-    - 0.01
-    - -0.61
+    - 10
+    - -610
     - 0
     size_micrometers:
-    - 0.5
-    - 0.5
-    - 0.6
+    - 500
+    - 500
+    - 600
     material:
       refractive_index: 1
       loss: 0
@@ -135,13 +134,13 @@ model:
     kind: cylinder
     operation: layer
     center_micrometers:
-    - 0.53
-    - 0.61
+    - 530
+    - 610
     - 0
     size_micrometers:
-    - 0.5
-    - 0.5
-    - 0.6
+    - 500
+    - 500
+    - 600
     material:
       refractive_index: 1
       loss: 0
@@ -154,13 +153,13 @@ model:
     kind: cylinder
     operation: layer
     center_micrometers:
-    - 1.05
-    - -0.61
+    - 1050
+    - -610
     - 0
     size_micrometers:
-    - 0.5
-    - 0.5
-    - 0.6
+    - 500
+    - 500
+    - 600
     material:
       refractive_index: 1
       loss: 0
@@ -173,13 +172,13 @@ model:
     kind: cylinder
     operation: layer
     center_micrometers:
-    - 1.57
-    - 0.61
+    - 1570
+    - 610
     - 0
     size_micrometers:
-    - 0.5
-    - 0.5
-    - 0.6
+    - 500
+    - 500
+    - 600
     material:
       refractive_index: 1
       loss: 0
@@ -196,9 +195,9 @@ model:
     - 0
     - 0
     size_micrometers:
-    - 3.8
-    - 0.14
-    - 0.6
+    - 3800
+    - 140
+    - 600
     material:
       refractive_index: 1
       loss: 0
@@ -216,47 +215,47 @@ model:
   equations:
   - name: Tracer
     unit: '1'
-    diffusion: 2.0e-09
+    diffusion: 2.0e-07
     reaction: 0
     source: 0
     drift:
-    - 0.01
+    - 0.001
     - 0
     - 0
     coupling:
     - 0
     regions:
       '1':
-        diffusion: 1.3e-09
-        reaction: 20400.0
+        diffusion: 1.3e-07
+        reaction: 2.04
         source: 0
       '2':
-        diffusion: 1.3e-09
-        reaction: 24480.0
+        diffusion: 1.3e-07
+        reaction: 2.448
         source: 0
       '3':
-        diffusion: 1.3e-09
-        reaction: 28560.0
+        diffusion: 1.3e-07
+        reaction: 2.856
         source: 0
       '4':
-        diffusion: 1.3e-09
-        reaction: 20400.0
+        diffusion: 1.3e-07
+        reaction: 2.04
         source: 0
       '5':
-        diffusion: 1.3e-09
-        reaction: 24480.0
+        diffusion: 1.3e-07
+        reaction: 2.448
         source: 0
       '6':
-        diffusion: 1.3e-09
-        reaction: 28560.0
+        diffusion: 1.3e-07
+        reaction: 2.856
         source: 0
       '7':
-        diffusion: 1.3e-09
-        reaction: 20400.0
+        diffusion: 1.3e-07
+        reaction: 2.04
         source: 0
       '8':
-        diffusion: 1.3e-09
-        reaction: 24480.0
+        diffusion: 1.3e-07
+        reaction: 2.448
         source: 0
     faces:
     - kind: fixed
@@ -272,7 +271,7 @@ model:
     - kind: flux
       value: 0
     evolution:
-      duration: 0.00055
+      duration: 5.5
       steps: 24
 studies:
 - id: lab-desalination-spacer-cell
@@ -284,8 +283,8 @@ studies:
     method: Sweep
     axes:
     - key: Integration duration
-      low: 0.00016
-      high: 0.00076
+      low: 1.6
+      high: 7.6
       count: 8
       spacing: Linear
     metric: Mean Tracer (1)

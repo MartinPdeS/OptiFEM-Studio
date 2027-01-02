@@ -1,0 +1,38 @@
+#root .plot-field .field-picker-trigger {
+  display:flex;align-items:center;gap:8px;width:100%;height:36px;min-width:0;
+  padding:0 9px;border-radius:6px;border:1px solid var(--line);background:var(--area);
+  color:var(--ink);font-size:13px;font-weight:500;text-align:left
+}
+.field-picker-trigger span {flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.field-picker-trigger svg {flex:none}
+.field-picker-trigger svg:first-child {color:var(--accent)}
+#root .field-picker-trigger:has(+ :popover-open) {border-color:var(--accent)}
+.field-picker-trigger:has(+ :popover-open) svg:last-child {transform:rotate(180deg)}
+#root .field-picker {
+  position:fixed;inset:auto;margin:0;padding:8px;box-sizing:border-box;
+  background:color-mix(in srgb,var(--area),var(--ink) 9%);color:var(--ink);
+  border-radius:8px;border:1px solid var(--line);box-shadow:0 8px 24px #0004;
+  overflow:hidden;font-weight:400
+}
+#root .field-picker:popover-open {display:flex;flex-direction:column;gap:8px}
+#root .field-picker select {flex:none}
+.em-columns {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));min-height:0;flex:1}
+.em-columns>div {overflow:auto;overscroll-behavior:contain;padding:0 5px}
+.em-columns>div+div {border-left:1px solid var(--line)}
+#root .em-choices small,#root .em-scalar small {display:block;font-size:11px;color:var(--mute);padding:5px 6px}
+.em-choices+.em-choices {margin-top:7px;border-top:1px solid var(--line)}
+#root .em-choices button {
+  display:flex;align-items:center;justify-content:flex-start;gap:5px;padding:4px;
+  min-height:26px;height:auto;width:100%;background:transparent;color:var(--ink);
+  border:none;border-radius:4px;white-space:normal;text-align:left;font-size:12px;font-weight:400
+}
+#root .em-choices button svg {flex:none;visibility:hidden;width:14px;height:14px}
+#root .em-choices button[aria-pressed=true] {color:var(--accent);font-weight:600}
+#root .em-choices button[aria-pressed=true] svg {visibility:visible}
+#root .em-choices button:is(:hover,:focus-visible) {background:var(--area)}
+.em-scalar {font-size:12px;line-height:1.5;padding-inline:5px}
+#root .em-scalar small {padding-inline:0}
+.em-readout {min-width:0;padding:5px 11px;background:var(--area);border:1px solid var(--line);border-radius:8px;margin-bottom:10px}
+.em-readout .em-label span {overflow-wrap:anywhere}
+.em-readout .em-ellipse svg {flex:none}
+#root .field-picker:not(:popover-open) {display:none!important}

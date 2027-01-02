@@ -1,10 +1,10 @@
 {
-  "inputs": "1de72496f18be0fa088381f7cc64e4f23326829e59abd9f50f311f569e7097e2",
+  "inputs": "580fbf774ce50df8c0e2e5ca21cfaaf9ecccf636c1e34aba07bdaca4cd99d559",
   "motion": "orbit",
   "images": {
-    "thumbnail.webp": "d7cd034080d69969552b08e7c0b0c42d44e3cd8cd2027a94ea9e5c7ed37de22d",
-    "time.webp": "87256b8528557e89abb7c2514d2a1e63426fa07ed7d3af7d293d5300915551ab",
-    "geometry.webp": "00bcfc54e4f527aec0572eaf3cc65522fc0593ec5cf0e2e3f1ca8b6e724bcb69",
-    "mesh.webp": "4da25667177994dfb4aec79d9c337d48fc69bb940381daf63573bfa17a36a5b4"
+    "thumbnail.webp": "47bab2073dff71ff9445cc4580db0e9299485612c9ba987fc59b8f532158092b",
+    "time.webp": "fc5b9023262564820ebf7fe47a6a764d9c8331e04af941713671200c95cba894",
+    "geometry.webp": "14c00fec1c1408b4cbc942dc2a33761b169ed512f7fd31a06a7cdeb8a2795388",
+    "mesh.webp": "537b3d43566ed0d3e2767544d8ea428643735ee777d34bd183d671903f5caac5"
   }
 }

@@ -111,10 +111,6 @@ body .studio-inspector .result-inspector>header {display:block;height:auto;flex:
 }
 
 #root .result-inspector .plot-field {display:grid;width:100%;min-width:0;grid-template-columns:minmax(0,1fr);gap:7px;margin:0 0 14px;font-weight:600}
-.field-heading {display:flex;align-items:center;justify-content:space-between;gap:12px}
-#root .field-heading .field-search {flex:1;flex-wrap:nowrap;margin:0;font-weight:400}
-#root .field-heading .field-search input {width:100%;font-size:11px;padding:5px 7px}
-.field-heading small {font-size:11px;color:var(--mute)}
 #root .result-inspector .plot-field select {max-width:100%;width:100%;min-width:0;height:36px;font-size:13px;font-weight:500;overflow:hidden;text-overflow:ellipsis}
 .chart-grip {height:10px;display:grid;place-items:center;cursor:ns-resize;touch-action:none}
 .chart-grip::before {content:"";width:48px;height:3px;border-radius:4px;background:var(--line)}
@@ -128,7 +124,7 @@ body .studio-inspector .result-inspector>header {display:block;height:auto;flex:
 .probe-shelf input,.probe-shelf button:first-child {flex:1;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .probe-shelf button[aria-pressed=true] {border-color:var(--blue);color:var(--blue)}
 
-#root .result-overview .field-summary {margin:0 0 14px;padding:0 0 12px;border-bottom:1px solid var(--line)}
+#root .studio-inspector .result-overview .field-summary {margin:0 0 14px;padding:11px}
 #root .result-overview .field-summary strong {font-size:14px;overflow-wrap:anywhere}
 #root .field-summary .domain-range {display:grid;grid-template-columns:1fr;gap:7px;margin:10px 0 0;padding:0}
 #root .field-summary .domain-range > div {display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:0}
@@ -211,7 +207,7 @@ body .studio-inspector .result-inspector>header {display:block;height:auto;flex:
 .compare-summary,.metric-changes {display:grid;min-width:0;gap:12px;margin:0 0 12px}
 .compare-summary>strong,.metric-changes>strong,.result-files strong {font-weight:600;font-size:14px;overflow-wrap:anywhere}
 .compare-pair {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
-.compare-pair span {background:var(--area);border:1px solid var(--line);border-radius:7px;display:grid;gap:5px;padding:10px;color:var(--mute)}
+.compare-pair span {display:grid;gap:5px;padding:10px;color:var(--mute)}
 .compare-pair b {color:var(--ink);font-weight:600;font-size:14px}
 .compare-pair span:first-child b {color:var(--blue)}
 #root .result-inspector .compare-summary p {font:inherit;line-height:1.55;color:var(--mute);margin:0}
@@ -435,7 +431,9 @@ body .studio-inspector .result-inspector>header {display:block;height:auto;flex:
 @container plot (max-width:284px) {
   .result-inspector .result-display .view-choices[role=group] {grid-template-columns:repeat(2,minmax(0,1fr))}
 }
-#root .plot-inspector #plot-settings details.plot-colors {padding:0 11px;background:var(--area);border:1px solid var(--line);border-radius:8px}
+#root .plot-inspector #plot-settings details:is(.plot-colors,.stream-settings) {padding:0 11px;margin-bottom:10px}
+#root .plot-inspector #plot-settings .stream-settings>summary small {margin-left:auto;color:var(--mute);font-weight:400}
+#root .plot-inspector #plot-settings .stream-settings>summary::after {margin-left:0}
 #root .plot-inspector #plot-settings .plot-colors>summary {display:flex;position:relative;padding:11px 0}
 #root .plot-inspector #plot-settings .plot-colors>summary::after {position:absolute;right:2px;top:14px}
 .plot-colors + .map-layers {margin-top:10px}
@@ -450,5 +448,12 @@ body .studio-inspector .result-inspector>header {display:block;height:auto;flex:
 #root .plot-inspector .plot-shortcuts button {display:flex;align-items:center;justify-content:center;gap:4px;flex:1;padding:6px 2px;font-size:11px}
 #root .plot-inspector .plot-shortcuts button[aria-pressed=true] {background:var(--tint);color:var(--accent);border-color:var(--accent)}
 #root .plot-inspector .wave-controls {display:grid;gap:7px;margin:0;padding:0}
-#root .plot-inspector .wave-quantity {display:grid;grid-template-columns:2fr 3fr;gap:6px;align-items:center}
-#root .plot-inspector label.wave-quantity select {min-width:0;max-width:100%;width:100%}
+
+#root .result-inspector .result-readout {padding:8px 11px;margin:0 0 10px}
+#root .result-inspector .result-readout:empty {display:none}
+#root .result-inspector .result-readout .pinnable {padding:7px 0;grid-template-columns:minmax(0,1fr) auto 18px}
+#root .result-inspector .result-readout .pinnable + .pinnable {border-top:1px solid var(--line)}
+#root .result-inspector .result-readout .pinnable b {white-space:normal;overflow-wrap:anywhere;text-align:right}
+#root .result-inspector .wave-peak {display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12px;font-variant-numeric:tabular-nums}
+#root .studio-inspector .result-measure details.inspector-card[data-tone=measurement] {--inset:0px;padding-inline:0}
+#root .studio-inspector .result-measure .measurement-values {margin-bottom:0}

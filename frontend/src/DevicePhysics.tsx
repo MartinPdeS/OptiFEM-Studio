@@ -309,10 +309,10 @@ export function DevicePhysics({ p, edit }: Editor) {
             })
           }
         />
-        {domain?.engineeringScale && s.freestanding && <Choice label="Loading"
+        {domain?.embeddedBody && s.freestanding && <Choice label="Loading"
           choices={{traction:"Wing traction",air:"Airflow"}} value={s.airspeed === undefined ? "traction" : "air"}
           onChange={value=>edit(d=>{
-            if (value === "air") d.solid!.airspeed = d.fluid?.speed ?? .01;
+            if (value === "air") d.solid!.airspeed = d.fluid?.speed ?? .01 * 12000 / d.size[0];
             else delete d.solid!.airspeed;
           })}/>}
         {s.airspeed !== undefined ? <>

@@ -123,19 +123,21 @@ with sync_playwright() as pw:
                         if assembly.is_visible():
                             assembly.check()
                         if motion == "redistribution":
-                            page.locator(".wave-controls").get_by_role("button", name="Scattering", exact=True).click()
+                            page.locator("[data-wave-quantity] .field-picker-trigger").click()
+                            page.locator(".field-picker").get_by_role("button", name="Scattering", exact=True).click()
+                            page.keyboard.press("Escape")
                             width = plot["plots"][plot["default"]].get("line_width", 100)
                             page.get_by_label("Line width", exact=True).fill(str(width))
                             page.locator(".wave-key .flux-label").wait_for()
                             page.locator(".wave-plot").evaluate("plot => plot.requestFullscreen()")
                         elif motion == "wavefield":
                             if item["model"]["physics"] == "scattering":
-                                if (page.get_by_label("Field source", exact=True).input_value() != "scattered" or
-                                        page.get_by_label("Optical quantity", exact=True).input_value() != "Propagation"):
+                                if (page.locator("[data-wave-source]").get_attribute("data-wave-source") != "scattered" or
+                                        page.locator("[data-wave-quantity]").get_attribute("data-wave-quantity") != "Propagation"):
                                     raise ValueError("Expected scattered wave propagation")
                                 page.locator("[data-grid-quality]").filter(has_text=re.compile("interpolation|CPU fallback")).wait_for()
                             else:
-                                if page.get_by_label("Optical quantity", exact=True).input_value() != "Propagation":
+                                if page.locator("[data-wave-quantity]").get_attribute("data-wave-quantity") != "Propagation":
                                     raise ValueError("Expected total wave propagation")
                             page.get_by_label("3D wavefield", exact=True).wait_for()
                         elif motion == "timeline" and plot["plots"][plot["default"]].get("display") == "Deformation":

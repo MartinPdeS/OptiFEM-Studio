@@ -32,7 +32,8 @@ export function FlowScene({
   probes: Vec[];
 }) {
   const [fitted,setFitted]=useState(false);
-  const bike=useMotorBike(!!figure.obstacle && !fitted);
+  const showBike = figure.reference === "motorBike" && !!figure.obstacle && !!figure.contextShell;
+  const bike = useMotorBike(showBike && !fitted);
   const panel = useRef<HTMLDivElement>(null);
   const renderer = useRef<T.WebGLRenderer | null>(null);
   const playback = useRef(progress);
@@ -72,7 +73,7 @@ export function FlowScene({
       const key=new T.DirectionalLight(0xffffff,2.1);
       key.position.set(-2,-3,5);
       scene.add(key);
-      if (bike.geometry) scene.add(referenceBody(bike.geometry));
+      if (bike.geometry) scene.add(referenceBody(bike.geometry, size[0]));
       else {
         const surface=new T.BufferGeometry();
         surface.setAttribute("position",new T.Float32BufferAttribute(figure.contextShell.points.flat(),3));
@@ -247,10 +248,10 @@ export function FlowScene({
   return (
     <div
       ref={panel}
-      className="flow-scene" data-transport={visual.style} data-reference={figure.obstacle ? (bike.geometry?"ready":bike.failed?"failed":"mesh"):undefined} data-lines={figure.trajectories.length}
+      className="flow-scene" data-transport={visual.style} data-reference={showBike ? (bike.geometry?"ready":bike.failed?"failed":"mesh"):undefined} data-lines={figure.trajectories.length}
       data-help={options.seeding?.source==="plane"?"Shift-drag vertically to move the seed plane.":figure.trajectories[0]?.seconds?"Positive tracers drift from the selected seeds. Playback shares a common time scale and loops.":"Drag to orbit. Moving markers show direction only."}
     >
-      {figure.obstacle && figure.contextShell && <button className="bike-surface" aria-label="Show solver boundary" aria-pressed={fitted}
+      {showBike && <button className="bike-surface" aria-label="Show solver boundary" aria-pressed={fitted}
         title="Switch between the original reference and the simplified no-slip boundary used for this solve"
         onClick={()=>setFitted(!fitted)} disabled={bike.failed}>
         {bike.geometry?"Reference geometry ⇄":bike.failed?"Flow boundary · reference unavailable":"Flow boundary ⇄"}

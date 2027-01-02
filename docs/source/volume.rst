@@ -833,10 +833,17 @@ scattered and total amplitudes, or select the real component projected
 onto the incident polarization to see wavefronts. The incident amplitude
 is spatially constant.
 
-**Far field** plots the differential scattering cross section on a linear
-radial scale in the incident E and H planes. For elliptical polarization the cuts follow the reference
+Choose **Results → Plot → Far field** when the solution contains angular
+scattering samples. Rotate the pattern in the viewport and hover to read
+the nearest projected sample. Cyan marks the incident direction.
+**Radius mapping** switches between the differential scattering cross
+section and its square root. The colors always show the differential
+cross section. The two polar caps use interpolation for display only.
+
+The inspector shows linear radial cuts in the incident E and H planes. For elliptical polarization the cuts follow the reference
 polarization and its perpendicular. Zero scattering angle is forward.
-The angular CSV contains the three Cartesian components of the observation
+With **Far field** active, open **Export** to save the pattern as a PNG or
+the angular samples as a CSV. The CSV contains the three Cartesian components of the observation
 unit vector, differential area in µm²/sr and quadrature weight in sr.
 Sum the products of the last two columns to recover scattering in µm².
 The near-to-far calculation integrates the induced polarization currents
@@ -1818,7 +1825,8 @@ the curves.
   copper loss alone. The model
   does not solve the magnetic field.
 * **Offshore wind turbine · scale rotor.** The three twisted blades
-  span a 1.2 m test rotor. The `wind study <http://127.0.0.1:8050/?study=windwheel-sweep>`__
+  span an estimated 240 m, following the diameter of the
+  `IEA reference rotor <https://www.nrel.gov/docs/fy24osti/89709.pdf#page=27>`_. The `wind study <http://127.0.0.1:8050/?study=windwheel-sweep>`__
   holds the tip speed ratio and force coefficients fixed. Power grows
   with the cube of wind speed and thrust with its square. Feathering
   changes the load coefficients while the mesh keeps its original
@@ -1875,7 +1883,7 @@ and carry no experimental calibration.
   viscous damper. The pressure at one metre assumes a compact baffled
   piston with effective radius 40% of the diameter. Use this estimate
   only when the wavelength greatly exceeds the radiator size.
-* **Taipei-inspired tuned mass tower.** The 1.2 m tabletop model uses
+* **Taipei-inspired tuned mass tower.** The nominal 480 m tower uses
   two coupled masses under harmonic base acceleration. The elastic roof
   compliance sets the primary stiffness. Compare roof motion with the
   bare tower at the same frequency. Set **Damper mass ratio** to zero

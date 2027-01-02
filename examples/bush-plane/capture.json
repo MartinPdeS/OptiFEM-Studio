@@ -1,11 +1,11 @@
 {
-  "inputs": "328b8414243ebeb76ba96fef781d182933e1c176d9b4174e6953c4778a2073f2",
+  "inputs": "c2127c3340c5d5c46975ad0a0a755ccc12f59c34febe5637f29adbf12eccb4ca",
   "thumbnail_colorbar": false,
   "motion": "timeline",
   "images": {
-    "thumbnail.webp": "89b499aa6aab638351ba52fff10eb9c6724c7f32537ebd2715db7740ff445ce7",
-    "time.webp": "066c793391530cb3d7996b7bde3d47ce1d7644a57d0fda1e9bead3d3a010b5ba",
-    "geometry.webp": "86f9b009e18a124eeed88c298f74f3fd9750f63f3a631db85d5399a06953fbb2",
-    "mesh.webp": "72c7aab9bdb18332478e56c713c8625ee2add1f39c6cc65f6bd7d1f9f3762de4"
+    "thumbnail.webp": "3d4db58c948842ccf2e1ea06e48b19ef7657657e94a3ad739a2110e1f4b76d61",
+    "time.webp": "19759749e2a2456af5c33f5c3edd2f7c5f259f5542dfc5a89a077f69339a0e68",
+    "geometry.webp": "c5452ad80ea82c578fb6c9596337a3e1ba9e1feeaed81422a81a25079cccec3c",
+    "mesh.webp": "67fbbe4ae5af0ec92c2249e170e2a196dffebde72800a80f067008820694b917"
   }
 }
