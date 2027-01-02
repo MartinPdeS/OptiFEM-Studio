@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.50.0] - 2027-01-02
+
 - Update gallery dimensions, meshes and previews. Identify nominal engineering estimates and document the full-scale aircraft and tower examples.
 - Select fields consistently across Results and Wavefield, plot far-field patterns directly and manage streamlines in one place.
 - Group model summaries, solver resources and measurements in matching inspector cards. Keep governing equations in Physics.
@@ -625,7 +627,8 @@
 - Extract the browser workspace and local server from OptiFEM v0.12.0.
 - Add an independent launcher, application wheel and end-to-end checks.
 
-[Unreleased]: https://github.com/MartinPdeS/OptiFEM-Studio/compare/v0.49.1...HEAD
+[Unreleased]: https://github.com/MartinPdeS/OptiFEM-Studio/compare/v0.50.0...HEAD
+[0.50.0]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.50.0
 [0.49.1]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.49.1
 [0.49.0]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.49.0
 [0.48.1]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.48.1
