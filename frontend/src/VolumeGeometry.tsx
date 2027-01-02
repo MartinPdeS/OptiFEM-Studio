@@ -218,8 +218,8 @@ export function VolumeGeometry({ state }: { state: Props }) {
                     parameters: p.parameters ?? "",
                     set: source => edit(d => bindDimension(d, selected, "size", i, source)),
                   }}
-                  max={p.hardware ? referenceDimensions[p.hardware].size[i]*(machineModel(p.analysis)?Math.min(4,1372000/Math.max(...referenceDimensions[p.hardware].size)):4) : 10000}
-                  min={p.hardware ? referenceDimensions[p.hardware].size[i]/4 : 0.001}
+                  max={p.hardware ? referenceDimensions[p.hardware].size[i]*(p.physics === "scattering" ? 1 : domain?.engineeringScale ?? 1)*(machineModel(p.analysis)?Math.min(4,1372000/Math.max(...referenceDimensions[p.hardware].size)):4) : 10000}
+                  min={p.hardware ? referenceDimensions[p.hardware].size[i]*(p.physics === "scattering" ? 1 : domain?.engineeringScale ?? 1)/4 : 0.001}
                   onChange={(v) =>
                     edit((d) => {
                       const size = (d.items[selected] ?? d).size;

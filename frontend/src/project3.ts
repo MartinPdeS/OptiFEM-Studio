@@ -225,7 +225,7 @@ export function validate(p: Volume, r?: VolumeResult | null) {
   if (p.structural && (!(p.structural.young>=1e-6 && p.structural.young<=1e5) ||
       !(p.structural.poisson>=-0.99 && p.structural.poisson<=0.499) || Math.abs(p.structural.expansion)>1e4))
     issues.push({mode:"Physics",message:"Check elastic properties. Use a positive modulus and a Poisson ratio from −0.99 to 0.499."});
-  const original = p.hardware && referenceDimensions[p.hardware].size;
+  const original = p.hardware && referenceDimensions[p.hardware].size.map(x => x * (p.physics === "scattering" ? 1 : fittedDomain(p)?.engineeringScale ?? 1));
   if (original && p.size.some((v,i)=>v < original[i]/4 || v > 4*original[i]))
     issues.push({mode:"Geometry",message:"Keep each fitted dimension within 25–400% of the original.", item:-1});
   if (p.size.some((v) => v < 0.001 || v > (p.hardware ? 1372000 : 10000)))

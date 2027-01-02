@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+- Switch the NASA aircraft between optical scattering and an enlarged lab replica for airflow, heat transfer, structural loads and vibration modes. Transfer steady air pressure and shear to the airframe for one-way deformation with OptiFEM 0.39.9.
+- Show the airframe in Surface, Physics and Deformation views and keep the mesh overlay aligned with the displaced aircraft.
+
 ## [0.49.0] - 2027-01-02
 
 - Use a conforming aircraft mesh derived from NASA CRM geometry. Inspect the aircraft separately from the surrounding air and switch between five mesh densities.

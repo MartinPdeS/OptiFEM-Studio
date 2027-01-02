@@ -701,8 +701,11 @@ assert.equal(companionVector([{name:"Current density"},{name:"Heat flux"}],"Temp
      assert.equal(volumeFigure(preview,joined,view,field,2,.5,.5,false,-1,{ghost:false},[]).contextShell,undefined);
    }
  }
- for (const physics of ["scattering", "solid"]) {
-   const pillar = {...preview,physics,items:[{op:"layer",kind:"box"}]};
+ for (const pillar of [
+   {...preview,physics:"scattering",fittedRegions:[{name:"Airframe"}]},
+   {...preview,physics:"scattering",items:[{op:"layer",kind:"box"}]},
+   {...preview,physics:"solid",items:[{op:"layer",kind:"box"}]},
+ ]) {
    const displaced = volumeFigure(pillar,inclusion,"Deformation",field,2,.5,.5,false,-1,{overlay:true},[]);
    const skin = displaced.data.find(layer=>layer.type==="surface");
    const {layer, endpoints} = displaced.deformationMesh;

@@ -73,12 +73,24 @@ def fitted_mesh(*, extent, size, grid, spacing, mode, layers, order, solids, pro
         if not spec or mode not in spec.get("studies", [spec["physics"]]) or solids:
             raise ValueError("Use the supplied hardware physics and topology.")
         stretch = np.asarray(size) / spec["size"]
-        if np.any((stretch < 0.25) | (stretch > 4)):
+        scale = spec.get("engineeringScale", 1) if mode != "scattering" else 1
+        if np.any((stretch < 0.25 * scale) | (stretch > 4 * scale)):
             raise ValueError("Keep each hardware dimension between 25% and 400% of its original size.")
-        if any(project.get(key) for key in ("wallLayers", "featureSizing", "bisections", "topology", "equations", "windTunnel", "complianceLoad")):
+        if any(
+            project.get(key)
+            for key in (
+                "wallLayers",
+                "featureSizing",
+                "bisections",
+                "topology",
+                "equations",
+                "windTunnel",
+                "complianceLoad",
+            )
+        ):
             raise ValueError("This hardware uses fitted surfaces and fixed boundary assignments.")
         contacts = project.get("contacts", {})
-        if "studies" in spec and mode != "solid":
+        if "studies" in spec and mode in ("heat", "current", "static", "joule"):
             faces = spec["faces"]
             if project.get("analysis") or project.get("ac"):
                 raise ValueError("Remove mechanical drives and AC excitation for fitted transport studies.")
@@ -89,7 +101,12 @@ def fitted_mesh(*, extent, size, grid, spacing, mode, layers, order, solids, pro
                 raise ValueError("Choose different fitted surfaces for terminal and ground.")
             if mode in ("heat", "joule"):
                 restraint = project.get("structural") or {}
-                if not isinstance(restraint, dict) or project.get("sink") not in faces or restraint.get("clamp", faces[0]) not in faces or "pressure" in restraint:
+                if (
+                    not isinstance(restraint, dict)
+                    or project.get("sink") not in faces
+                    or restraint.get("clamp", faces[0]) not in faces
+                    or "pressure" in restraint
+                ):
                     raise ValueError("Choose fitted surfaces for the heat sink and restraint.")
         elif contacts:
             raise ValueError("This hardware uses fixed boundary assignments.")
@@ -97,22 +114,43 @@ def fitted_mesh(*, extent, size, grid, spacing, mode, layers, order, solids, pro
         if level not in (8, 10, 13, 17, 22) or not np.all(grid == level):
             raise ValueError("Select a supplied hardware mesh from Coarse through Ultra Fine.")
         control = project.get("solid", {})
-        if mode == "solid" and len(spec["faces"]) == 2 and (control.get("clamp") != "y_min" or control.get("face") != "z_min" or control.get("order", 1) != 1 or control.get("stop")):
+        if (
+            mode == "solid"
+            and len(spec["faces"]) == 2
+            and (
+                control.get("clamp") != "y_min"
+                or control.get("face") != "z_min"
+                or control.get("order", 1) != 1
+                or control.get("stop")
+            )
+        ):
             raise ValueError("Use the supplied support and load patches with linear tetrahedra.")
-        if design == "violin" and (control.get("clamp") != "x_min" or project.get("analysis", {}).get("kind") != "modes"):
+        if design == "violin" and (
+            control.get("clamp") != "x_min" or project.get("analysis", {}).get("kind") != "modes"
+        ):
             raise ValueError("The violin plate requires clamped neck vibration modes.")
-        if mode == "heat" and spec["faces"] == ["y_min"] and (project.get("sink") != "y_min" or project.get("structural", {}).get("clamp") != "y_min"):
+        if (
+            mode == "heat"
+            and spec["faces"] == ["y_min"]
+            and (project.get("sink") != "y_min" or project.get("structural", {}).get("clamp") != "y_min")
+        ):
             raise ValueError("Use the supplied mount for cooling and restraint.")
         if design == "rover" and (project.get("sink") != "x_min" or project.get("electrodes") != "x"):
             raise ValueError("Use the two cut ends and the left thermal anchor.")
         path = Path(__file__).with_name("assets") / f"{design}-{level}.npz"
         with np.load(path, allow_pickle=False) as data:
-            if len(data["cells"]) > budget:
-                raise ValueError(f"Hardware mesh needs {len(data['cells']):,} tetrahedra. Current limit is {budget:,}. Choose a coarser resolution or free memory.")
             if "turbofan" in project:
-                if design != "fanjet" or project.get("structural", {}).get("clamp") != "z_max" or project["bg"].get("q"):
+                if (
+                    design != "fanjet"
+                    or project.get("structural", {}).get("clamp") != "z_max"
+                    or project["bg"].get("q")
+                ):
                     raise ValueError("Use the cooled shaft restraint and surface heating alone for the turbofan.")
-            if "heated" in data and (project.get("sink") != "z_max" or (project.get("structural") and "turbofan" not in project) or project.get("transient")):
+            if "heated" in data and (
+                project.get("sink") != "z_max"
+                or (project.get("structural") and "turbofan" not in project)
+                or project.get("transient")
+            ):
                 raise ValueError("Use steady conduction with the supplied cooling patches.")
             points = data["points"] * stretch
             cells = data["cells"]
@@ -130,11 +168,41 @@ def fitted_mesh(*, extent, size, grid, spacing, mode, layers, order, solids, pro
                     inside = np.all(abs(points[cells].mean(axis=1)) < boundary, axis=1)
                     used, indices = np.unique(cells[inside], return_inverse=True)
                     points, cells, regions = points[used], indices.reshape(-1, 4), regions[inside]
+            elif "engineeringScale" in spec:
+                # The two subdomains share the exact same triangulated interface.
+                body = regions >= 0
+                inside = np.all(abs(points[cells].mean(axis=1)) < size * 0.5e-6, axis=1)
+                selected = (inside & ~body) if mode == "fluid" else body
+                used, indices = np.unique(cells[selected], return_inverse=True)
+                points, cells, regions = points[used], indices.reshape(-1, 4), regions[selected]
+            if len(cells) > budget:
+                raise ValueError(
+                    f"Hardware mesh needs {len(cells):,} tetrahedra. Current limit is {budget:,}. Choose a coarser resolution or free memory."
+                )
             mesh = HardwareSpace(
-                design=design, stretch=stretch, points=points, cells=cells,
+                design=design,
+                stretch=stretch,
+                points=points,
+                cells=cells,
                 patches={key[6:]: data[key] for key in data.files if key.startswith("patch_")},
-                heated=data.get("heated"), cooled=data.get("cooled"), regions=regions,
+                heated=data.get("heated"),
+                cooled=data.get("cooled"),
+                regions=regions,
             )
+        if "engineeringScale" in spec and mode != "scattering":
+            mesh.source_nodes = used
+            if mode == "fluid":
+                # Exclude every tunnel wall, including the inlet and outlet.
+                interior = np.all(abs(mesh.points) < size * 0.5e-6 * (1 - 1e-8), axis=1)
+                mesh.object_facets = np.flatnonzero(interior[mesh.boundary_facets].all(axis=1))
+        if design == "crm":
+            if mode in ("scattering", "fluid"):
+                mesh.patch_names = []
+            else:
+                # Mount below the wing root and load both outboard wings.
+                x, y, z = (mesh.points[mesh.boundary_facets].mean(axis=1) * 1e6 / stretch).T
+                mesh.patches["y_min"] = (abs(x) < 0.06) & (abs(y) < 0.018) & (z < 0)
+                mesh.patches["z_min"] = (abs(y) > 0.12) & (x < 0.24)
         kind = project.get("analysis", {}).get("kind")
         if kind == "rotation" and not spec.get("shaft"):
             raise ValueError("Use a fitted solid with a shaft support for centrifugal loads.")

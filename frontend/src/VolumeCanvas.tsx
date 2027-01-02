@@ -193,6 +193,7 @@ export function VolumeCanvas({ state }: { state: Props }) {
       }}
       data-help={
         areaTool?"Drag diagonally across the 3D slice to measure a region.":measuring?"Pick two points for distance, then a third for angle and area. Escape ends measurement.":
+        mode==="Physics"&&scattering?"Orange shows the incoming wave direction. Cyan shows polarization. Select the incident wave to edit the excitation.":
         mode==="Physics"&&p.hardware&&p.physics==="solid"?"Blue marks supports. Hover a label to reveal its faces through the solid.":
         mode==="Physics"&&p.hardware?"Labels mark the boundary conditions on the fitted mesh. Drag to rotate.":
         mode==="Physics"&&p.physics==="fluid"&&p.fluid?.buoyancy?"Orange marks the hot wall. Cyan marks the cold wall.":
@@ -361,7 +362,7 @@ export function VolumeCanvas({ state }: { state: Props }) {
             camera: !!webgl,
             choices: [
               ["Full mesh", "Inspect the complete tetrahedral mesh."],
-              ...(p.windTunnel ? [["Object", "Inspect the motorcycle wall triangles."]] : defaultMeshView(p) === "Solids" ? [["Solids", "Show only the meshed solids."]] : []),
+              ...(defaultMeshView(p) === "Object" ? [["Object", "Inspect the object wall triangles."]] : defaultMeshView(p) === "Solids" ? [["Solids", "Show only the meshed solids."]] : []),
               ["Section", "Inspect the mesh on a movable section plane."],
             ].map(([label, help]) => ({label, help, active: meshView === label, run: () => setMeshView(label)})),
           } : undefined} focus={key=>rig.focus(key)}
@@ -373,7 +374,7 @@ export function VolumeCanvas({ state }: { state: Props }) {
             help:"Orbit and export shaded geometry without handles, edges or axes. Switch off to edit.",
             run:()=>{measure(false);present(!presentation)}} : undefined}
         >
-          {mode==="Materials" && p.fittedRegions && <>
+          {mode==="Materials" && p.physics!=="fluid" && p.fittedRegions && <>
             <button type="button" aria-label="Material mesh edges" aria-pressed={materialMesh}
               data-help="Show triangle edges on the fitted material surfaces." onClick={()=>showMaterialMesh(!materialMesh)}><TriangleDashed/></button>
             <button type="button" aria-label="Isolate selected region" aria-pressed={isolated}

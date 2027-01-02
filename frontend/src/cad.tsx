@@ -218,13 +218,16 @@ export function Cad(props: Props) {
         occlusion.render(renderer, occlusion.ssaoRenderTarget, occlusion.blurRenderTarget, 0, false);
       }
     };
+    // The fitted camera frames the part closely. Leave space for the source
+    // plane and polarization vector without changing the saved model pose.
+    const fittedExcitation = mode === "Physics" && p.hardware && (p.physics === "scattering" || p.physics === "fluid");
     const resize = new ResizeObserver(() => {
       const w = root.clientWidth,
         h = root.clientHeight;
       if (!w || !h) return;
       const ratio = displayRatio(root);
       if (renderer.getPixelRatio() !== ratio) renderer.setPixelRatio(ratio);
-      frameVolume(root,cam,size);
+      frameVolume(root,cam,size,fittedExcitation ? 1.8 : 1);
       renderer.setSize(w, h);
       draw();
     });
@@ -297,16 +300,16 @@ export function Cad(props: Props) {
     if(gas?.vaneAngle!==undefined && (mode==="Geometry" || mode==="Physics")) scene.add(new Stator(p.size,gas.vaneAngle));
     if (p.hardware) {
       const cooling = coolingModel(p.hardware);
-      const key = [p.hardware, ...p.size, ...p.grid, p.fittedRegions?.length].join("/");
+      const key = [p.hardware, p.physics, ...p.size, ...p.grid, p.fittedRegions?.length].join("/");
       if (fittedSkin.current?.key !== key) fittedSkin.current = null;
-      if (mode === "Materials" && p.fittedRegions && r && !fittedSkin.current) {
+      if (mode === "Materials" && p.physics !== "fluid" && p.fittedRegions && r && !fittedSkin.current) {
         fittedSkin.current = {
           key, positions: new Float32Array(r.points.flat()),
           indices: p.fittedRegions.map((_, i) => exterior(r, i + 1).flat()),
         };
       }
       const skin = fittedSkin.current;
-      if (mode === "Materials" && p.fittedRegions && skin) {
+      if (mode === "Materials" && p.physics !== "fluid" && p.fittedRegions && skin) {
         const positions = new T.BufferAttribute(skin.positions, 3);
         for (const [index, region] of p.fittedRegions.entries()) {
           const active = index === (selected < 0 ? 0 : selected);
@@ -340,7 +343,9 @@ export function Cad(props: Props) {
         root.dataset.regions = String(objects.length);
         root.dataset.materialMesh = String(!!props.materialMesh);
         root.dataset.reference = "ready";
-      } else if (physics && r) {
+      } else if (physics && r && !fittedExcitation) {
+        // The exterior of a scattering mesh is air. Those models use the
+        // reference CAD below and the free-space excitation controls.
         const geometry = new T.BufferGeometry();
         geometry.setAttribute("position", new T.Float32BufferAttribute(r.points.flat(), 3));
         geometry.setIndex(meshFaces(r,()=>1).flatMap(face=>face.slice(0,3)));
@@ -364,7 +369,7 @@ export function Cad(props: Props) {
         };
         const transport = "studies" in referenceDimensions[p.hardware] && p.physics !== "solid";
         for (const [face, facets] of Object.entries(r.hardwarePatches ?? {})) {
-          if (!facets.length || (p.analysis?.kind==="rotation" && face===p.solid?.face)) continue;
+          if (!facets.length || (p.physics==="solid" && (p.analysis?.kind==="rotation" || p.analysis?.kind==="modes" || p.solid?.airspeed!==undefined) && face===p.solid?.face)) continue;
           const assigned = contacts(p).filter(k=>boundary(p,k)===face);
           const fixed = p.structural?.clamp === face;
           if (transport && !assigned.length && !fixed) continue;
@@ -897,7 +902,7 @@ export function Cad(props: Props) {
     const fluid = p.physics==="fluid" && !p.analysis ? p.fluid : undefined;
     const solid = p.physics==="solid" ? p.solid : undefined;
     const ports = p.physics==="wave" && p.guidedMode ? p.portFaces ?? ["z_min","z_max"] : undefined;
-    if (!p.hardware && !p.equations && p.analysis?.kind !== "piezo" && (physics || (mode==="Study" && (fluid || solid || ports)))) {
+    if ((!p.hardware || fittedExcitation) && !p.equations && p.analysis?.kind !== "piezo" && (physics || (mode==="Study" && (fluid || solid || ports)))) {
       if (p.physics === "scattering") {
         const [a, e, t] = (p.angles ?? [0, 0, 0]).map((deg) => (deg * Math.PI) / 180);
         const direction = new T.Vector3(Math.cos(a) * Math.cos(e), Math.sin(a) * Math.cos(e), Math.sin(e));
@@ -915,7 +920,7 @@ export function Cad(props: Props) {
           scene.add(absorber);
           symbol("PML",new T.Vector3(...p.size).multiplyScalar(.5),["PML per side"],absorber.material);
         }
-        vector(new T.ArrowHelper(direction, start, size * 0.28, 0xf5b35e),"Azimuth");
+        vector(new T.ArrowHelper(direction, start, size * (fittedExcitation ? .17 : .28), 0xf5b35e),"Azimuth");
         vector(new T.ArrowHelper(polarization, start, size * 0.22, 0x52d5ef),"Polarization");
       } else if (wave && p.pml) {
         const depth = (p.pml * p.size[2]) / p.grid[2];

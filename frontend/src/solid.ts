@@ -24,7 +24,7 @@ const motorBikeMeshes: {grid: Vec; cells: number}[] = [
 ];
 
 export function defaultMeshView(p: Volume) {
-  if (p.windTunnel) return "Object";
+  if (p.windTunnel || (p.physics === "fluid" && fittedDomain(p)?.engineeringScale)) return "Object";
   if (p.items.length || (p.physics === "scattering" && p.fittedRegions?.length)) return "Solids";
   return "Full mesh";
 }
@@ -33,6 +33,7 @@ export function defaultMeshView(p: Volume) {
 // Inspectors use these capabilities regardless of the project or gallery name.
 export function fittedDomain(p: Volume): {
   studies?: readonly string[];
+  engineeringScale?: number;
   shaft?: boolean;
   assembly?: string;
   blades?: boolean;
@@ -42,13 +43,18 @@ export function fittedDomain(p: Volume): {
 } | undefined {
   if (p.windTunnel) return {title: "Air domain", faces: {}, levels: motorBikeMeshes};
   if (!p.hardware) return;
-  const {title, faces, cells} = hardware[p.hardware];
+  const design = hardware[p.hardware];
+  const {title, faces} = design;
+  const cells = "airCells" in design && p.physics !== "scattering"
+    ? p.physics === "fluid" ? design.airCells : design.bodyCells
+    : design.cells;
   const spec = hardwareSpecs[p.hardware as keyof typeof hardwareSpecs];
   const shaft = !!spec && "shaft" in spec && spec.shaft === true;
   const blades = !!spec && "bladeRoot" in spec;
   const assembly = spec && "assembly" in spec ? spec.assembly : undefined;
   const studies = spec && "studies" in spec ? spec.studies : undefined;
-  return {title, faces, shaft, blades, assembly, studies, levels: [8, 10, 13, 17, 22].map((n, i) => ({grid: [n,n,n], cells: cells[i]}))};
+  const engineeringScale = "engineeringScale" in spec ? spec.engineeringScale : undefined;
+  return {title, faces, shaft, blades, assembly, studies, engineeringScale, levels: [8, 10, 13, 17, 22].map((n, i) => ({grid: [n,n,n], cells: cells[i]}))};
 }
 
 export const transitionDefaults = {midpoint:320,width:10,latent_heat:2e7,hot_ratio:1.5,relaxation_time:50,relaxed_ratio:.9};
@@ -104,7 +110,7 @@ export type Volume = {
   portFaces?: string[];
   portPatches?:Record<string,string>;
   fluid?: {timeTolerance?:number;buoyancy?:{capacity:number;conductivity:number;expansion:number;hot:number;cold:number;tolerance:number};inlet:string; outlet:string|null; model:keyof typeof closures; density:number; speed:number; viscosity:number; scale:number; drag:number; steps:number; duration:number};
-  solid?: {order?:1|2;tangentSolver?:"direct"|"gmres";smooth?:boolean;stability?:boolean;continuation?:"auto"|"load"|"arc";freestanding?:boolean;drive?:{body:string;force:number;gauge?:string[]};acceleration?:number;density?:number;modalDensity?:number;clamp:string; face:string; stop:string|null; gap:number; penalty:number; traction:number; steps:number; young:number; poisson:number; contrast:number};
+  solid?: {order?:1|2;tangentSolver?:"direct"|"gmres";smooth?:boolean;stability?:boolean;continuation?:"auto"|"load"|"arc";freestanding?:boolean;airspeed?:number;drive?:{body:string;force:number;gauge?:string[]};acceleration?:number;density?:number;modalDensity?:number;clamp:string; face:string; stop:string|null; gap:number; penalty:number; traction:number; steps:number; young:number; poisson:number; contrast:number};
   format: 3;
   featureSizing?: boolean;
   wallLayers?: {face:string; first:number; count:number};
@@ -133,6 +139,7 @@ export type Volume = {
   physics: "fluid" | "solid" | "heat" | "static" | "current" | "joule" | "wave" | "scattering";
   angles?: Vec;
   waveSteps?: number;
+  airframeHeating?: number;
   ramPercent?: number;
   maxMinutes?: number;
   compute?: "schwarz" | "auto" | "direct" | "cpu" | "metal" | "cuda";
@@ -270,11 +277,30 @@ export function selectPhysics(model: Volume, kind: PhysicsChoice) {
       delete model.transient;
     }
     if (target !== "joule") delete model.feedback;
-    if (model.physics === "solid") {
+    if (model.physics === "solid" && !domain.engineeringScale) {
       model.sink = model.solid?.clamp ?? "y_min";
       delete model.contacts;
     }
-    if (target === "solid") delete model.contacts;
+    if (domain.engineeringScale) {
+      // Preserve dimension edits when switching between optical and lab replicas.
+      if ((target === "scattering") !== (model.physics === "scattering")) {
+        const factor = target === "scattering" ? 1 / domain.engineeringScale : domain.engineeringScale;
+        model.size = model.size.map(x => x * factor) as Vec;
+      }
+      delete model.waveSteps;
+      delete model.irradiance;
+      delete model.opticalFeedback;
+      delete model.deposition;
+      if (target === "heat" && model.airframeHeating === undefined) {
+        model.airframeHeating = 1e6;
+        model.sink = "y_min";
+      }
+      if (model.physics === "heat") model.airframeHeating = model.bg.q;
+      model.bg.q = target === "heat" ? model.airframeHeating ?? 0 : 0;
+      if (target === "fluid") model.fluid ??= {inlet:"x_min",outlet:"x_max",speed:.01,density:1.225,viscosity:1.81e-5,model:"newtonian",scale:.1,steps:1,duration:0,drag:0};
+      if (target === "solid") model.solid ??= {young:70,poisson:.33,contrast:1,freestanding:true,clamp:"y_min",face:"z_min",traction:.001,stop:null,gap:1,penalty:50,steps:2};
+    }
+    if (target === "solid" || target === "scattering" || target === "fluid") delete model.contacts;
     else if (target !== "heat" && !model.contacts)
       model.contacts = {terminal:"z_min", ground:"y_min"};
   }
@@ -454,6 +480,9 @@ export function parseVolume(input: unknown): Volume {
       ![s.young,s.poisson,s.contrast,s.steps,s.traction,s.gap,s.penalty].every(Number.isFinite) ||
       !Number.isInteger(s.steps) || s.steps<1 || s.steps>100 || s.young<=0 || s.contrast<=0 || s.gap<0 || s.penalty<=0 || s.poisson<-.99 || s.poisson>.49))
     throw Error("Invalid solid settings.");
+  if (s?.airspeed !== undefined && (!fittedDomain(p)?.engineeringScale || !s.freestanding ||
+      !Number.isFinite(s.airspeed) || s.airspeed < 1e-10 || s.airspeed > 1e3))
+    throw Error("Air loading requires a fitted air domain and a positive speed.");
   if (s && ((s.freestanding !== undefined && typeof s.freestanding !== "boolean") ||
       (s.freestanding && (s.stop || s.modalDensity !== undefined)) ||
       (s.drive && (!s.freestanding || typeof s.drive.body !== "string" || !Number.isFinite(s.drive.force) ||

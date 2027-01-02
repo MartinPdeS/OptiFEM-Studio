@@ -10,7 +10,7 @@ import { boxSection, type Crop, locate, section, meshFaces, meshEdges, DisplayFi
 import { palettes, companionVector, automaticPalette, crossing, levels, type Palette } from "./fieldScale";
 import { extremePoint } from "./tetra";
 import { color, geometryColors } from "./model";
-import { Vec, Volume, VolumeResult } from "./solid";
+import { defaultMeshView, Vec, Volume, VolumeResult } from "./solid";
 
 import { curvedSurface, interpolate, roundLayers } from "./surfaces";
 export const views = ["Solids", "Mesh", "Surface", "Slice", "Clip", "Isosurface", "Volume", "Streamlines", "Deformation", "Wavefield"];
@@ -137,7 +137,7 @@ export function volumeFigure(
   const edges: Vec[] = [];
   for (let i = 0; i < 8; i++)
     for (let d = 0; d < 3; d++) if (!(i & (1 << d))) edges.push(corners[i], corners[i | (1 << d)], [NaN, NaN, NaN]);
-  const objectOnly = view === "Mesh" && !!p.windTunnel && options.meshView === "Object";
+  const objectOnly = view === "Mesh" && defaultMeshView(p) === "Object" && options.meshView === "Object";
   if (options.frame && !objectOnly)
     data.push({
       type: "lines",
@@ -183,14 +183,18 @@ export function volumeFigure(
   const layers = p.items.filter((s) => s.op === "layer");
   const tints = view === "Solids" ? geometryColors(p) : undefined;
   const smooth = new Set(round.map((s) => layers.indexOf(s) + 1));
-  const deformObjects = view === "Deformation" && layers.length > 0 && p.structural?.regionExpansion === undefined;
+  // Fitted scatterers label the body directly, without primitive layers.
+  // Keep the nodal indices of its skin instead of deforming the air box.
+  const fittedBody = !!p.fittedRegions?.length && labels?.includes(0);
+  const deformObjects = view === "Deformation" &&
+    (fittedBody || (layers.length > 0 && p.structural?.regionExpansion === undefined));
   const showShell = view === "Wavefield" || (view === "Streamlines" ? options.ghost !== false :
     (view === "Slice" || view === "Isosurface") && options.ghost);
   let contextShell: import("./geometryShell").Shell | undefined;
   // The box and the inner no-slip wall are both exterior faces of the fluid.
   // Reverse the latter so normals point away from the motorcycle.
   let obstacle: number[][] | undefined;
-  if (p.windTunnel) {
+  if (defaultMeshView(p) === "Object") {
     const faces = shells.get(r) ?? meshFaces(r, () => 1);
     shells.set(r,faces);
     obstacle=faces.filter(face=>face.slice(0,3).every(i=>
@@ -200,7 +204,7 @@ export function volumeFigure(
   } else if (deformObjects || (showShell && labels?.length)) {
     let skin = skins.get(r);
     if (!skin) {
-      const triangles = meshFaces(r, (i) => labels[i] || -1);
+      const triangles = meshFaces(r, (i) => labels[i] ? (fittedBody ? 1 : labels[i]) : -1);
       skin = { triangles, exterior: triangles.filter(face => face[5] === undefined) };
       skins.set(r, skin);
     }
@@ -314,7 +318,9 @@ export function volumeFigure(
     const surface = surfaceView && obstacle ? obstacle : topology
       ? topology.solid
       : meshFaces(r, (c) => {
-          if (surfaceView && !layers.length) return 1;
+          // Fitted scatterers have no primitive layers. Exclude the surrounding
+          // air (label zero) while keeping internal material interfaces hidden.
+          if (surfaceView && !layers.length) return fittedBody && labels[c] === 0 ? -1 : 1;
           const label = geometry || surfaceView ? labels[c] : 1;
           return !label || ((view === "Solids" || surfaceView) && smooth.has(label)) ? -1 : label;
         });
@@ -679,7 +685,7 @@ export function volumeFigure(
         for (let k = 0; k < 3; k++) velocity[j][k] += vectors[i][k] * r.volumes[i];
       }),
     );
-    const step = Math.min(...p.size.map((s, i) => s / grid[i])) * (p.windTunnel ? .08 : .35);
+    const step = Math.min(...p.size.map((s, i) => s / grid[i])) * (obstacle ? .08 : .35);
     const paths: Vec[] = [],
       colors: number[] = [];
     const cutoff = Math.max(1e-10,options.seeding?.minimum ?? 0)*peak;

@@ -248,6 +248,7 @@ export function DevicePhysics({ p, edit }: Editor) {
             onChange={enabled => edit(d => {
               const solid = d.solid!;
               solid.freestanding = enabled;
+              if (!enabled) delete solid.airspeed;
               if (enabled) {
                 solid.stop = null;
                 delete solid.modalDensity;
@@ -308,6 +309,18 @@ export function DevicePhysics({ p, edit }: Editor) {
             })
           }
         />
+        {domain?.engineeringScale && s.freestanding && <Choice label="Loading"
+          choices={{traction:"Wing traction",air:"Airflow"}} value={s.airspeed === undefined ? "traction" : "air"}
+          onChange={value=>edit(d=>{
+            if (value === "air") d.solid!.airspeed = d.fluid?.speed ?? .01;
+            else delete d.solid!.airspeed;
+          })}/>}
+        {s.airspeed !== undefined ? <>
+          <NumberBox label="Inlet speed" unit="m/s" min={1e-10} max={1e3} value={s.airspeed}
+            onChange={v=>edit(d=>d.solid!.airspeed=v)}/>
+          <p className="reading">Steady laminar air flows along +X. Pressure and shear load the airframe once. Deflection does not change the flow.</p>
+          <p className="reading">Air · 1.225 kg/m³ · 18.1 µPa·s</p>
+        </> : <>
         <Choice
           label={s.drive || s.acceleration !== undefined ? "Direction" : "Loaded face"}
           value={s.face}
@@ -342,6 +355,7 @@ export function DevicePhysics({ p, edit }: Editor) {
             })
           }
         />}
+        </>}
         {!s.freestanding && !(p.topology || p.complianceLoad) && s.modalDensity === undefined && (
           <>
           <Choice label="Continuation" help="Automatic switches to arc length after a failed load step. Arc length can follow a turning point. Check stability separately." value={s.continuation ?? "auto"}

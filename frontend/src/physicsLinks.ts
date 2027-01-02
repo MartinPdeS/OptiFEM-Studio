@@ -76,6 +76,8 @@ export function physicsLinks(m: Project | Volume) {
   const edges: Transfer<Volume>[] = [];
   const domain = fittedDomain(m);
   const studies = domain?.studies;
+  if (m.physics === "solid" && !m.analysis && m.solid?.airspeed !== undefined)
+    edges.push({from:"Airflow",to:"Elasticity",quantity:"Pressure and shear · Pa",active:true});
   if (isRotating(m.analysis)) edges.push({
     from:"Heat", to:"Elasticity", quantity:"Thermal expansion", active:!!m.thermalLoad,
     help:"Solve steady conduction with the support held at the reference temperature. Thermal strain and rotational forces enter one linear elasticity solve.",

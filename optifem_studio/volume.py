@@ -20,6 +20,27 @@ from .storage import destination
 from .storage import samples as output_samples
 
 
+def _object_load(mesh, flow, viscosity, metrics, inlet):
+    """Report forces on the embedded body, using the inlet as the drag axis."""
+    try:
+        from OptiFEM.field_loads import surface_forces
+    except ImportError as exc:
+        raise ValueError("Update OptiFEM for curved airframe forces and deformation.") from exc
+
+    force = surface_forces(mesh=mesh, flow=flow, viscosity=viscosity, facets=mesh.object_facets)
+    resultant = force.sum(axis=0)
+    if inlet in ("x_min", "x_max"):
+        metrics.extend(
+            [
+                ["Drag (N)", float(resultant[0] if inlet == "x_min" else -resultant[0])],
+                ["Lift (N)", float(resultant[2])],
+            ]
+        )
+    else:
+        metrics.extend([[f"Force {axis} (N)", float(value)] for axis, value in zip("XYZ", resultant)])
+    return force
+
+
 def calculate_volume(*, project, solve, progress=None, cache=None, peak_goal=False):
     """Build a bounded Studio volume and optionally solve it.
 
@@ -241,6 +262,12 @@ def calculate_volume(*, project, solve, progress=None, cache=None, peak_goal=Fal
         if not isinstance(controls, dict) or type(controls.get("freestanding", False)) is not bool:
             raise ValueError("Check the solid analysis settings.")
         freestanding = controls.get("freestanding", False)
+        if (
+            "airspeed" in controls
+            and not analysis
+            and (not freestanding or "drive" in controls or "acceleration" in controls)
+        ):
+            raise ValueError("Use airflow alone with small-strain elasticity.")
         if "drive" in controls or "acceleration" in controls:
             if not freestanding or ("drive" in controls and "acceleration" in controls):
                 raise ValueError("Choose one load type for freestanding parts.")
@@ -273,7 +300,7 @@ def calculate_volume(*, project, solve, progress=None, cache=None, peak_goal=Fal
     physical = np.all(abs(centers) < size / 2, axis=1) if scattering else centers[:, 2] < size[2] / 2
     labels = np.zeros(len(centers), dtype=int)
     media = [project["bg"]]
-    if "fittedRegions" in project:
+    if "fittedRegions" in project and mode != "fluid":
         regions = project["fittedRegions"]
         tags = getattr(mesh, "regions", None)
         if tags is None or not isinstance(regions, list) or len(regions) != int(tags.max()) + 1:
@@ -756,6 +783,8 @@ def calculate_volume(*, project, solve, progress=None, cache=None, peak_goal=Fal
                     )
                 if adaptive is not None:
                     metrics.extend([["Accepted steps", len(defects)], ["Maximum local velocity defect", max(defects)]])
+            if hasattr(mesh, "object_facets"):
+                _object_load(mesh, flow, viscosity, metrics, controls["inlet"] if controls["outlet"] else None)
             magnitude = np.linalg.norm(flow.velocity, axis=1)
             display(
                 name="Speed", unit="m/s", values=magnitude, nodal=True, vectors=flow.velocity[mesh.cells].mean(axis=1)
@@ -845,6 +874,43 @@ def calculate_volume(*, project, solve, progress=None, cache=None, peak_goal=Fal
                         metrics.append(["Jaw closure (nm)", float(closure * 1e9)])
                         if travel:
                             metrics.append(["Travel gain", float(closure / abs(travel))])
+                elif "airspeed" in controls:
+                    if not hasattr(mesh, "source_nodes"):
+                        raise ValueError("Air loading requires a matching exterior flow mesh.")
+                    air, *_ = fitted_mesh(
+                        extent=extent,
+                        size=size,
+                        grid=grid,
+                        spacing=spacing,
+                        mode="fluid",
+                        layers=0,
+                        order=1,
+                        solids=solids,
+                        project=project,
+                        budget=budget,
+                        resources=resources,
+                    )
+                    speed = _number(value=controls["airspeed"], low=1e-10, high=1e3)
+                    viscosity = 1.81e-5
+                    flow, _, _ = flow_volume(
+                        mesh=air,
+                        inlet="x_min",
+                        outlet="x_max",
+                        speed=speed,
+                        density=1.225,
+                        viscosity=viscosity,
+                        progress=progress,
+                    )
+                    forces = _object_load(air, flow, viscosity, metrics, "x_min")
+                    # Coincident nodes retain their original parent mesh IDs.
+                    _, fluid_ids, solid_ids = np.intersect1d(
+                        air.source_nodes, mesh.source_nodes, assume_unique=True, return_indices=True
+                    )
+                    if not np.array_equal(fluid_ids, np.unique(air.boundary_facets[air.object_facets])):
+                        raise ValueError("The flow and structural interface meshes differ.")
+                    load = np.zeros_like(mesh.points)
+                    load[solid_ids] = forces[fluid_ids]
+                    response = solid.solve(nodal_force=load)
                 elif "acceleration" in controls:
                     acceleration = _number(value=controls["acceleration"], low=-1e9, high=1e9)
                     density = _number(value=controls.get("density"), low=1e-9, high=1e7)

@@ -12,7 +12,7 @@ license = "LicenseRef-OptiFEM-Studio-Proprietary"
 license-files = ["LICENSE", "LICENSE-MIT.txt", "LICENSING.md", "frontend/vendor/*/LICENSE"]
 authors = [{name = "Martin Poinsinet de Sivry-Houle"}]
 dependencies = [
-  "OptiFEM>=0.39.7,<0.40",
+  "OptiFEM>=0.39.9,<0.40",
   "numpy>=1.26",
   "scipy>=1.12",
   "psutil>=5.9",

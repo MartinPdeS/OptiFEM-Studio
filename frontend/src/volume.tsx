@@ -663,7 +663,7 @@ export function useVolumeWorkspace({ initial }: { initial?: { model: Volume; sta
     second(-1);
     set(ready);
     if (mode === "Results") workspace("Geometry");
-    if (next.windTunnel !== draft.windTunnel) setMeshView(defaultMeshView(next));
+    if (defaultMeshView(next) !== defaultMeshView(draft)) setMeshView(defaultMeshView(next));
     else if (defaultMeshView(next) === "Full mesh" && meshView === "Solids") setMeshView("Full mesh");
     if (next.items.length !== draft.items.length) {
       hide([]);
@@ -879,7 +879,7 @@ export function useVolumeWorkspace({ initial }: { initial?: { model: Volume; sta
       palette:plot.palette ?? "Auto", shellOpacity:plot.opacity,
       ...(propagation ? {frame:false,resultGrid:false} : {}),
       ...(out.project.hardware ? {frame:false,resultGrid:false} : {}),
-      ...(out.project.windTunnel ? {seeding:{source:"boundary" as const, face:0},frame:false, resultGrid:false} : {}),
+      ...(defaultMeshView(out.project) === "Object" ? {seeding:{source:"boundary" as const, face:0},frame:false, resultGrid:false} : {}),
       wavefield:out.project.physics==="wave" || out.project.physics==="scattering" ? {
         strength:true, optical:waveView ? "Propagation" : "Intensity", cutoff:12, mid:26, opacity:78, ghost:14,
         lineWidth:55, material:true, axis:1,

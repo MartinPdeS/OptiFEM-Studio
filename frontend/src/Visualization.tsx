@@ -229,7 +229,7 @@ export function Visualization({ state }: { state: Props }) {
   );
   const names = data.fields.map((f) => f.name);
   if (velocity) names.push(...velocityNames);
-  const regions = p.fittedRegions ?? state.layers;
+  const regions = p.physics === "fluid" ? state.layers : p.fittedRegions ?? state.layers;
   const signature = JSON.stringify([
     p.physics,
     view,

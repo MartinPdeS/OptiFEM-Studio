@@ -54,7 +54,7 @@ export function VolumePhysics({ state }: { state: Props }) {
                 select: (kind) =>
                   edit((d) => {
                     selectPhysics(d, kind);
-                    if (kind === "scattering" && !d.waveSteps && count > 512)
+                    if (kind === "scattering" && !domain && !d.waveSteps && count > 512)
                       d.waveSteps = d.order === 2 ? 4 : 6.5;
                     if (kind === "wave" && count > 1500) d.grid = [6, 6, 20];
                   }),
@@ -70,6 +70,11 @@ export function VolumePhysics({ state }: { state: Props }) {
                 <span>{row.label}<small>{row.target} · {row.value}</small></span><ChevronRight size={15}/>
               </button>)}</div>
           </InspectorCard>}
+        {domain?.engineeringScale && !boundaries && <p className="reading">
+          {p.physics === "scattering" ? "Optical replica · airframe and surrounding field" :
+            p.physics === "fluid" ? "Lab replica · air around a rigid airframe" : "Lab replica · solid airframe"}
+          {" · nominal length "}{formatQuantity(p.size[0]*2/3*1e-6,"m",3)}
+        </p>}
         {!boundaries && <CouplingGraph model={p} edit={edit}/>}
       </ModelEquations>
     )}

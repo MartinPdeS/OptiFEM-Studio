@@ -58,7 +58,11 @@ export function equationRows(model: Project | Volume) {
     const ac = model.format === 3 && model.ac;
     if (model.format===3 && (model.physics==="fluid" || model.physics==="solid")) {
       if (model.physics==="fluid") rows.push(["fluid",physics.fluid,"∇·u = 0, ρ Du/Dt = −∇p + ∇·(2μₑ S) − αu"]);
-      else if (model.solid?.freestanding) rows.push(["solid","Freestanding elasticity","∇·σ + f = 0, ε = sym ∇u"]);
+      else if (model.solid?.freestanding) {
+        if (model.solid.airspeed !== undefined)
+          rows.push(["fluid","Steady airflow","∇·u = 0, ρ(u·∇)u = −∇p + μΔu"]);
+        rows.push(["solid",model.hardware ? "Small-strain elasticity" : "Freestanding elasticity","∇·σ + f = 0, ε = sym ∇u"]);
+      }
       else rows.push(["solid",physics.solid,"Div P = 0, F = I + ∇u"]);
     }
     if (current) rows.push(ac ? ["current", "AC conduction", "∇·[(σ + ωε tan δ + iωε)∇V] = 0"] : ["current", "DC conduction", "∇·(σ∇V) = 0"]);
