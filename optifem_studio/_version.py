@@ -1,1 +1,1 @@
-__version__ = version = "0.48.1"
+__version__ = version = "0.49.0"

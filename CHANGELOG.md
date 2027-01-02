@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.49.0] - 2027-01-02
+
 - Use a conforming aircraft mesh derived from NASA CRM geometry. Inspect the aircraft separately from the surrounding air and switch between five mesh densities.
 
 - Choose plots from a visual gallery that stays in place above the field selector. Start with settings collapsed and select optical quantities directly in Wavefield.
@@ -614,7 +616,8 @@
 - Extract the browser workspace and local server from OptiFEM v0.12.0.
 - Add an independent launcher, application wheel and end-to-end checks.
 
-[Unreleased]: https://github.com/MartinPdeS/OptiFEM-Studio/compare/v0.48.1...HEAD
+[Unreleased]: https://github.com/MartinPdeS/OptiFEM-Studio/compare/v0.49.0...HEAD
+[0.49.0]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.49.0
 [0.48.1]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.48.1
 [0.48.0]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.48.0
 [0.47.0]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.47.0
