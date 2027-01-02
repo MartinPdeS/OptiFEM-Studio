@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.49.1] - 2027-01-02
+
 - Switch the NASA aircraft between optical scattering and an enlarged lab replica for airflow, heat transfer, structural loads and vibration modes. Transfer steady air pressure and shear to the airframe for one-way deformation with OptiFEM 0.39.9.
 - Show the airframe in Surface, Physics and Deformation views and keep the mesh overlay aligned with the displaced aircraft.
 
@@ -619,7 +621,8 @@
 - Extract the browser workspace and local server from OptiFEM v0.12.0.
 - Add an independent launcher, application wheel and end-to-end checks.
 
-[Unreleased]: https://github.com/MartinPdeS/OptiFEM-Studio/compare/v0.49.0...HEAD
+[Unreleased]: https://github.com/MartinPdeS/OptiFEM-Studio/compare/v0.49.1...HEAD
+[0.49.1]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.49.1
 [0.49.0]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.49.0
 [0.48.1]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.48.1
 [0.48.0]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.48.0
