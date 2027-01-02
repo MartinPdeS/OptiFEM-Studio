@@ -1,3 +1,5 @@
+import { embeddedName, detachObject } from "./fittedObject";
+import { Eye, EyeOff, CircleMinus, CirclePlus, Plane, Bike, Replace } from "lucide-react";
 import studyLimits from "../../optifem_studio/limits.json";
 import { machineModel, analysisDefaults, type AnalysisKind } from "./physicsRegistry";
 import referenceDimensions from "../../optifem_studio/hardware.json";
@@ -12,7 +14,7 @@ import {
 } from "lucide-react";
 import { NumberBox, Choice, Group } from "./controls";
 import { hardware, type Hardware } from "./hardware";
-import { selectPhysics, type Volume, type Vec, Body, cornerProfile, extendEnd, fittedDomain } from "./solid";
+import { selectPhysics, type BodyInstance, type Volume, type Vec, Body, cornerProfile, extendEnd, fittedDomain } from "./solid";
 import type { useVolumeWorkspace } from "./volume";
 
 type Props = ReturnType<typeof useVolumeWorkspace>["VolumeGeometry"];
@@ -27,11 +29,20 @@ export function VolumeGeometry({ state }: { state: Props }) {
   const referenceSize = p.hardware && referenceDimensions[p.hardware].size.map(x => x * (domain?.referenceScale ?? 1));
   const maxStretch = referenceSize && machineModel(p.analysis)
     ? Math.min(4, studyLimits.maxLengthUm / Math.max(...referenceSize)) : 4;
-  const count = draft.items.length + Number(!!domain);
+  const object = embeddedName(draft);
+  const excluded = draft.excludedObject;
+  const name = object ?? (excluded && (excluded.windTunnel ? "Motorcycle" : "Aircraft"));
+  const count = draft.items.length + Number(!!domain && !object);
+  const invisible = state.hidden?.includes(-1);
+  const canRestore = excluded && !domain && !count && draft.physics===excluded.physics &&
+    draft.size.every((v,i)=>v===excluded.size[i]) && !draft.equations && !draft.analysis &&
+    !draft.wallLayers && !draft.featureSizing && !draft.contacts;
+  const instances:BodyInstance[] = draft.bodyInstances ?? excluded?.bodyInstances ?? [{scale:1,angle:0,offset:[0,0,0]}];
+  const ObjectIcon = name==="Motorcycle" ? Bike : Plane;
   return <>
     {mode === "Geometry" && (
       <>
-        <InspectorCard title="Solids" status={count===1 ? "1 body" : count+" bodies"} className="geometry-card">
+        <InspectorCard title={name ? "Objects" : "Solids"} status={object ? (instances.length===1 ? "1 fitted body" : instances.length+" fitted bodies") : count===1 ? "1 body" : count+" bodies"} className="geometry-card">
         <div className="title3">
           <div onPointerDown={(e) => e.stopPropagation()}>
             <button
@@ -41,12 +52,12 @@ export function VolumeGeometry({ state }: { state: Props }) {
             >
               Parameters
             </button>
-            <button disabled={!!domain} title={domain && "The fitted mesh fixes the geometry."} className="add3" aria-expanded={adding} onClick={() => addMenu(!adding)}>
+            {!object && <button disabled={!!domain} title={domain && "The fitted mesh fixes the geometry."} className="add3" aria-expanded={adding} onClick={() => addMenu(!adding)}>
               <Plus />
               Add
               <ChevronDown />
-            </button>
-            {adding && (
+            </button>}
+            {!object && adding && (
               <div className="addlist3">
                 {Object.entries(kinds).map(([k, name], i) => {
                   const Icon = [Box, Cylinder, CircleDot, Triangle][i];
@@ -61,7 +72,7 @@ export function VolumeGeometry({ state }: { state: Props }) {
             )}
           </div>
         </div>
-        {!count && !draft.equations && !draft.analysis && !draft.contacts && !draft.topology && !draft.bindings && !draft.complianceLoad && !draft.deposition &&
+        {!name && !count && !draft.wallObjects && !draft.equations && !draft.analysis && !draft.contacts && !draft.topology && !draft.bindings && !draft.complianceLoad && !draft.deposition &&
           <Choice label="Fitted solid" value="" placeholder="Choose geometry…"
             help="Start a mechanical model from a fitted mesh. This sets the domain, support, material defaults and compatible loads. Edit them in Physics and Materials, or undo to restore the previous domain."
             choices={Object.fromEntries(Object.entries(referenceDimensions)
@@ -90,7 +101,92 @@ export function VolumeGeometry({ state }: { state: Props }) {
               else if("shaft" in spec)d.analysis=analysisDefaults("rotation");
               else d.solid.traction=1;
             },-1)}/>}
-        {count > 0 && regions}
+        {regions}
+        {name && <div className="fitted-object" onPointerDown={event=>event.stopPropagation()}>
+          <div className="object-line">
+            <ObjectIcon size={16}/><strong>{name}{instances.length>1 ? " × "+instances.length : ""}</strong>
+            {excluded ? <small>Excluded</small> :
+              <button aria-label={(invisible?"Show ":"Hide ")+name} aria-pressed={invisible}
+                data-help="Visibility in Geometry only. The body stays in the simulation."
+                onClick={()=>state.hide(invisible ? state.hidden.filter(i=>i!==-1) : [...state.hidden,-1])}>
+                {invisible ? <EyeOff/> : <Eye/>}
+              </button>}
+          </div>
+          <div className="object-actions">
+            {object && <button aria-expanded={adding} onClick={()=>addMenu(!adding)}><Replace/>Replace</button>}
+            {excluded ? <button disabled={!canRestore} onClick={()=>edit(d=>{
+              d.hardware=excluded.hardware;
+              d.windTunnel=excluded.windTunnel;
+              d.grid=excluded.grid;
+              d.bodyInstances=excluded.bodyInstances;
+              d.fittedRegions=excluded.fittedRegions;
+              d.analysis=excluded.analysis;
+              d.savedDrive=excluded.savedDrive;
+              d.airframeHeating=excluded.airframeHeating;
+              d.solid=excluded.solid;
+              delete d.bisections;
+              delete d.excludedObject;
+              delete d.wallObjects;
+            },-1)}><CirclePlus/>Include</button> :
+              <button data-help="Rebuild without this body. Include restores its fitted mesh."
+                onClick={()=>{addMenu(false);edit(d=>detachObject(d,true),-1)}}><CircleMinus/>Exclude</button>}
+            <button data-help="Remove this object and its fitted mesh. Undo restores it."
+              onClick={()=>{addMenu(false);edit(d=>{
+                if (excluded) delete d.excludedObject;
+                else detachObject(d);
+              },-1)}}><Trash2/>{instances.length>1 ? "Remove all" : "Remove"}</button>
+          </div>
+          {excluded && !canRestore && <small>To include this body, restore the original empty domain and physics.</small>}
+          {object && adding && <div className="replacement-options">
+            <small>Replace with an editable solid</small>
+            {Object.entries(kinds).map(([id,label],i)=>{
+              const Icon=[Box,Cylinder,CircleDot,Triangle][i];
+              return <button key={id} onClick={()=>create(id as Body["kind"],true)}><Icon/>{label}</button>;
+            })}
+            <button onClick={()=>{addMenu(false);state.showAssembly(true)}}>Import STEP boxes…</button>
+          </div>}
+        </div>}
+        {object && (p.physics==="scattering" || p.physics==="fluid") && <details className="advanced-settings fitted-transforms">
+          <summary>Transform and duplicate</summary>
+          <small>Edits rebuild the air mesh with Gmsh. Copies share material and physics.</small>
+          {instances.map((instance,i)=>{
+            const update=(apply:(item:BodyInstance)=>void)=>edit(d=>{
+              const list=d.bodyInstances ??= structuredClone(instances);
+              apply(list[i]);
+            },-1);
+            return <div key={i} className="fitted-transform">
+              {instances.length>1 && <div className="object-line">
+                <strong>{object} {i+1}</strong>
+                <button aria-label={"Delete "+object+" "+(i+1)} onClick={()=>edit(d=>d.bodyInstances!.splice(i,1),-1)}><Trash2 size={14}/></button>
+              </div>}
+              <fieldset className="geometry-vector">
+                <legend>Offset</legend>
+                {axes.map((a,j)=><NumberBox key={a} label={"Offset "+a} shortLabel={a.toUpperCase()} unit="µm"
+                  value={instance.offset[j]} min={-p.size[j]/2} max={p.size[j]/2}
+                  onChange={v=>update(item=>{item.offset[j]=v})}/>)}
+              </fieldset>
+              <NumberBox label="Rotation about Z" unit="°" min={-360} max={360} value={instance.angle}
+                onChange={v=>update(item=>{item.angle=v})}/>
+              <NumberBox label="Scale" unit="%" min={10} max={300} value={instance.scale*100}
+                onChange={v=>update(item=>{item.scale=v/100})}/>
+              {instances.length<4 && <button className="duplicate-instance" onClick={()=>edit(d=>{
+                const list=d.bodyInstances ??= structuredClone(instances);
+                const copy=structuredClone(list[i]);
+                if(!draft.bodyInstances){
+                  list[i].scale=copy.scale=.45;
+                  list[i].offset[1]=-.24*p.size[1];
+                  copy.offset[1]=.24*p.size[1];
+                } else {
+                  const axis=instances.length>1 ? 2 : 1;
+                  copy.offset[axis]=instance.offset[axis] ? -instance.offset[axis] : .27*p.size[axis];
+                }
+                list.push(copy);
+              },-1)}><Copy size={14}/>{draft.bodyInstances ? "Duplicate" : "Duplicate as a pair at 45%"}</button>}
+            </div>;
+          })}
+          {draft.bodyInstances && <button onClick={()=>edit(d=>{delete d.bodyInstances},-1)}>Reset to original object</button>}
+        </details>}
+        {p.wallObjects && p.physics==="fluid" && <small>Solids form no-slip walls in the air domain.</small>}
         </InspectorCard>
         {multi >= 0 && (
           <Group name={"Combine with " + p.items[multi].name}>

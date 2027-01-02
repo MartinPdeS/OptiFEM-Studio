@@ -1,3 +1,4 @@
+import { fittedCopies } from "./fittedObject";
 import { referenceBody, useMotorBike } from "./motorBike";
 import { displayRatio, observeFrame, frameVolume } from "./framing";
 import { useLayoutEffect, useRef, useState } from "react";
@@ -73,7 +74,7 @@ export function FlowScene({
       const key=new T.DirectionalLight(0xffffff,2.1);
       key.position.set(-2,-3,5);
       scene.add(key);
-      if (bike.geometry) scene.add(referenceBody(bike.geometry, size[0]));
+      if (bike.geometry) scene.add(...fittedCopies(referenceBody(bike.geometry, size[0]), figure.bodyInstances));
       else {
         const surface=new T.BufferGeometry();
         surface.setAttribute("position",new T.Float32BufferAttribute(figure.contextShell.points.flat(),3));

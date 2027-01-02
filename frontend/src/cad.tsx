@@ -1,3 +1,4 @@
+import { fittedCopies } from "./fittedObject";
 import studyLimits from "../../optifem_studio/limits.json";
 import {AssemblyScene, hasAssemblyScene} from "./AssemblyScene";
 import { machineModel, controls, analyses, gasOptions } from "./physicsRegistry";
@@ -280,8 +281,9 @@ export function Cad(props: Props) {
       tags.push({el:button,at});
       return button;
     };
-    if (bike.geometry) {
-      scene.add(referenceBody(bike.geometry, p.size[0]));
+    const hideObject = mode === "Geometry" && hidden.includes(-1);
+    if (bike.geometry && !hideObject) {
+      scene.add(...fittedCopies(referenceBody(bike.geometry, p.size[0]), p.bodyInstances));
     }
     let surfaceToggle: HTMLButtonElement | undefined;
     delete root.dataset.patches;
@@ -298,9 +300,9 @@ export function Cad(props: Props) {
     const loadLabel=analysisSpec && "surfaceLoad" in analysisSpec ? analysisSpec.surfaceLoad : undefined;
     if(mode==="Geometry" && props.presentation && p.hardware && hasAssemblyScene(assembly)) scene.add(new AssemblyScene(assembly,p.size[0]));
     if(gas?.vaneAngle!==undefined && (mode==="Geometry" || mode==="Physics")) scene.add(new Stator(p.size,gas.vaneAngle));
-    if (p.hardware) {
+    if (p.hardware && !hideObject) {
       const cooling = coolingModel(p.hardware);
-      const key = [p.hardware, p.physics, ...p.size, ...p.grid, p.fittedRegions?.length].join("/");
+      const key = [p.hardware, p.physics, ...p.size, ...p.grid, JSON.stringify(p.bodyInstances), p.fittedRegions?.length].join("/");
       if (fittedSkin.current?.key !== key) fittedSkin.current = null;
       if (mode === "Materials" && p.physics !== "fluid" && p.fittedRegions && r && !fittedSkin.current) {
         fittedSkin.current = {
@@ -519,7 +521,7 @@ export function Cad(props: Props) {
           const original = referenceDimensions[p.hardware].size;
           object.scale.set(p.size[0]/original[0],p.size[1]/original[1],p.size[2]/original[2]);
           object.castShadow=object.receiveShadow=true;
-          scene.add(object);
+          scene.add(...fittedCopies(object,p.bodyInstances));
           if(p.hardware==="rover"){
             const context=new T.BufferGeometry();
             context.setAttribute("position",new T.Float32BufferAttribute(routing.flatMap(([x,y,u,v])=>[x,y,0,u,v,0]),3));
@@ -551,7 +553,7 @@ export function Cad(props: Props) {
     } else delete root.dataset.reference;
     const layers = p.items.filter((s) => s.op === "layer");
     const domain = new T.BoxGeometry(...p.size);
-    if (!p.hardware && !props.presentation && (frame || physics || !p.items.length || (mode !== "Geometry" && selected === -1))) {
+    if ((!p.hardware || hideObject) && !props.presentation && (frame || physics || !p.items.length || (mode !== "Geometry" && selected === -1))) {
       const box = new T.LineSegments(
         new T.EdgesGeometry(domain),
         new T.LineBasicMaterial({

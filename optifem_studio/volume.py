@@ -363,13 +363,21 @@ def calculate_volume(*, project, solve, progress=None, cache=None, peak_goal=Fal
         raise ValueError("A region vanished after combining solids. Check overlaps and resolution.")
 
     # Hardware already excludes the surrounding void and carries named surface patches.
-    if freestanding and "hardware" not in project:
+    obstacles = mode == "fluid" and project.get("wallObjects") is True and bool(groups)
+    if obstacles or (freestanding and "hardware" not in project):
         # Keep fitted interfaces and remove unused nodes along with the surrounding void.
-        selected = labels > 0
+        selected = labels == 0 if obstacles else labels > 0
+        if obstacles:
+            wall_nodes = mesh.points[mesh.cells[~selected]]
+            if not selected.any() or np.any(abs(wall_nodes) >= size * 0.5e-6 * (1 - 1e-8)):
+                raise ValueError("Leave air around each obstacle on all six sides of the tunnel.")
         if not selected.any():
             raise ValueError("Draw at least one body for freestanding elasticity.")
         nodes, connectivity = np.unique(mesh.cells[selected].ravel(), return_inverse=True)
         mesh = FunctionSpace(points=mesh.points[nodes], cells=connectivity.reshape(-1, 4))
+        if obstacles:
+            interior = np.all(abs(mesh.points) < size * 0.5e-6 * (1 - 1e-8), axis=1)
+            mesh.object_facets = np.flatnonzero(interior[mesh.boundary_facets].all(axis=1))
         labels = labels[selected]
         points = mesh.points * 1e6
         centers = centers[selected]

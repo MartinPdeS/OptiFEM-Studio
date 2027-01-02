@@ -13,6 +13,7 @@ from OptiFEM import FunctionSpace, _native
 from OptiFEM.scattering import _scattering_dofs
 from ._inputs import _number
 from .limits import MAX_LENGTH_UM
+from .embedded import instance_mesh
 
 
 HARDWARE = json.loads(Path(__file__).with_name("hardware.json").read_text())
@@ -68,6 +69,12 @@ def fitted_mesh(*, extent, size, grid, spacing, mode, layers, order, solids, pro
     Geometry and target lengths are in micrometers on the Studio side.
     The returned FunctionSpace uses meters.
     """
+    instances = project.get("bodyInstances")
+    if instances is not None and not (
+        (project.get("hardware") == "crm" and mode in ("fluid", "scattering"))
+        or project.get("windTunnel") == "motorBike"
+    ):
+        raise ValueError("Reset fitted objects before changing to a body-only study.")
     if "hardware" in project:
         design = project["hardware"]
         spec = HARDWARE.get(design) if isinstance(design, str) else None
@@ -160,6 +167,10 @@ def fitted_mesh(*, extent, size, grid, spacing, mode, layers, order, solids, pro
             points = data["points"] * stretch
             cells = data["cells"]
             regions = data.get("regions")
+            if instances is not None:
+                points, cells, regions = instance_mesh(
+                    points=points, cells=cells, regions=regions, size=size, grid=grid, instances=instances, budget=budget
+                )
             if mode == "scattering":
                 if not project.get("fittedRegions"):
                     raise ValueError("Assign the aircraft dielectric before solving.")
@@ -234,7 +245,12 @@ def fitted_mesh(*, extent, size, grid, spacing, mode, layers, order, solids, pro
         # Older projects use a 1:500 tunnel. Match the size stored in each project.
         path = Path(__file__).with_name("assets") / f"motorBike-{facets}.npz"
         with np.load(path, allow_pickle=False) as data:
-            mesh = FunctionSpace(points=data["points"] * (size[0] / 5e6), cells=data["cells"])
+            points, cells = data["points"] * (size[0] / 5e6), data["cells"]
+            if instances is not None:
+                points, cells, _ = instance_mesh(
+                    points=points, cells=cells, size=size, grid=grid, instances=instances, budget=budget
+                )
+            mesh = FunctionSpace(points=points, cells=cells)
         if len(mesh.cells) > budget:
             raise ValueError(f"Motorcycle mesh needs {len(mesh.cells):,} tetrahedra and exceeds the limit of {budget:,}.")
         return mesh, np.zeros(len(mesh.cells), dtype=np.int64), {}, []

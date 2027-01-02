@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+- Hide, exclude, restore, remove or replace the fitted aircraft and motorcycle in Geometry. Replacement solids form no-slip walls in the air domain.
+- Move, rotate, scale and duplicate fitted objects in airflow and scattering studies. Install the optional CAD extra for Gmsh remeshing. The paired layout starts both objects at 45% scale.
+- Mark expanded inspector sections with an outline and orange rail.
+- Refresh saved solutions and mesh references for the scaled examples and fix test collection for installed wheels.
+
 ## [0.50.0] - 2027-01-02
 
 - Update gallery dimensions, meshes and previews. Identify nominal engineering estimates and document the full-scale aircraft and tower examples.

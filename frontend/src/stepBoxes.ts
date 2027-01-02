@@ -1,3 +1,5 @@
+import limits from "../../optifem_studio/limits.json";
+import { detachObject } from "./fittedObject";
 import { dimensions } from "./inspection";
 import { assignVolume, catalog, materialStudy, unavailable } from "./materials/library";
 import { assign, prepare } from "./project3";
@@ -49,7 +51,8 @@ export function importBoxes(project:Volume, solids:StepSolid[], materials:string
     throw Error("Replace triangle contacts with named surfaces before adding solids.");
   if (fit && (project.items.length || project.bindings?.some(Boolean) || project.deposition))
     throw Error("Fit requires an empty domain without bound dimensions or a power map.");
-  const p = prepare(project);
+  const p = prepare(structuredClone(project));
+  detachObject(p);
   const study = materialStudy(p, []);
   const available = stepMaterials(p);
   delete p.bisections;
@@ -57,7 +60,7 @@ export function importBoxes(project:Volume, solids:StepSolid[], materials:string
   for (const [i, solid] of solids.entries()) {
     const box = solid.box;
     if (!box || box.size.length !== 3 || box.center.length !== 3 ||
-        !box.center.every(Number.isFinite) || !box.size.every(v => Number.isFinite(v) && v >= 1e-6 && v <= 1e4))
+        !box.center.every(Number.isFinite) || !box.size.every(v => Number.isFinite(v) && v >= 1e-6 && v <= limits.maxLengthUm))
       throw Error("Solid "+(i+1)+" is not an editable axis-aligned box within Studio’s size limits.");
     const item = body("box", [...box.size]);
     item.center = [...box.center];
@@ -82,9 +85,9 @@ export function importBoxes(project:Volume, solids:StepSolid[], materials:string
       assignVolume(p,[index],catalog[Number(selection.slice(8))],study);
     }
   }
-  if (fit) p.size = extent.map(v => Math.max(0.001,Math.min(1e4, v*1.1))) as Vec;
+  if (fit) p.size = extent.map(v => Math.max(0.001,Math.min(limits.maxLengthUm, v*1.1))) as Vec;
   if (extent.some((v,i) => v > p.size[i]+1e-10 || (p.physics==="scattering" && v>=p.size[i])))
-    throw Error("Boxes exceed the domain. Resize it or fit a blank volume. The maximum span is 10,000 µm per axis.");
+    throw Error("Boxes exceed the domain. Resize it or fit a blank volume.");
   const result = parseVolume(prepare(p));
   if (new Blob([JSON.stringify(result)]).size > 130000) throw Error("The combined project exceeds the model size limit.");
   return result;

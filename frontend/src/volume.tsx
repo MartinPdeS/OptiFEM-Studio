@@ -1,3 +1,5 @@
+import { displayQuantity } from "./quantities";
+import { embeddedName, detachObject } from "./fittedObject";
 import { FarPattern } from "./results/FarPattern";
 import {emptyLibrary,type WorkspaceLibrary} from "./workspaceLibrary";
 import {physicsPlot,physicsKey,metallicScattering} from "./physicsPlots";
@@ -667,7 +669,7 @@ export function useVolumeWorkspace({ initial }: { initial?: { model: Volume; sta
     if (mode === "Results") workspace("Geometry");
     if (defaultMeshView(next) !== defaultMeshView(draft)) setMeshView(defaultMeshView(next));
     else if (defaultMeshView(next) === "Full mesh" && meshView === "Solids") setMeshView("Full mesh");
-    if (next.items.length !== draft.items.length) {
+    if (next.items.length !== draft.items.length || embeddedName(next) !== embeddedName(draft)) {
       hide([]);
       changeTool(id >= 0 ? "translate" : "select");
       setPicking(null);
@@ -685,7 +687,7 @@ export function useVolumeWorkspace({ initial }: { initial?: { model: Volume; sta
   }
   function edit(change: (draft: Volume) => void, id = selected) {
     const next = structuredClone(draft);
-    change(next);
+    try { change(next); } catch(error){ fail((error as Error).message); return; }
     if (next.bisections && (next.physics!==draft.physics || next.solid?.freestanding!==draft.solid?.freestanding || next.solid?.modalDensity!==draft.solid?.modalDensity || next.transient || next.equations ||
         JSON.stringify([next.grid,next.size,next.items,next.parameters,next.bindings,next.featureSizing,next.wallLayers]) !==
         JSON.stringify([draft.grid,draft.size,draft.items,draft.parameters,draft.bindings,draft.featureSizing,draft.wallLayers]))) delete next.bisections;
@@ -756,7 +758,11 @@ export function useVolumeWorkspace({ initial }: { initial?: { model: Volume; sta
       if (mode !== "Materials" && !samePhysics) go("Geometry");
     }
   }
-  function create(kind: Body["kind"]) {
+  function create(kind: Body["kind"], replaceObject = false) {
+    if (fittedDomain(draft) && !replaceObject) {
+      fail("Replace the fitted object before adding editable solids.");
+      return;
+    }
     if (draft.items.length >= 24) {
       fail("Use up to 24 solids.");
       return;
@@ -767,7 +773,13 @@ export function useVolumeWorkspace({ initial }: { initial?: { model: Volume; sta
     const solid = body(kind, [length, length, length]);
     solid.name += " " + (draft.items.length + 1);
     if (draft.physics === "heat" || draft.physics === "joule") solid.mat.q = 1e14;
-    edit((d) => d.items.push(solid), draft.items.length);
+    edit(d => {
+      if (replaceObject) {
+        if (d.physics==="scattering" && d.fittedRegions?.[0]) solid.mat={...d.fittedRegions[0].mat};
+        detachObject(d);
+      }
+      d.items.push(solid);
+    }, draft.items.length);
   }
   function duplicate() {
     if (!current || p.items.length >= 24) return;
@@ -1205,11 +1217,14 @@ export function useVolumeWorkspace({ initial }: { initial?: { model: Volume; sta
   }
   const hasTools = mode === "Geometry" || mode === "Mesh" || mode === "Results" || boundaries || !webgl;
   const regionColors = useMemo(() => geometryColors(draft), [draft]);
+  const span = Math.max(...draft.size);
+  const dimensionsLabel = draft.size.map(v=>numeric(displayQuantity(v,"µm",span).value,4)).join(" × ") +
+    " " + displayQuantity(span,"µm").unit;
   const regions = (
     <div className="tree3">
       <button aria-pressed={selected < 0} onClick={() => selectRegion(-1)}>
         <Box />
-        {fittedDomain(draft)?.title ?? "Domain"}{selected >= 0 && <small>{draft.size.join(" × ")} µm</small>}
+        {embeddedName(draft) ? (draft.physics==="fluid" ? "Air domain" : "Domain") : fittedDomain(draft)?.title ?? "Domain"}{selected >= 0 && <small title={dimensionsLabel}>{dimensionsLabel}</small>}
       </button>
       {draft.items.map((s, i) => {
         const Icon =
@@ -1252,7 +1267,10 @@ export function useVolumeWorkspace({ initial }: { initial?: { model: Volume; sta
         {[...edits.past,draft,...edits.future.slice().reverse()].map((snapshot,i,states)=>{
           const before=states[i-1];
           const changed=snapshot.items.find((item,k)=>JSON.stringify(item)!==JSON.stringify(before?.items[k]));
-          const label=!before?"Initial state":snapshot.items.length<before.items.length?"Remove solid":changed?(snapshot.items.length>before.items.length?"Add ":"Edit ")+changed.name:"Model settings";
+          const label=!before?"Initial state":embeddedName(before) && !embeddedName(snapshot)
+            ? (snapshot.excludedObject ? "Exclude " : snapshot.items.length ? "Replace " : "Remove ")+embeddedName(before)
+            : before.excludedObject && embeddedName(snapshot) ? "Include "+embeddedName(snapshot)
+            : snapshot.items.length<before.items.length?"Remove solid":changed?(snapshot.items.length>before.items.length?"Add ":"Edit ")+changed.name:"Model settings";
           return <button key={i} disabled={i===edits.past.length} data-help="Restore this model and its inputs. Later edits stay available until the next change." onClick={()=>{
             const next=structuredClone(edits.seek(states, i));
             replace(next,restoredSelection(draft,next,selected),false);
@@ -1284,7 +1302,7 @@ export function useVolumeWorkspace({ initial }: { initial?: { model: Volume; sta
       present, measure, warning, guidance, issues, budgetHelp, error, backgroundError, stage, scattering, activity, tab, panel
     },
     VolumeGeometry: {
-      hidden,webgl,choose,
+      hidden,hide,webgl,choose,showAssembly,
       mode, showParameters, adding, addMenu, kinds, create, draft, regions, selected, designListener, solving, sensitivity, check,
       multi, p, axes, edit, second, current, fail, openArray, duplicate, remove, round, cornerSize,
       setCornerSize, extension, setExtension, snap

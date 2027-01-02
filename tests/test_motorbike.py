@@ -69,3 +69,40 @@ def test_motorbike_archive(motorcycle):
     assert int(piece.get("NumberOfCells")) == len(result["cells"]) == 10738
     connectivity = piece.find("Cells/DataArray[@Name='connectivity']")
     np.testing.assert_array_equal(np.fromstring(connectivity.text, dtype=int, sep=" "), np.ravel(result["cells"]))
+
+
+def test_editable_tunnel_wall(motorcycle):
+    """Removing the bike restores the full volume. Replacement solids displace air."""
+    del motorcycle["windTunnel"]
+    motorcycle["wallObjects"] = True
+    motorcycle["grid"] = [12, 6, 6]
+    capacity = np.prod(motorcycle["size"], dtype=float)
+    empty = calculate(project=motorcycle, solve=False)
+    assert sum(empty["volumes"]) == pytest.approx(capacity)
+    motorcycle["items"] = [
+        dict(kind="box", op="layer", name="Replacement", center=[0, 0, 0], size=[1e6] * 3, mat=motorcycle["bg"])
+    ]
+    result = calculate(project=motorcycle, solve=True)
+    assert sum(result["volumes"]) == pytest.approx(capacity - 1e18)
+    assert dict(result["metrics"])["Drag (N)"] > 0
+    points = np.asarray(result["points"])
+    wall = np.max(abs(points), axis=1) <= 5e5 + 1e-6
+    assert wall.any()
+    speed = next(field for field in result["fields"] if field["name"] == "Speed")
+    np.testing.assert_allclose(np.asarray(speed["values"])[wall], 0, atol=1e-12)
+
+
+def test_motorcycle_instances(motorcycle):
+    """Rigid poses preserve volume and uniform scale changes it cubically."""
+    pytest.importorskip("gmsh")
+    motorcycle["grid"] = [16, 6, 6]
+    capacity = np.prod(motorcycle["size"], dtype=float)
+    displaced = capacity - sum(calculate(project=motorcycle, solve=False)["volumes"])
+    motorcycle["bodyInstances"] = [
+        dict(offset=[0, side * 480000, 0], angle=8, scale=0.45) for side in (-1, 1)
+    ]
+    result = calculate(project=motorcycle, solve=False)
+    assert capacity - sum(result["volumes"]) == pytest.approx(2 * 0.45**3 * displaced, rel=1e-8)
+    motorcycle["bodyInstances"][1]["offset"] = [0, -480000, 0]
+    with pytest.raises(ValueError, match="Separate"):
+        calculate(project=motorcycle, solve=False)

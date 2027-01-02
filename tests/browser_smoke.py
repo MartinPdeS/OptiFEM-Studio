@@ -8481,3 +8481,22 @@ def test_rotor_examples(page, name, kind):
     expect(page.get_by_label("Inlet swirl", exact=True)).to_have_count(int(kind == "swirlDrive"))
     page.locator(".load-list").get_by_role("button", name="Centrifugal load").click()
     expect(page.get_by_label("Shaft speed" if kind == "rotation" else "Rotor density", exact=True)).to_be_focused()
+
+
+@pytest.mark.parametrize("example,body", [("Faceted aircraft scatterer", "Aircraft"), ("Motorcycle wind tunnel", "Motorcycle")])
+def test_embedded_geometry_actions(page, example, body):
+    """Exercise the actual disclosure and pointer events used for fitted objects."""
+    page.goto(url + "&example=" + example)
+    panel = page.locator(".studio-inspector:visible").first
+    obj = panel.locator(".fitted-object")
+    obj.get_by_role("button", name="Hide " + body).click()
+    obj.get_by_role("button", name="Show " + body).click()
+    obj.get_by_role("button", name="Exclude").click()
+    obj.get_by_role("button", name="Include").click()
+    obj.get_by_role("button", name="Replace").click()
+    obj.get_by_role("button", name="Box", exact=True).click()
+    panel.get_by_role("button", name="Duplicate", exact=True).wait_for()
+    page.get_by_role("button", name="Undo", exact=True).first.click()
+    obj.get_by_role("button", name="Remove", exact=True).click()
+    obj.wait_for(state="detached")
+    panel.get_by_role("button", name="Add", exact=True).wait_for()

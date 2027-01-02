@@ -25,6 +25,7 @@ dependencies = [
 OptiFEM-Studio = "optifem_studio.studio:main"
 
 [project.optional-dependencies]
+cad = ["gmsh>=4.13,<5"]
 results = ["h5py>=3.10", "scipy>=1.12"]
 materials = ["PyOptik>=3.5,<4"]
 packaging = ["pyinstaller>=6.12"]

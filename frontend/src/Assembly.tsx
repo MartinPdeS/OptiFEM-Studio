@@ -1,3 +1,4 @@
+import { embeddedName } from "./fittedObject";
 import {CadFeatures} from "./CadFeatures";
 import {downloadBlob} from "./archive";
 import { formatQuantity } from "./quantities";
@@ -201,10 +202,13 @@ function StepInspection({project, append}:ImportProps) {
     const controller = job.current = new AbortController();
     try {
       const next = importBoxes(project, solids, materials, fit);
-      const preview = await volumeSolver.run(next, "mesh", controller.signal, () => {});
+      const walls = next.wallObjects && next.physics==="fluid";
+      // Check the imported volumes before removing their interiors from the air mesh.
+      const preview = await volumeSolver.run(walls ? {...next,wallObjects:false} : next, "mesh", controller.signal, () => {});
       if (controller.signal.aborted) return;
       checkBoxMesh(project, solids, preview);
-      append(next, preview);
+      const mesh = walls ? await volumeSolver.run(next, "mesh", controller.signal, () => {}) : preview;
+      if (!controller.signal.aborted) append(next, mesh);
     } catch (e) {
       if (!controller.signal.aborted) fail((e as Error).message);
     } finally {
@@ -266,6 +270,7 @@ function StepInspection({project, append}:ImportProps) {
           </section>)}
           {!unsupported.length && <>
           <strong>Import editable boxes</strong>
+          {embeddedName(project) && <small>Importing replaces the fitted {embeddedName(project)?.toLowerCase()}. Cancel to keep it.</small>}
           {!project.items.length && !project.bindings?.some(Boolean) && !project.deposition &&
             <Check label="Fit empty domain to boxes" value={fit} onChange={resize}
               help="Keep STEP coordinates. Resize the domain around the origin with up to 10% extra span."/>}

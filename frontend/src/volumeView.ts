@@ -768,5 +768,5 @@ export function volumeFigure(
     if (peak) marks.push({ at: peak, text: "Max · " + formatQuantity(high,field.unit,5) });
   }
   for(const [iso,at] of labelsByValue)marks.push({at,text:formatQuantity(iso,field?.unit??"",4),contour:true});
-  return { flowLayer, reference: p.windTunnel, obstacle, opacityKnots:options.opacityKnots, data, foregroundMesh, meshView:view==="Mesh", meshEdges:whole, revealPoor:whole && options.revealPoor, lineSource:scalarLines ? flux?.name : undefined, contextShell, deformationMesh, marks, flaggedCells, domain: p.size, grid: options.grid, ink, cut, trajectories, scaleFactor:scale.scaleFactor, palette, bottom, top, plane };
+  return { flowLayer, bodyInstances:p.bodyInstances, reference: p.windTunnel, obstacle, opacityKnots:options.opacityKnots, data, foregroundMesh, meshView:view==="Mesh", meshEdges:whole, revealPoor:whole && options.revealPoor, lineSource:scalarLines ? flux?.name : undefined, contextShell, deformationMesh, marks, flaggedCells, domain: p.size, grid: options.grid, ink, cut, trajectories, scaleFactor:scale.scaleFactor, palette, bottom, top, plane };
 }

@@ -461,7 +461,7 @@ export function DeviceMaterials({ p, edit }: Editor) {
             })
           }
         />
-        {!f.buoyancy && (
+        {!f.buoyancy && !p.wallObjects && !fittedDomain(p) && (
           <NumberBox
             label="Region drag" help="Fluid fills the domain. Added bodies act as porous regions with linear drag. Zero drag gives unobstructed flow."
             unit="Pa·s/m²"

@@ -24,7 +24,7 @@ const motorBikeMeshes: {grid: Vec; cells: number}[] = [
 ];
 
 export function defaultMeshView(p: Volume) {
-  if (p.windTunnel || (p.physics === "fluid" && fittedDomain(p)?.embeddedBody)) return "Object";
+  if (p.windTunnel || (p.physics === "fluid" && (fittedDomain(p)?.embeddedBody || (p.wallObjects && p.items.length)))) return "Object";
   if (p.items.length || (p.physics === "scattering" && p.fittedRegions?.length)) return "Solids";
   return "Full mesh";
 }
@@ -53,7 +53,7 @@ export function fittedDomain(p: Volume): {
   const shaft = !!spec && "shaft" in spec && spec.shaft === true;
   const blades = !!spec && "bladeRoot" in spec;
   const assembly = spec && "assembly" in spec ? spec.assembly : undefined;
-  const studies = spec && "studies" in spec ? spec.studies : undefined;
+  const studies = p.bodyInstances ? ["fluid","scattering"] : spec && "studies" in spec ? spec.studies : undefined;
   const embeddedBody = "embeddedBody" in spec && spec.embeddedBody;
   const scales = [1, ...("referenceScale" in spec ? [spec.referenceScale] : []), ...(embeddedBody ? [10000] : [])];
   const referenceScale = scales.find(scale => p.size.every((x,i) => x >= spec.size[i]*scale/4 && x <= spec.size[i]*scale*4));
@@ -96,13 +96,17 @@ export type ArrayFeature = {
   dx:number; dy:number; circular:boolean; cx:number; cy:number;
   mirror?: {axis:number;offset:number};
 };
+export type BodyInstance = {offset:Vec; angle:number; scale:number};
 export type Volume = {
+  bodyInstances?: BodyInstance[];
   hardware?: Hardware;
   turbofan?: {
     inlet:number; discharge:number; combustor:number; turbine:number; exhaust:number; coolant:number;
     airFilm:number; gasFilm:number; coolantFilm:number;
   };
   windTunnel?: "motorBike";
+  wallObjects?: boolean;
+  excludedObject?: Pick<Volume,"bodyInstances"|"hardware"|"windTunnel"|"fittedRegions"|"size"|"grid"|"physics"|"solid"|"analysis"|"savedDrive"|"airframeHeating">;
   patterns?:ArrayFeature[];
   analysis?: Analysis;
   savedDrive?: Analysis;
@@ -269,6 +273,8 @@ export function selectPhysics(model: Volume, kind: PhysicsChoice) {
   const domain = fittedDomain(model);
   const target = kind === "electrothermal" ? "joule" : kind;
   if (domain?.studies) {
+    if (model.bodyInstances && target!=="fluid" && target!=="scattering")
+      throw Error("Reset fitted objects in Geometry before switching to a body-only study.");
     if (!domain.studies.includes(target)) throw Error("Incompatible physics for this fitted solid.");
     if (model.physics === "solid" && model.analysis) model.savedDrive = model.analysis;
     if (model.structural && model.solid) {
@@ -416,6 +422,22 @@ export function parseVolume(input: unknown): Volume {
       kind: rotor.vaneAngle === undefined ? "swirlDrive" : "axialStage",
       options: {...options, rotorDensity:density, prescribeSpeed:Number(rotor.rpm !== undefined)},
     }};
+  }
+  if (p.bodyInstances!==undefined && (
+      (!p.windTunnel && p.hardware!=="crm") || !["fluid","scattering"].includes(p.physics) ||
+      !Array.isArray(p.bodyInstances) || !p.bodyInstances.length || p.bodyInstances.length>4 ||
+      p.bodyInstances.some(item=>!item || !Array.isArray(item.offset) || item.offset.length!==3 ||
+        !item.offset.every(Number.isFinite) || !Number.isFinite(item.angle) || Math.abs(item.angle)>360 ||
+        !Number.isFinite(item.scale) || item.scale<0.1 || item.scale>3)))
+    throw Error("Check fitted object transforms.");
+  if (p.wallObjects!==undefined && typeof p.wallObjects!=="boolean") throw Error("Invalid wall setting.");
+  if (p.excludedObject!==undefined) {
+    const saved=p.excludedObject;
+    if (!saved || typeof saved!=="object" || p.hardware || p.windTunnel ||
+        !((saved.hardware==="crm" && !saved.windTunnel) ||
+          (saved.windTunnel==="motorBike" && !saved.hardware && saved.physics==="fluid")))
+      throw Error("Invalid excluded geometry.");
+    parseVolume({...p,...saved,excludedObject:undefined,items:[],equations:undefined,contacts:undefined});
   }
   if(p.fieldSystem!==undefined)fieldOrder(p.fieldSystem);
   validateAnalysis(p.analysis, 3);

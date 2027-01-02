@@ -61,7 +61,6 @@
   --inset:var(--gutter);
   border:0;border-bottom:var(--divider);border-radius:0;background:none;margin:0;
 }
-#root :is(.studio-inspector,.study-builder) details.inspector-card[open] {padding-bottom:12px}
 #root :is(.studio-inspector,.study-builder) details.inspector-card>summary,
 #root :is(.studio-inspector,.study-builder) details.inspector-card[open]>summary {
   margin-bottom:0;background:none;border:0;border-radius:0;
@@ -306,3 +305,61 @@
 .propagation-inputs {margin:8px 0 0;padding:0;border:0;min-width:0}
 .propagation-inputs .number {display:flex;align-items:center;justify-content:space-between;gap:6px;min-height:36px}
 .propagation-inputs .number>div {min-width:0;max-width:54%}
+
+/* An open section owns its whole outline. The rail ends with its contents. */
+#root :is(.studio-inspector,.study-builder) details.inspector-card[open] {
+  --inset:10px;
+  margin:8px;
+  padding-bottom:11px;
+  border:1px solid var(--line);
+  border-radius:9px;
+  background:color-mix(in srgb,var(--raised) 40%,transparent);
+  box-shadow:inset 3px 0 var(--accent);
+}
+#root :is(.studio-inspector,.study-builder) details.inspector-card[open]>summary {
+  margin-inline:3px 0;border-radius:6px 9px 0 0;
+}
+#root :is(.studio-inspector,.study-builder) details.inspector-card[open]>summary .card-arrow {
+  color:var(--accent);opacity:1;
+}
+#root .studio-inspector details.inspector-card[open] details.inspector-card[open] {
+  margin-inline:0;box-shadow:none;background:var(--area);
+}
+#root .studio-inspector .fitted-object {
+  background:var(--area);border:1px solid var(--line);border-radius:8px;
+  margin:6px 0;padding:4px;
+}
+.fitted-object :is(.object-line,.object-actions),#root .studio-inspector .fitted-object button {
+  display:flex;align-items:center;gap:5px;
+}
+.fitted-object .object-line {padding:2px 6px;min-height:33px;gap:9px}
+.fitted-object .object-line>svg {color:var(--accent)}
+.fitted-object .object-line strong {margin-right:auto;font-size:13px;font-weight:550}
+.fitted-object .object-actions {border-top:1px solid var(--line);padding-top:4px;justify-content:space-evenly;flex-wrap:wrap}
+#root .studio-inspector .fitted-object button {
+  min-height:29px;min-width:0;width:auto;border:0;background:transparent;
+  font-size:12px;padding:4px;color:var(--mute);justify-content:center;
+}
+#root .studio-inspector .fitted-object button:hover {background:var(--raised);color:var(--accent)}
+.fitted-object button svg {width:14px;height:14px}
+.fitted-object .replacement-options {display:grid;grid-template-columns:repeat(2,1fr);gap:3px}
+.fitted-object small {display:block;grid-column:1/-1;color:var(--mute);padding:6px}
+
+.fitted-object .replacement-options button:last-child {grid-column:1/-1}
+#root .geometry-card .tree3>button>small {
+  min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+}
+#root .studio-inspector details:is(.advanced-settings,.mesh-advanced,.wave-extra,.field-visual,.plot-colors,.solve-sequence)[open] {
+  border-radius:8px;
+  outline:1px solid var(--line);outline-offset:-1px;
+  box-shadow:inset 3px 0 var(--accent);
+  padding-inline:11px;
+}
+#root .studio-inspector details.mesh-advanced[open] {margin:8px;padding-inline:0}
+.fitted-transforms {margin-top:8px}
+.fitted-transforms summary {cursor:pointer;padding-block:8px}
+.fitted-transforms small {display:block;color:var(--mute);line-height:1.45}
+.fitted-transform {margin-block:10px;padding-block:6px;border-top:var(--divider)}
+.fitted-transform .object-line,.fitted-transform .duplicate-instance {display:flex;align-items:center;gap:7px}
+.fitted-transform .object-line {justify-content:space-between}
+.fitted-transform .duplicate-instance {width:100%;justify-content:center;color:var(--accent);margin-top:6px}
