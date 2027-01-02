@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.51.0] - 2027-01-02
+
 - Hide, exclude, restore, remove or replace the fitted aircraft and motorcycle in Geometry. Replacement solids form no-slip walls in the air domain.
 - Move, rotate, scale and duplicate fitted objects in airflow and scattering studies. Install the optional CAD extra for Gmsh remeshing. The paired layout starts both objects at 45% scale.
 - Mark expanded inspector sections with an outline and orange rail.
@@ -632,7 +634,8 @@
 - Extract the browser workspace and local server from OptiFEM v0.12.0.
 - Add an independent launcher, application wheel and end-to-end checks.
 
-[Unreleased]: https://github.com/MartinPdeS/OptiFEM-Studio/compare/v0.50.0...HEAD
+[Unreleased]: https://github.com/MartinPdeS/OptiFEM-Studio/compare/v0.51.0...HEAD
+[0.51.0]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.51.0
 [0.50.0]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.50.0
 [0.49.1]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.49.1
 [0.49.0]: https://github.com/MartinPdeS/OptiFEM-Studio/releases/tag/v0.49.0
