@@ -43,4 +43,7 @@ about:
     - optifem_studio/assets/NOTICE.txt
     - frontend/vendor/scientific-renderer/LICENSE
     - frontend/vendor/scientific-studio/LICENSE
+    - frontend/vendor/scientific-plot/LICENSE
+    - frontend/vendor/scientific-studies/LICENSE
+    - frontend/vendor/scientific-studies/LICENSE-MIT.txt
   summary: Local browser workspace for optical and multiphysics simulations with OptiFEM

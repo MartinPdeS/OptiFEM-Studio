@@ -11,15 +11,50 @@ import { MaterialRegions } from "./regions";
 
 export function SectionRegions({
   p,
-  ids,
+  ids, locked, apply,
   select,
 }: {
   p: Project;
   ids: number[];
+  locked: boolean;
+  apply: (targets:number[], values:Material[])=>void;
   select: (id: number, append: boolean) => void;
 }) {
-  return (
+  const [custom, refresh] = useState<Record<string, Material>>(() =>
+    JSON.parse(localStorage.getItem("user-materials") || "{}"),
+  );
+  const targets = ids.length ? ids : [-1];
+  const indices = [-1, ...p.items.flatMap((s, i) => s.op === "layer" ? [i] : [])];
+  const options = [
+    ...Object.keys(custom).map(name=>({name, label:name, mat:custom[name]})),
+    ...indices.map(source=>{
+      const name="Copy from " + (p.items[source]?.name ?? "Background");
+      return {name,label:name,source,mat:p.items[source]?.mat ?? p.bg};
+    }),
+  ];
+  const study = materialStudy(p,targets);
+  const current = targets.map(i => p.items[i]?.mat ?? p.bg);
+  return <>
     <MaterialRegions
+      assignment={p.equations || options.length===1 ? undefined : {
+        copies:true, study,
+        assign:(id,item,selection)=>{
+          const affected = targets.includes(id) ? targets : [id];
+          apply(affected,affected.map(i=>applyReference(p.items[i]?.mat ?? p.bg,item,selection)));
+          if(!targets.includes(id)) select(id,false);
+        },
+        options:options.map((option,i)=>({...option,id:String(i)})),
+        change:(id,key)=>{
+          const affected = targets.includes(id) ? targets : [id];
+          const option = options[Number(key)];
+          apply(affected,affected.map(()=>option.mat));
+          if(!targets.includes(id)) select(id,false);
+          if (!("source" in option)) {
+            const recent:string[] = JSON.parse(localStorage.getItem("recent-media") || "[]");
+            localStorage.setItem("recent-media",JSON.stringify([option.name,...recent.filter(k=>k!==option.name)].slice(0,4)));
+          }
+        }
+      }}
       caption={
         p.equations
           ? "Coefficients"
@@ -34,7 +69,7 @@ export function SectionRegions({
                   : "Index"
       }
       select={select}
-      regions={[-1, ...p.items.flatMap((s, i) => (s.op === "layer" ? [i] : []))].map((i, region) => {
+      regions={indices.map((i, region) => {
         const item = p.items[i],
           mat = item?.mat ?? p.bg;
         const description = p.equations
@@ -61,13 +96,21 @@ export function SectionRegions({
           // Section assignments are copies. Heat generation belongs to the region.
           material: p.equations ? undefined : materialKey(mat),
           active: i < 0 ? !ids.length : ids.includes(i),
-          description,
+          description: !p.equations && mat.spectrum && p.physics.optical ? mat.spectrum.source : description,
           tint: i < 0 ? undefined : color(i),
           locked: item?.locked,
         };
       })}
     />
-  );
+    {!locked && !p.equations && <Library
+      study={study}
+      editor="My templates"
+      target={targets.length > 1 ? targets.length + " regions" : (p.items[targets[0]]?.name ?? "Background")}
+      assign={(item, selection) => apply(targets,current.map((mat) => applyReference(mat, item, selection)))}
+    >
+      <Materials p={p} from={current[0]} custom={custom} refresh={refresh} />
+    </Library>}
+  </>;
 }
 
 const constants: Record<string, number> = {
@@ -82,76 +125,6 @@ function opticalPreset(material: Material, key: string, nm: number): Material {
   if (!solids[key]) return { ...base, n: constants[key] };
   const [, low, high] = solids[key];
   return { ...base, model: key, n: nm < low || nm > high ? 1 : indexAt(key, nm) };
-}
-
-export function SectionAssignment({
-  p,
-  targets,
-  apply,
-}: {
-  p: Project;
-  targets: number[];
-  apply: (materials: Material[]) => void;
-}) {
-  const [custom, refresh] = useState<Record<string, Material>>(() =>
-    JSON.parse(localStorage.getItem("user-materials") || "{}"),
-  );
-  const current = targets.map((i) => p.items[i]?.mat ?? p.bg);
-  const copies = [-1, ...p.items.flatMap((s, i) => (s.op === "layer" ? [i] : []))].filter((i) => !targets.includes(i));
-  const options = [
-    ...Object.keys(custom).map((key) => ({ label: key, materials: current.map(() => custom[key]) })),
-    ...copies.map((i) => ({
-      label: "Copy from " + (p.items[i]?.name ?? "Background"),
-      materials: current.map(() => p.items[i]?.mat ?? p.bg),
-    })),
-  ];
-  const match = Object.keys(custom).find((key) =>
-    current.every((mat) =>
-      Object.keys({ ...mat, ...custom[key] }).every(
-        (k) =>
-          (k === "n" && mat.model === custom[key].model && mat.model) ||
-          JSON.stringify(mat[k as keyof Material]) === JSON.stringify(custom[key][k as keyof Material]),
-      ),
-    ),
-  );
-  const study = materialStudy(p,targets);
-  return (
-    <>
-      <Library
-        study={study}
-        editor="My templates"
-        target={targets.length > 1 ? targets.length + " regions" : (p.items[targets[0]]?.name ?? "Background")}
-        assign={(item, selection) => apply(current.map((mat) => applyReference(mat, item, selection)))}
-      >
-        <Materials p={p} from={current[0]} custom={custom} refresh={refresh} />
-      </Library>
-      {match && (
-        <p>
-          Matches template <b>{match}</b>
-        </p>
-      )}
-      {options.length > 0 && (
-        <Choice
-          label="Assign a copy"
-          help="Save templates in Material library. Assigned copies keep their own values."
-          value=""
-          placeholder="Choose material…"
-          choices={Object.fromEntries(options.map((option, i) => [i, option.label]))}
-          onChange={(v) => {
-            const option = options[+v];
-            apply(option.materials);
-            const recent: string[] = JSON.parse(localStorage.getItem("recent-media") || "[]");
-            const key = option.label;
-            if (!option.label.startsWith("Copy from "))
-              localStorage.setItem(
-                "recent-media",
-                JSON.stringify([key, ...recent.filter((k) => k !== key)].slice(0, 4)),
-              );
-          }}
-        />
-      )}
-    </>
-  );
 }
 
 function Materials({
@@ -259,7 +232,6 @@ function Materials({
       </section>
       <section>
         <h3>{name || "New material"}</h3>
-        <p>Save a template in this browser, then assign copies in Materials.</p>
         {!m.tensor && !m.spectrum && (
           <Choice
             label="Optical preset"
@@ -382,6 +354,7 @@ function Materials({
         </label>
         <button
           className="primary"
+          data-help="Save a template in this browser, then assign copies in Materials."
           disabled={!!invalid || !draftName.trim()}
           onClick={() => {
             const n = draftName.trim();

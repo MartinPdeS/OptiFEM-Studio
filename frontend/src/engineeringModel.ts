@@ -48,12 +48,6 @@ export function engineeringChoices(model: Model) {
   const planar = model.format === 2;
   const domain = planar ? undefined : fittedDomain(model);
   const flow = !planar && model.physics === "fluid";
-  const label = planar ? "Analysis model" : flow ? "Flow model" : "Load model";
-  const help = planar
-    ? "Standard physics lets you combine fields. Choosing a device replaces the selected fields with its analysis."
-    : flow
-    ? "Wall coupling requires an empty fluid box with at most 12,000 tetrahedra."
-    : "Choose what drives the solid mechanics solve. Standard loading uses surface traction. Active physics lists the calculations used by the selected load model.";
   const groups = new Map<string, { id: string; title: string; description: string }[]>();
   for (const [id, spec] of Object.entries(analyses)) {
     if (spec.dimension !== model.format) continue;
@@ -73,7 +67,7 @@ export function engineeringChoices(model: Model) {
     groups.set(family, choices);
   }
   const standard = planar ? "Standard physics" : flow ? "Standard flow" : "Standard loading";
-  return { label, help, standard, groups };
+  return { standard, groups };
 }
 
 // Restrict changes to the same compatible choices that the editor presents.

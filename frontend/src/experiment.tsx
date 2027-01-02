@@ -1,3 +1,4 @@
+import { parameterIssue } from "./physicsRegistry";
 import { studyMetrics } from "./studyMetrics";
 import {fittedDomain} from "./solid";
 import { thermalControls, machineModel, analysisInputs, isRotating } from "./physicsRegistry";
@@ -194,7 +195,11 @@ export function studyInputs(base: Model) {
   if (analysis) {
     const inputs=analysisInputs(analysis).flatMap(({id,label,unit,value,integer}):Axis[]=>{
       if(integer)return [];
-      return [{key:label,unit,value,set:(p,n)=>{p.analysis!.options[id]=n}}];
+      return [{key:label,unit,value,set:(p,n)=>{
+        const issue=parameterIssue(id,n);
+        if(issue?.severity==="Error") throw Error(issue.message);
+        p.analysis!.options[id]=n;
+      }}];
     });
     if(base.format===3 && base.physics==="solid"){
       if (base.thermalLoad) for(const [id,key,unit] of thermalControls) {

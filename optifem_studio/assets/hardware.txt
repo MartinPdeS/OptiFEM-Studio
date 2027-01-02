@@ -105,3 +105,14 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+Faceted aircraft scatterer · NASA Common Research Model
+https://www.nasa.gov/common_research_model/high-speed-crm/geometry/
+STP Files, Wing/Body/Nacelle/Pylon/Tail = 0 deg, DPW4_wbt_ih+0_n+p_v04.stp
+Rebuild with tools/aircraft_cad.py and the extracted NASA STEP file.
+Studio mirrors the half-model, scales it to 0.8 µm nose to tail and uses
+one lossy optical dielectric. The Geometry view shows the tessellated CAD.
+The five tetrahedral meshes share a closed, simplified boundary between
+air and dielectric. The mesh generator seals seams on a 1 nm lattice and
+regularizes the fuselage triangles. Thin features are approximate and the default scattering
+cross section is mesh-sensitive. This is an optical demonstration.

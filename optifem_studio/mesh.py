@@ -114,10 +114,26 @@ def fitted_mesh(*, extent, size, grid, spacing, mode, layers, order, solids, pro
                     raise ValueError("Use the cooled shaft restraint and surface heating alone for the turbofan.")
             if "heated" in data and (project.get("sink") != "z_max" or (project.get("structural") and "turbofan" not in project) or project.get("transient")):
                 raise ValueError("Use steady conduction with the supplied cooling patches.")
+            points = data["points"] * stretch
+            cells = data["cells"]
+            regions = data.get("regions")
+            if mode == "scattering":
+                if not project.get("fittedRegions"):
+                    raise ValueError("Assign the aircraft dielectric before solving.")
+                # Supplied meshes have two absorbing intervals per side. Stretch
+                # only the exterior, keeping each physical interface fixed.
+                boundary = size * 0.5e-6
+                if layers:
+                    points += np.sign(points) * np.maximum(abs(points) - boundary, 0) * (layers / 2 - 1)
+                else:
+                    # Geometry-only callers request the physical box without PML.
+                    inside = np.all(abs(points[cells].mean(axis=1)) < boundary, axis=1)
+                    used, indices = np.unique(cells[inside], return_inverse=True)
+                    points, cells, regions = points[used], indices.reshape(-1, 4), regions[inside]
             mesh = HardwareSpace(
-                design=design, stretch=stretch, points=data["points"] * stretch, cells=data["cells"],
+                design=design, stretch=stretch, points=points, cells=cells,
                 patches={key[6:]: data[key] for key in data.files if key.startswith("patch_")},
-                heated=data.get("heated"), cooled=data.get("cooled"), regions=data.get("regions"),
+                heated=data.get("heated"), cooled=data.get("cooled"), regions=regions,
             )
         kind = project.get("analysis", {}).get("kind")
         if kind == "rotation" and not spec.get("shaft"):

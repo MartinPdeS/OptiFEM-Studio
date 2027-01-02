@@ -1,13 +1,14 @@
+import { PlotIcon, PlotRange } from "./PlotGallery";
 import { ContourIntervals } from "./ContourIntervals";
 import { RotateCcw } from "lucide-react";
-import { ResultSlot } from "./ResultsPanel";
+import { PlotChoice, ResultSlot } from "./ResultsPanel";
 import { LayerControl } from "../vendor/scientific-studio/views";
-import { FieldViews, GeometryButton } from "../vendor/scientific-studio/components";
+import { GeometryButton } from "../vendor/scientific-studio/components";
 import { MeshStyleEditor } from "./MeshStyle";
 import { dimensionInput, bindDimension } from "./geometry";
 import { Options } from "./options";
 import {
-  Wind, MoveUpRight, Map as MapIcon, Mountain, Waves, Grid2X2,
+  Wind, MoveUpRight, ScanLine, Grid2X2,
 
 } from "lucide-react";
 import { Tool, title } from "./model";
@@ -115,13 +116,21 @@ export function PlanarTools({ state }: { state: Props }) {
       ) : view === "mesh" ? null : (
         result && (
           <>
-            {!compare && (surfaceSupport || phaseAvailable || result?.channel?.z) && <FieldViews choices={[
-              {label:"Map",active:!alternate,help:"Inspect the solved cells and place probes on the cross section.",run:()=>display("Map"),icon:<MapIcon/>},
-              ...(surfaceSupport ? [{label:"Surface",active:representation==="Surface",help:"Plot field values as height. Drag to rotate the surface.",run:()=>display("Surface"),icon:<Mountain/>}] : []),
-              ...(result?.channel?.z ? [{label:"3D paths",active:representation==="Paths",help:"Orbit the channel and follow particle trajectories at the selected time.",run:()=>display("Paths"),icon:<Wind/>}] : []),
-              ...(phaseAvailable ? [{label:"Vectors",active:representation==="Phase",help:"Animate the selected mode’s transverse electric or magnetic field.",run:()=>display("Phase"),icon:<Waves/>}] : []),
-            ]}/>}
-            {!alternate && <>
+            <div className="result-group view-choices" role="group" aria-label="Field view">
+              <PlotChoice label="Map" icon={<PlotIcon label="Map" palette={map}/>} active={!alternate}
+                help="Inspect solved cells and place probes on the cross section."
+                select={()=>display("Map")}/>
+              <PlotChoice label="Surface" icon={<PlotIcon label="Surface" palette={map}/>} active={!compare && representation==="Surface"}
+                unavailable={compare ? "Exit comparison to use a surface." : !surfaceSupport ? "Surface plots require WebGL 2." : undefined}
+                help="Plot field values as height. Drag to rotate the surface." select={()=>display("Surface")}/>
+              <PlotChoice label="3D paths" icon={<PlotIcon label="3D paths" palette={map}/>} active={!compare && representation==="Paths"}
+                unavailable={compare ? "Exit comparison to view paths." : !result.channel?.z ? "Requires particle trajectories with depth data." : undefined}
+                help="Orbit the channel and follow particle trajectories." select={()=>display("Paths")}/>
+              <PlotChoice label="Vectors" icon={<PlotIcon label="Vectors" palette={map}/>} active={!compare && representation==="Phase"}
+                unavailable={compare ? "Exit comparison to view vectors." : !phaseAvailable ? "Requires an optical mode with transverse field components." : undefined}
+                help="Animate the selected mode’s transverse field." select={()=>display("Phase")}/>
+            </div>
+            {!alternate && <ResultSlot name="overlays">
               <div className="result-group overlays" role="group" aria-label="Field overlays">
                 {vector && <>
                   <button aria-label={current?.planar?"Arrows":vector.name+" arrows"} aria-pressed={vectors}
@@ -133,11 +142,14 @@ export function PlanarTools({ state }: { state: Props }) {
                     <Wind/><span>{texture?"Texture":"Streamlines"}</span>
                   </button>
                 </>}
+                <button aria-label="Contours" aria-pressed={contours} onClick={()=>contour(!contours)}>
+                  <ScanLine/><span>Contours</span>
+                </button>
                 <button aria-label="Mesh overlay" data-help="Show triangle edges over the field." aria-pressed={overlay} onClick={()=>setOverlay(!overlay)}>
                   <Grid2X2/><span>Mesh</span>
                 </button>
               </div>
-            </>}
+            </ResultSlot>}
           </>
         )
       )}
@@ -148,7 +160,10 @@ export function PlanarTools({ state }: { state: Props }) {
     </ResultSlot>}
     {active && view === "result" && current && !alternate && (
       <ResultSlot name="appearance"><div id="plot-settings">
-        <details open className="plot-colors"><summary>Color &amp; scale</summary>
+        <details className="plot-colors"><summary>
+          <PlotRange name={current.name} unit={current.unit} palette={map} low={low} high={high}
+            manual={!!state.bounds} mapping={useLog?"Log":"Linear"}/>
+        </summary>
         <div className="group color-controls">
             <label
               className="palette-picker"

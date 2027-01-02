@@ -80,12 +80,64 @@ A stored second model would require migrations and synchronization on
 every undo, import and edit. Deriving the plan on demand keeps existing
 archives readable and avoids updating the review during playback.
 Transfer edits go through the editor's undo history. Required transfers
-have no edit action. A new coupling requires support in the solver adapter
-as well as the editor.
+have no edit action. New built-in feedback laws require support in the
+solver adapter and the editor.
 
 Run ``node tests/physics-plan.mjs`` from ``frontend/`` to check catalog
 compatibility, input visibility, model transitions and transfer changes.
 The browser test ``test_physics_review`` checks navigation back to the editor.
+
+Executable field stages
+-----------------------
+
+The optional version 1 ``fieldSystem`` in a project is the common input
+to :ref:`Coupled fields <coupled-fields>` and ``Model.with_fields``.
+Each stage holds equations that share a linear finite element space.
+Each input identifies its origin, field, unit, effect, gain and reference.
+Study setups and archives carry the definition. Projects without this key
+continue through the original solver path.
+
+.. code-block:: text
+
+   Project + fieldSystem
+       |-- fieldSystem.ts             editor validation and ordering
+       |-- physicsPlan.ts             Review and Study
+       +-- builder.calculate
+            |-- compile_physics       validate and order dependencies
+            |-- original solve        fresh physical mesh and fields
+            +-- execute_fields        bind by origin, name and unit
+                 |-- solve_equations  OptiFEM assembly and solution per stage
+                 +-- result           fields, means, residuals, physicsPlan
+
+The Python compiler validates the dependency graph before meshing.
+The executor checks actual output labels and units after the original
+solve. A missing or ambiguous input fails the run. The project contains
+no numerical arrays for transfers. Renaming a field referenced by another
+stage requires updating the dependent input.
+
+The physical result mesh supplies the connectivity and coordinates in
+micrometres. The executor converts coordinates to metres and builds one
+base space and an optional refined space. Section fields use cell samples for display. Custom section equations pass
+their nodal solution directly to downstream stages to preserve the consistent
+mass coupling. These temporary coefficients stay inside the solver.
+For volume fields the executor prefers raw cell samples over interpolated
+display values. It applies the consistent mass matrix to nodal sources
+and takes cell means of nodal coefficient inputs. Transfers between
+additional stages retain the nodal solution even for a section.
+
+The optional ``refined`` list contains zero-based stage indices. OptiFEM
+interpolates nodal fields between spaces and cell loads inherit their
+parent values. Means use the receiving mesh before display interpolation.
+The optional ``time`` object sets ``duration`` in seconds and ``steps``.
+The executor keeps each stage’s previous state on its own mesh.
+For steady feedback, the outer solve applies 50% relaxation and checks
+the absolute input mismatch against 1e-12 plus 1e-7 times the larger
+absolute input. After 40 unsuccessful solves the run fails.
+
+The execution record lists input associations, methods, unknown counts,
+memory estimates, diagnostics and residuals. Binary checkpoints preserve
+this record alongside the model. A small algebraic residual alone gives
+no assurance of mesh independence or physical validity.
 
 From input to result
 --------------------

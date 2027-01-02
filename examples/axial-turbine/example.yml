@@ -4,6 +4,7 @@ catalog_order: 493
 new: true
 category: Mechanics
 description: Axial gas turns through 18 fixed guide vanes and drives a 24-blade jet turbine. Change the vane angle to explore torque, power and centrifugal stress. A 3D potential-flow solve in one repeated stator passage feeds a rotor momentum balance and elastic solid model. The rotor passage and exhaust flow are unresolved.
+  Compare local von Mises stress with an editable 2 mm spatial average in Coupled fields. The length is illustrative.
 kind: volume
 thumbnail: thumbnail.webp
 thumbnail_caption: Displacement
@@ -27,6 +28,7 @@ visualization:
 validation:
   finite_fields: true
   required_fields:
+  - NonlocalStress
   - Displacement
   metrics:
   - name: Peak displacement (nm)
@@ -36,6 +38,20 @@ validation:
     expected: 9222.644
     tolerance: 0.1
 model:
+  field_system:
+    version: 1
+    stages:
+    - - name: NonlocalStress
+        unit: 'MPa'
+        inputs:
+        - {from: model, field: Von Mises stress, unit: 'MPa', gain: 1, reference: 0}
+        diffusion: 4.0e-06
+        reaction: 1
+        source: 0
+        drift: [0, 0, 0]
+        coupling: [0]
+        regions: {}
+        faces: [{kind: flux, value: 0}, {kind: flux, value: 0}, {kind: flux, value: 0}, {kind: flux, value: 0}, {kind: flux, value: 0}, {kind: flux, value: 0}]
   project_format_version: 3
   name: Jet turbine rotor
   size_micrometers:

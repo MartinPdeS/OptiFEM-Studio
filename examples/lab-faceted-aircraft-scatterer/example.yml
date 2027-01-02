@@ -3,8 +3,11 @@ catalog_order: 320
 new: true
 name: Faceted aircraft scatterer
 category: Maxwell
-description: Engineering showcase · Inspect broadside scattering from a scaled flying-wing
-  silhouette with a lossy dielectric skin model. No radar signature claim.
+description: Engineering showcase · Illuminate a 0.8 µm optical replica of NASA’s
+  Common Research Model from the nose. The mirrored DPW4 STEP geometry includes the
+  wing, fuselage, nacelles, pylons and horizontal tail. The mesh follows a sealed
+  approximation of the aircraft with one dielectric throughout. No radar signature
+  claim.
 kind: volume
 thumbnail: thumbnail.webp
 thumbnail_motion: rotate
@@ -25,8 +28,8 @@ validation:
   - '|E scattered|'
   metrics:
   - name: Scattering (µm²)
-    expected: 0.03850184604357822
-    tolerance: 0.00038501846043578216
+    expected: 0.0013314867167730725
+    tolerance: 1.3314867167730726e-05
 model:
   project_format_version: 3
   name: Faceted aircraft scatterer
@@ -35,9 +38,9 @@ model:
   - 1.2
   - 1.2
   grid:
-  - 6
-  - 6
-  - 6
+  - 13
+  - 13
+  - 13
   physics: scattering
   background_material:
     refractive_index: 1
@@ -46,55 +49,7 @@ model:
     volumetric_heat_source: 0
     electrical_conductivity: 1
     relative_permittivity: 1
-  items:
-  - name: Flying wing
-    kind: extrusion
-    operation: layer
-    center_micrometers:
-    - 0
-    - 0
-    - 0
-    size_micrometers:
-    - 0.65
-    - 0.598
-    - 0.12
-    material:
-      refractive_index: 1.65
-      loss: 0.045
-      thermal_conductivity: 1.4
-      volumetric_heat_source: 0
-      electrical_conductivity: 1
-      relative_permittivity: 1
-    points:
-    - - -0.5
-      - -0.32
-    - - -0.39
-      - -0.07
-    - - -0.092
-      - 0.26
-    - - 0
-      - 0.5
-    - - 0.092
-      - 0.26
-    - - 0.39
-      - -0.07
-    - - 0.5
-      - -0.32
-    - - 0.28
-      - -0.225
-    - - 0.192
-      - -0.395
-    - - 0.095
-      - -0.32
-    - - 0
-      - -0.5
-    - - -0.095
-      - -0.32
-    - - -0.192
-      - -0.395
-    - - -0.28
-      - -0.225
-    mesh_size_micrometers: 0.125
+  items: []
   voltage: 2
   electrodes: x
   sink: z_min
@@ -108,9 +63,21 @@ model:
   order: 1
   wavelength_micrometers: 1
   linear_solver: direct
+  hardware_design: crm
+  fitted_regions:
+  - name: NASA CRM airframe
+    material_name: Lossy dielectric
+    material:
+      refractive_index: 1.65
+      loss: 0.045
+      thermal_conductivity: 1.4
+      volumetric_heat_source: 0
+      electrical_conductivity: 1
+      relative_permittivity: 1
 studies:
 - id: lab-faceted-aircraft-scatterer
-  hint: Inspect the cross sections over a narrow band for fixed material coefficients.
+  hint: Compare scattering and absorption for the scaled NASA CRM. The thin wings
+    are mesh-sensitive. Check refinement before interpreting cross sections.
   order: 320
   plan:
     version: 1
@@ -160,20 +127,20 @@ refinement:
   quantity: Scattering (µm²)
   levels:
   - grid:
-    - 5
-    - 5
-    - 4
-    cells: 5044
-    value: 0.04127276358264999
+    - 10
+    - 10
+    - 10
+    cells: 9071
+    value: 0.0013529299999634286
   - grid:
-    - 6
-    - 6
-    - 6
-    cells: 5160
-    value: 0.03850184604357822
+    - 13
+    - 13
+    - 13
+    cells: 15014
+    value: 0.0013314867167730725
   - grid:
-    - 8
-    - 8
-    - 8
-    cells: 8442
-    value: 0.03862531942239535
+    - 17
+    - 17
+    - 17
+    cells: 18365
+    value: 0.0013476298553374768

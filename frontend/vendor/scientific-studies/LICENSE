@@ -1,0 +1,18 @@
+OptiFEM Studio proprietary notice
+Copyright (c) 2026 Martin Poinsinet de Sivry-Houle. All rights reserved.
+
+New first-party changes after the MIT baseline below are proprietary.
+No license to use, reproduce, modify, distribute, sublicense or provide
+these changes as a service is granted here. Permission requires a separate
+written agreement with the rights holder. Applicable law, existing licenses
+and rights granted under the hosting platform's terms remain unaffected.
+
+The first-party material already published under MIT through commit
+af473530f1454479fc6b5ea2768d6e534b7afc22 remains available under its original
+terms in LICENSE-MIT.txt, including when extracted unchanged. This change
+does not revoke any earlier grant. Third-party components retain their own
+licenses. This is the original master snapshot before the licensing merge and
+history consolidation. Its tree is preserved in the preceding milestone.
+
+See optifem_studio/assets/NOTICE.txt and the frontend vendor licenses
+for additional notices. No rights to the OptiFEM engine are granted here.

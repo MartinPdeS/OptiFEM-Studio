@@ -64,14 +64,13 @@ export function ChannelSettings({project, edit, panel}: {project:Project;edit:(c
     </Group>
     <Group name="Transport">
       {flow.turbulent && <>
-        <Check label="Wall heat transfer" value={flow.wallHeating} help="Thermally developed mean flow with equal heat flux on both walls. Properties stay constant." onChange={wallHeating=>update({wallHeating})}/>
+        <Check label="Wall heat transfer" value={flow.wallHeating} help="Thermally developed mean flow with equal heat flux on both walls. Properties stay constant. Compare outlet wall and bulk temperatures in Results. Nusselt uses twice the full gap as hydraulic diameter." onChange={wallHeating=>update({wallHeating})}/>
         {flow.wallHeating && <>
           <NumberBox label="Inlet bulk" unit="K" value={flow.inlet} min={1} max={5000} onChange={inlet=>update({inlet})}/>
           <NumberBox label="Wall flux" unit="W/m²" value={flow.wallFlux} min={-1e9} max={1e9} help="Positive heats the fluid. Negative cools it." onChange={wallFlux=>update({wallFlux})}/>
           <NumberBox label="Specific heat" unit="J/kg K" value={flow.specificHeat} min={1} max={1e6} onChange={specificHeat=>update({specificHeat})}/>
           <NumberBox label="Conductivity" unit="W/m K" value={flow.fluidK} min={.001} max={1e4} onChange={fluidK=>update({fluidK})}/>
           <NumberBox label="Turbulent Pr" value={flow.eddyPr} min={.1} max={5} onChange={eddyPr=>update({eddyPr})}/>
-          <small>Compare the outlet wall and bulk temperatures in Results. Nusselt uses twice the full gap as hydraulic diameter.</small>
         </>}
       </>}
       {!flow.focusing && !flow.turbulent && !flow.wake && <Choice label="Scalar" value={flow.transport} choices={{none:"None",heat:"Heat",dye:"Dye"}} help="Heat or dye travels with the fluid without changing its properties. Dye enters in the upper half." onChange={transport=>update({transport,diffusivity:transport==="dye"?.012:.143})}/>}
@@ -79,10 +78,9 @@ export function ChannelSettings({project, edit, panel}: {project:Project;edit:(c
         <NumberBox label="Inlet temperature" unit="K" value={flow.inlet} min={1} max={5000} onChange={inlet=>update({inlet})}/>
         <NumberBox label="Wall temperature" unit="K" value={flow.wall} min={1} max={5000} onChange={wall=>update({wall})}/>
       </>}
-      {flow.focusing && <small>At least two sample particles must all reach the detector to report span and center. Extend Duration if crossings are missing.</small>}
       <Check label="Track particles" value={!!flow.particles} help="Release particles at the inlet. Marker size is illustrative. Set the observation time in Study." onChange={on=>update({particles:on?channelDefaults.particles:0})}/>
       {!!flow.particles && <>
-        <NumberBox label="Particles" help="More particles sample more paths without changing the solved fluid velocity." integer min={1} max={64} value={flow.particles} onChange={particles=>update({particles})}/>
+        <NumberBox label="Particles" help={flow.focusing ? "Use at least two sample particles. All must reach the detector to report span and center. Extend Duration if crossings are missing." : "More particles sample more paths without changing the solved fluid velocity."} integer min={1} max={64} value={flow.particles} onChange={particles=>update({particles})}/>
         {flow.particles>1 && <NumberBox label="Band width" help="Percentage of inlet height covered by the sample." unit="%" fixedUnit min={1} max={99} value={flow.spread} onChange={spread=>update({spread})}/>}
         {!!flow.depth && flow.particles>1 && <NumberBox label="Depth spread" unit="%" fixedUnit min={0} max={99} value={flow.depthSpread} help="Distribute releases across the channel depth. Zero injects at the midplane." onChange={depthSpread=>update({depthSpread})}/>}
         <NumberBox label="Band center" help="Offset from the channel center in percent of inlet height." unit="%" fixedUnit min={-49} max={49} value={flow.offset} onChange={offset=>update({offset})}/>

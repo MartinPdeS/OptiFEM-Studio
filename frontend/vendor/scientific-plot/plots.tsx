@@ -1,9 +1,17 @@
-import { FigureEditor } from "./figures";
-import { measureCurve, fitInterval } from "./measurements";
+import { PlotWorkspace } from "./workspace.js";
+import type { ChartConfig } from "./chart.js";
+import { plotPath } from "./paths.js";
+export { plotPath } from "./paths.js";
+import { download } from "./output.js";
+import { FigureEditor } from "./figures.js";
+import { measureCurve, fitInterval } from "./measurements.js";
 import { useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 
 export type PlotSeries = {
   name: string;
+  horizontal?: string;
+  unit?: string;
+  error?: ArrayLike<number>;
   x: ArrayLike<number>;
   y: ArrayLike<number | null>;
   color?: string;
@@ -12,7 +20,11 @@ export type PlotSeries = {
 };
 export type PlotSample = { series: number; index: number; x: number; y: number };
 export type PlotProps = {
-  capturePanel?:()=>{title:string;image:string;metadata?:unknown};
+  configuration?: ChartConfig;
+  onConfigure?: (value: ChartConfig) => void;
+  allowStyleSaving?: boolean;
+  figureEditor?: boolean;
+  capturePanel?: () => { title: string; image: string; metadata?: unknown };
   horizontal: string;
   vertical: string;
   series: PlotSeries[];
@@ -28,52 +40,11 @@ const colors = ["#358ad4", "#d87a35", "#269d89", "#ae75d1", "#c85c7c"];
 const label = (n: number) => Number(n.toPrecision(5)).toString();
 const quoted = (s: string) => '"' + s.replaceAll('"', '""') + '"';
 
-function download(data: Blob, name: string) {
-  const link = document.createElement("a");
-  link.href = URL.createObjectURL(data);
-  link.download = name;
-  link.click();
-  setTimeout(() => URL.revokeObjectURL(link.href), 1000);
-}
-
-// Keep the first, last and both extremes of each consecutive pixel column.
-// Null samples split the path even inside one column. Picking uses the original samples.
-export function plotPath(
-  x: ArrayLike<number>,
-  y: ArrayLike<number | null>,
-  X: (n: number) => number,
-  Y: (n: number) => number,
-) {
-  let path = "",
-    start = true;
-  for (let i = 0; i < x.length; ) {
-    const column = Math.floor(X(x[i]));
-    const v = y[i];
-    if (!Number.isFinite(column) || v == null || !Number.isFinite(Y(v))) {
-      start = true;
-      i++;
-      continue;
-    }
-    let low = i,
-      high = i,
-      end = i + 1;
-    while (end < x.length && Math.floor(X(x[end])) === column) {
-      const value = y[end];
-      if (value == null || !Number.isFinite(Y(value))) break;
-      if (value < y[low]!) low = end;
-      if (value > y[high]!) high = end;
-      end++;
-    }
-    for (const index of new Set([i, Math.min(low, high), Math.max(low, high), end - 1])) {
-      path += (start ? "M" : "L") + X(x[index]).toFixed(2) + "," + Y(y[index]!).toFixed(2);
-      start = false;
-    }
-    i = end;
-  }
-  return path;
-}
-
 export function ScientificPlot({
+  configuration,
+  onConfigure,
+  allowStyleSaving,
+  figureEditor = true,
   capturePanel,
   horizontal,
   vertical,
@@ -90,12 +61,21 @@ export function ScientificPlot({
   const [[width, height], resize] = useState([480, 220]);
   const [hidden, hide] = useState<number[]>([]);
   const [showStats, stats] = useState(false);
-  const metrics = useMemo(() => (showStats ? series.map((s) => {
-    let span: number[]=[];
-    const stats=measureCurve(s.x,s.y,(left,right)=>{span=[left,right]});
-    return stats && {...stats,span};
-  }) : []), [showStats, series]);
+  const metrics = useMemo(
+    () =>
+      showStats
+        ? series.map((s) => {
+            let span: number[] = [];
+            const stats = measureCurve(s.x, s.y, (left, right) => {
+              span = [left, right];
+            });
+            return stats && { ...stats, span };
+          })
+        : [],
+    [showStats, series]
+  );
   const [log, setLog] = useState(false);
+  const [more, toggleMore] = useState(false);
   const [editor, editFigure] = useState(false);
   const panel = useRef<HTMLDivElement>(null);
   const [expanded, expand] = useState(false);
@@ -116,7 +96,7 @@ export function ScientificPlot({
   const [fitLine, setFitLine] = useState(false);
   const [windowed, zoom] = useState<Domain>();
   const [hover, point] = useState<PlotSample | null>(null);
-  const [marks, mark]=useState<(PlotSample & {name:string})[]>([]);
+  const [marks, mark] = useState<(PlotSample & { name: string })[]>([]);
   const [pins, pin] = useState<PlotSample[]>([]);
   const interval = useMemo(() => {
     if (pins.length !== 2 || pins[0].series !== pins[1].series) return null;
@@ -185,8 +165,10 @@ export function ScientificPlot({
   const Y = (y: number) => top + (h * (d - (log ? Math.log10(y) : y))) / (d - c);
   const traces = useMemo(
     () =>
-      series.map(({ x, y, style }, i) => (hidden.includes(i) || style === "points" ? "" : plotPath(x, y, X, Y))),
-    [series, hidden, log, logX, a, b, c, d, w, h],
+      series.map(({ x, y, style }, i) =>
+        hidden.includes(i) || style === "points" ? "" : plotPath(x, y, X, Y)
+      ),
+    [series, hidden, log, logX, a, b, c, d, w, h]
   );
   const available = Number.isFinite(bounds[0]);
   const external = cursor == null || hidden.includes(cursorSeries) ? null : series[cursorSeries]?.y[cursor];
@@ -211,7 +193,7 @@ export function ScientificPlot({
       changeZoom(
         event.deltaY > 0 ? 1.2 : 1 / 1.2,
         (event.clientX - box.left - left) / w,
-        1 - (event.clientY - box.top - top) / h,
+        1 - (event.clientY - box.top - top) / h
       );
     };
     node.addEventListener("wheel", wheel, { passive: false });
@@ -289,7 +271,9 @@ export function ScientificPlot({
       key.setAttribute("x", "12");
       key.setAttribute("y", String(total - 5));
       key.textContent =
-        "┄ A–B fit · slope " + label(interval.slope) + (interval.r2 == null ? "" : " · R² " + label(interval.r2));
+        "┄ A–B fit · slope " +
+        label(interval.slope) +
+        (interval.r2 == null ? "" : " · R² " + label(interval.r2));
       copy.append(key);
     }
     copy.setAttribute("width", String(width));
@@ -325,7 +309,9 @@ export function ScientificPlot({
       className="scientific-plot"
       ref={panel}
       style={{
-        ...(expanded ? { background: "var(--panel,#202832)", padding: 20, boxSizing: "border-box" as const } : {}),
+        ...(expanded
+          ? { background: "var(--panel,#202832)", padding: 20, boxSizing: "border-box" as const }
+          : {}),
         height: "100%",
         minWidth: 0,
         display: "grid",
@@ -334,113 +320,143 @@ export function ScientificPlot({
         gap: 3,
       }}
     >
-      <div style={{ display: "flex", gap: 4, overflowX: "auto", alignItems: "center", whiteSpace: "nowrap" }}>
-        {series.map((s, i) => (
+      <div style={{ minWidth: 0 }}>
+        <div style={{ display: "flex", gap: 4, alignItems: "center", flexWrap: "wrap" }}>
+          <div style={{ display: "flex", flex: "1 1 92px", minWidth: 0, gap: 3, overflowX: "auto" }}>
+            {series.map((s, i) => (
+              <button
+                type="button"
+                key={i}
+                aria-pressed={!hidden.includes(i)}
+                style={{
+                  fontSize: 12,
+                  flexShrink: 0,
+                  borderBottom:
+                    "2px " + (s.dashed ? "dashed " : "solid ") + (s.color ?? colors[i % colors.length]),
+                  opacity: hidden.includes(i) ? 0.55 : 1,
+                }}
+                onClick={() => {
+                  hide((old) => (old.includes(i) ? old.filter((k) => k !== i) : [...old, i]));
+                  zoom(undefined);
+                  setLogX(false);
+                  setLog(false);
+                  pin([]);
+                  sample(null);
+                }}
+              >
+                {s.name}
+              </button>
+            ))}
+          </div>
+          {figureEditor && (
+            <button type="button" onClick={() => editFigure(true)}>
+              Figure editor
+            </button>
+          )}
+
+          {typeof document !== "undefined" && document.fullscreenEnabled && (
+            <button
+              type="button"
+              aria-label={expanded ? "Exit full plot" : "Expand plot"}
+              title="Fullscreen plot"
+              onClick={() => (expanded ? document.exitFullscreen() : panel.current?.requestFullscreen())}
+            >
+              {expanded ? "Exit" : "⛶"}
+            </button>
+          )}
           <button
             type="button"
-            key={i}
-            aria-pressed={!hidden.includes(i)}
-            style={{
-              fontSize: 12,
-              flexShrink: 0,
-              borderBottom: "2px " + (s.dashed ? "dashed " : "solid ") + (s.color ?? colors[i % colors.length]),
-              opacity: hidden.includes(i) ? 0.55 : 1,
-            }}
+            disabled={!available}
+            aria-label="Plot axes and appearance"
+            onClick={() => settings.current?.showModal()}
+          >
+            Axes
+          </button>
+          <button type="button" onClick={() => zoom(undefined)}>
+            Fit
+          </button>
+          <button type="button" aria-pressed={showStats} onClick={() => stats(!showStats)}>
+            Measure
+          </button>
+          <PlotWorkspace
+            {...{ series, horizontal, vertical, filename, configuration, onConfigure, onSample, onSelect, allowStyleSaving }}
+          />
+          <button
+            type="button"
+            aria-label="More plot tools"
+            title="Zoom and export"
+            aria-expanded={more}
+            onClick={() => toggleMore(!more)}
+          >
+            •••
+          </button>
+        </div>
+        <div
+          style={{
+            display: more ? "flex" : "none",
+            flexWrap: "wrap",
+            gap: 4,
+            justifyContent: "flex-end",
+            marginTop: 3,
+          }}
+        >
+          <button
+            type="button"
+            aria-pressed={boxMode}
+            onClick={() => setBoxMode(!boxMode)}
+            title="Drag to zoom a region. Shift-drag also works in pan mode."
+          >
+            Box zoom
+          </button>
+          <button type="button" aria-label="Zoom plot in" onClick={() => changeZoom(0.7)}>
+            +
+          </button>
+          <button type="button" aria-label="Zoom plot out" onClick={() => changeZoom(1 / 0.7)}>
+            −
+          </button>
+          <button
+            type="button"
+            disabled={!positive || !available}
+            aria-pressed={log}
+            title="Logarithmic Y requires positive samples"
             onClick={() => {
-              hide((old) => (old.includes(i) ? old.filter((k) => k !== i) : [...old, i]));
+              setLog(!log);
               zoom(undefined);
-              setLogX(false);
-              setLog(false);
-              pin([]);
-              sample(null);
             }}
           >
-            {s.name}
+            Log Y
           </button>
-        ))}
-        <button type="button" onClick={() => editFigure(true)}>
-          Figure editor
-        </button>
-        <span style={{ flex: 1 }} />
-        {typeof document !== "undefined" && document.fullscreenEnabled && (
+          <button type="button" onClick={() => exportImage(false)}>
+            SVG
+          </button>
+          <button type="button" onClick={() => exportImage(true)}>
+            PNG
+          </button>
           <button
             type="button"
-            aria-label={expanded ? "Exit full plot" : "Expand plot"}
-            title="Fullscreen plot"
-            onClick={() => (expanded ? document.exitFullscreen() : panel.current?.requestFullscreen())}
+            title="All original samples"
+            onClick={() => {
+              const rows = [["Series", horizontal, vertical].map(quoted).join(",")];
+              for (const s of series)
+                for (let i = 0; i < s.x.length; i++) {
+                  rows.push(
+                    [
+                      quoted(s.name),
+                      Number.isFinite(s.x[i]) ? s.x[i] : "",
+                      Number.isFinite(s.y[i]) ? s.y[i] : "",
+                    ].join(",")
+                  );
+                }
+              download(new Blob([rows.join("\r\n")], { type: "text/csv" }), filename + ".csv");
+            }}
           >
-            {expanded ? "Exit" : "⛶"}
+            CSV
           </button>
-        )}
-        <button
-          type="button"
-          disabled={!available}
-          aria-label="Plot axes and appearance"
-          onClick={() => settings.current?.showModal()}
-        >
-          Axes
-        </button>
-        <button
-          type="button"
-          aria-pressed={boxMode}
-          onClick={() => setBoxMode(!boxMode)}
-          title="Drag to zoom a region. Shift-drag also works in pan mode."
-        >
-          Box zoom
-        </button>
-        <button type="button" aria-label="Zoom plot in" onClick={() => changeZoom(0.7)}>
-          +
-        </button>
-        <button type="button" aria-label="Zoom plot out" onClick={() => changeZoom(1 / 0.7)}>
-          −
-        </button>
-        <button type="button" onClick={() => zoom(undefined)}>
-          Fit
-        </button>
-        <button
-          type="button"
-          disabled={!positive || !available}
-          aria-pressed={log}
-          title="Logarithmic Y requires positive samples"
-          onClick={() => {
-            setLog(!log);
-            zoom(undefined);
-          }}
-        >
-          Log Y
-        </button>
-        <button type="button" aria-pressed={showStats} onClick={() => stats(!showStats)}>
-          Measure
-        </button>
-        <button type="button" onClick={() => exportImage(false)}>
-          SVG
-        </button>
-        <button type="button" onClick={() => exportImage(true)}>
-          PNG
-        </button>
-        <button
-          type="button"
-          title="All original samples"
-          onClick={() => {
-            const rows = [["Series", horizontal, vertical].map(quoted).join(",")];
-            for (const s of series)
-              for (let i = 0; i < s.x.length; i++) {
-                rows.push(
-                  [
-                    quoted(s.name),
-                    Number.isFinite(s.x[i]) ? s.x[i] : "",
-                    Number.isFinite(s.y[i]) ? s.y[i] : "",
-                  ].join(","),
-                );
-              }
-            download(new Blob([rows.join("\r\n")], { type: "text/csv" }), filename + ".csv");
-          }}
-        >
-          CSV
-        </button>
+        </div>
       </div>
-      {editor && (
-        <FigureEditor capturePanel={capturePanel}
+      {figureEditor && editor && (
+        <FigureEditor
+          capturePanel={capturePanel}
           series={series}
           horizontal={horizontal}
           vertical={vertical}
@@ -551,7 +567,10 @@ export function ScientificPlot({
               ["PNG scale", "resolution", resolution, [1, 2, 3, 4]],
             ] as const
           ).map(([name, key, value, options]) => (
-            <label key={key} style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+            <label
+              key={key}
+              style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}
+            >
               {name}
               <select name={key} defaultValue={value}>
                 {options.map((v) => (
@@ -618,7 +637,13 @@ export function ScientificPlot({
         onPointerDown={(e) => {
           if (e.button !== 0 || !available) return;
           e.currentTarget.setPointerCapture(e.pointerId);
-          drag.current = { box: boxMode || e.shiftKey, x: e.clientX, y: e.clientY, range: domain, moved: false };
+          drag.current = {
+            box: boxMode || e.shiftKey,
+            x: e.clientX,
+            y: e.clientY,
+            range: domain,
+            moved: false,
+          };
         }}
         onPointerMove={(e) => {
           const start = drag.current;
@@ -635,7 +660,12 @@ export function ScientificPlot({
               return;
             }
             const [l, r, u, v] = start.range;
-            zoom([l - (dx * (r - l)) / w, r - (dx * (r - l)) / w, u + (dy * (v - u)) / h, v + (dy * (v - u)) / h]);
+            zoom([
+              l - (dx * (r - l)) / w,
+              r - (dx * (r - l)) / w,
+              u + (dy * (v - u)) / h,
+              v + (dy * (v - u)) / h,
+            ]);
             return;
           }
           const rect = e.currentTarget.getBoundingClientRect();
@@ -722,7 +752,8 @@ export function ScientificPlot({
                       />
                       {(s.style === "points" ||
                         markers === "Show" ||
-                        (markers === "Auto" && (s.style === "both" || (s.style == null && s.x.length <= 100)))) &&
+                        (markers === "Auto" &&
+                          (s.style === "both" || (s.style == null && s.x.length <= 100)))) &&
                         Array.from(s.x, (x, j) => {
                           const v = s.y[j];
                           return v != null && Number.isFinite(X(x)) && Number.isFinite(Y(v)) ? (
@@ -730,7 +761,7 @@ export function ScientificPlot({
                           ) : null;
                         })}
                     </g>
-                  ),
+                  )
               )}
               {box && (
                 <rect
@@ -754,16 +785,38 @@ export function ScientificPlot({
                   strokeDasharray="6 3"
                 />
               )}
-              {metrics.map((m,i)=>m && !hidden.includes(i) && m.span.length===2 &&
-                [X(m.span[0]),X(m.span[1]),Y(m.maximum/2)].every(Number.isFinite) &&
-                <path key={i} stroke={series[i].color??colors[i%colors.length]} strokeWidth={2}
-                  fill="none" strokeDasharray="5 2"
-                  d={`M${X(m.span[0])},${Y(m.maximum/2)-5}v10m0,-5H${X(m.span[1])}m0,-5v10`}/>)}
-              {marks.map((m,i)=>!hidden.includes(m.series) && Number.isFinite(X(m.x)+Y(m.y)) &&
-                <g key={i} transform={`translate(${X(m.x)} ${Y(m.y)})`}>
-                  <circle r="4" fill={series[m.series].color??colors[m.series%colors.length]}/>
-                  <text x={X(m.x)>left+w/2?-6:6} textAnchor={X(m.x)>left+w/2?"end":"start"} y={Y(m.y)<top+16?15:-6}>{m.name}</text>
-                </g>)}
+              {metrics.map(
+                (m, i) =>
+                  m &&
+                  !hidden.includes(i) &&
+                  m.span.length === 2 &&
+                  [X(m.span[0]), X(m.span[1]), Y(m.maximum / 2)].every(Number.isFinite) && (
+                    <path
+                      key={i}
+                      stroke={series[i].color ?? colors[i % colors.length]}
+                      strokeWidth={2}
+                      fill="none"
+                      strokeDasharray="5 2"
+                      d={`M${X(m.span[0])},${Y(m.maximum / 2) - 5}v10m0,-5H${X(m.span[1])}m0,-5v10`}
+                    />
+                  )
+              )}
+              {marks.map(
+                (m, i) =>
+                  !hidden.includes(m.series) &&
+                  Number.isFinite(X(m.x) + Y(m.y)) && (
+                    <g key={i} transform={`translate(${X(m.x)} ${Y(m.y)})`}>
+                      <circle r="4" fill={series[m.series].color ?? colors[m.series % colors.length]} />
+                      <text
+                        x={X(m.x) > left + w / 2 ? -6 : 6}
+                        textAnchor={X(m.x) > left + w / 2 ? "end" : "start"}
+                        y={Y(m.y) < top + 16 ? 15 : -6}
+                      >
+                        {m.name}
+                      </text>
+                    </g>
+                  )
+              )}
               {pins.map((p, i) => (
                 <g key={i}>
                   <circle cx={X(p.x)} cy={Y(p.y)} r="4" fill="none" stroke="currentColor" strokeWidth="2" />
@@ -821,7 +874,7 @@ export function ScientificPlot({
                   {m.fwhm != null && " · FWHM " + label(m.fwhm)}
                   {m.area != null && " · Area " + label(m.area)}
                 </span>
-              ),
+              )
           )
         ) : active && pins.length < 2 ? (
           <span>
@@ -839,12 +892,36 @@ export function ScientificPlot({
             {i ? "B" : "A"} ({label(p.x)}, {label(p.y)})
           </span>
         ))}
-        {!!pins.length && <button type="button" onClick={()=>mark([...marks,{...pins[pins.length-1],name:"P"+(marks.length+1)}])}>Keep point</button>}
-        {marks.map((m,i)=>!hidden.includes(m.series) && <span key={i}>
-          <input aria-label={"Point "+(i+1)+" name"} style={{width:78}} value={m.name} maxLength={60}
-            onChange={e=>mark(marks.map((v,j)=>i===j?{...v,name:e.target.value}:v))}/>
-          {" "}({label(m.x)}, {label(m.y)}) <button type="button" aria-label={"Remove "+m.name} onClick={()=>mark(marks.filter((_,j)=>i!==j))}>×</button>
-        </span>)}
+        {!!pins.length && (
+          <button
+            type="button"
+            onClick={() => mark([...marks, { ...pins[pins.length - 1], name: "P" + (marks.length + 1) }])}
+          >
+            Keep point
+          </button>
+        )}
+        {marks.map(
+          (m, i) =>
+            !hidden.includes(m.series) && (
+              <span key={i}>
+                <input
+                  aria-label={"Point " + (i + 1) + " name"}
+                  style={{ width: 78 }}
+                  value={m.name}
+                  maxLength={60}
+                  onChange={(e) => mark(marks.map((v, j) => (i === j ? { ...v, name: e.target.value } : v)))}
+                />{" "}
+                ({label(m.x)}, {label(m.y)}){" "}
+                <button
+                  type="button"
+                  aria-label={"Remove " + m.name}
+                  onClick={() => mark(marks.filter((_, j) => i !== j))}
+                >
+                  ×
+                </button>
+              </span>
+            )
+        )}
         {pins.length === 2 && (
           <b>
             Δx {label(pins[1].x - pins[0].x)} · Δy {label(pins[1].y - pins[0].y)}
@@ -862,7 +939,13 @@ export function ScientificPlot({
                 const trace = series[pins[0].series];
                 const first = Math.min(pins[0].index, pins[1].index);
                 const rows = [
-                  ["Series", horizontal, vertical, "Linear fit (" + vertical + ")", "Residual (" + vertical + ")"]
+                  [
+                    "Series",
+                    horizontal,
+                    vertical,
+                    "Linear fit (" + vertical + ")",
+                    "Residual (" + vertical + ")",
+                  ]
                     .map(quoted)
                     .join(","),
                 ];

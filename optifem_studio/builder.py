@@ -84,7 +84,9 @@ def _boundaries(*, solver, conditions):
             raise ValueError("Unknown boundary condition.")
 
 
-def calculate(*, project, solve, progress=None, branch=None, wavelength_sweep=False, cache=None, peak_goal=False):
+def calculate(
+    *, project, solve, progress=None, branch=None, wavelength_sweep=False, cache=None, peak_goal=False, _nodal=None
+):
     """Mesh or solve a local Studio project.
 
     Parameters
@@ -117,6 +119,50 @@ def calculate(*, project, solve, progress=None, branch=None, wavelength_sweep=Fa
         and imaginary E (V/m), then real and imaginary H (A/m).
         Volumes return tetrahedra, nodal fields and study metrics.
     """
+    if isinstance(project, dict) and "fieldSystem" in project:
+        from .field_system import compile_physics, execute_fields
+
+        plan = compile_physics(project)
+        native = {key: value for key, value in project.items() if key != "fieldSystem"}
+        loop = plan.get("feedback") if solve else None
+        if loop:
+            target = loop["target"]
+            value = loop["baseline"]
+        for iteration in range(1, 41):
+            if loop:
+                if progress:
+                    progress(stage=f"Feedback · {iteration}/40")
+                if plan["native"] == "analysis":
+                    request = project["analysis"]
+                    native["analysis"] = dict(request, options={**request.get("options", {}), target: value})
+                elif plan["native"] == "equations":
+                    native["equations"] = [
+                        dict(row, source=value) if row["name"] == target else row for row in project["equations"]
+                    ]
+                else:
+                    native["bg"] = dict(project["bg"], q=value)
+            nodal = {}
+            result = calculate(
+                project=native,
+                _nodal=nodal,
+                solve=solve,
+                progress=progress,
+                branch=branch,
+                wavelength_sweep=wavelength_sweep,
+                cache=None if loop else cache,
+                peak_goal=peak_goal,
+            )
+            if solve:
+                execute_fields(plan=plan, project=project, result=result, progress=progress, nodal=nodal)
+            if not loop:
+                return result
+            requested = loop["baseline"] + loop["gain"] * (loop["mean"] - loop["reference"])
+            error = abs(requested - value)
+            loop.update(iterations=iteration, effective=value, error=error)
+            if error <= 1e-12 + 1e-7 * max(abs(value), abs(requested)):
+                return result
+            value = _number(value=(value + requested) / 2)
+        raise ValueError("Feedback did not converge in 40 solves. Reduce the gain or check the reference.")
     if isinstance(project, dict) and project.get("format") == 3:
         from .volume import calculate_volume
 
@@ -499,6 +545,9 @@ def calculate(*, project, solve, progress=None, branch=None, wavelength_sweep=Fa
                     series.append(frames)
             result["timeline"] = dict(duration=timing["duration"] * 1e9, samples=series, ranges=ranges)
         for name, unit, values in solved:
+            # Keep P1 coefficients local to the solve. Cell averages are display data.
+            if _nodal is not None:
+                _nodal[name] = values
             fields.append(dict(name=name, unit=unit, values=output_samples(values[space.cells].mean(axis=1))))
         observables.extend(means)
         metrics.extend([[key, f"{value:.8g}"] for key, value in means])
@@ -542,15 +591,10 @@ def calculate(*, project, solve, progress=None, branch=None, wavelength_sweep=Fa
             temperature=temperature,
         )
     if bias is not None and not physics["optical"] and not project.get("transient"):
-        flux = bias.flux
-        fields.append(
-            dict(
-                name="Current density" if current else "Electric displacement",
-                unit="A/m²" if current else "C/m²",
-                planar=output_samples(flux),
-                values=output_samples(np.linalg.norm(flux, axis=1)),
-            )
-        )
+        # Archived section formulas address this flux by its trailing index.
+        # Keep that slot as an alias of the original field.
+        flux_name = "Current density" if current else "Electric displacement"
+        fields.append(next(field for field in fields if field["name"] == flux_name))
     if not fields:
         raise ValueError("Select at least one physics model.")
     result["seconds"] = perf_counter() - start

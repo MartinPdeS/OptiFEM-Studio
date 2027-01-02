@@ -37,13 +37,12 @@ Choose a workflow
        absorber sensitivity before quoting a value. A small eigenproblem
        residual alone cannot resolve leakage.
    * - Can I add my own equation to a model?
-     - :doc:`Custom equations <workspace>` supports up to eight real
-       scalar fields on a shared linear mesh. Couple diffusion, reaction
-       and transport in steady or transient studies.
-     - Applying custom equations replaces the built-in solve. For a new
-       field feeding back into a Maxwell solve, check the available
-       :doc:`optical feedback models <optical_feedback>` or implement
-       the coupling in Python.
+     - :ref:`Coupled fields <coupled-fields>` adds up to eight steady
+       or transient components with optional mesh refinement. The custom equation
+       editor replaces the original solve with a steady or transient system.
+     - Additional stages can transfer source terms, diffusion, reaction
+       and velocity. To feed back into a Maxwell solve, use the supported
+       :doc:`optical feedback models <optical_feedback>` or Python.
    * - Can I run a large study without keeping a browser open?
      - Export a fixed design and :doc:`resume it from Python <automation>`.
        Import the completed sample table for comparison.

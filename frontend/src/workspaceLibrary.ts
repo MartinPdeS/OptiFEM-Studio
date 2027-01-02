@@ -4,7 +4,7 @@ import { parseVolume, type BoundaryTarget, type Volume } from "./solid";
 import type { SectionState, VolumeState } from "./archive";
 
 type Model = Project | Volume;
-const common = ["physics","analysis","equations","transient","feedback","ramPercent","adaptiveLevels","adaptiveTarget"];
+const common = ["physics","analysis","equations","fieldSystem","transient","feedback","ramPercent","adaptiveLevels","adaptiveTarget"];
 const section = [...common,"study","bc","composition","flow","coupling","bend","qualityPasses","adaptiveMesh","featureResolution","layerGrading","workbench"];
 const volume = [...common,"savedDrive","driveHistory","solid","fluid","thermalLoad","structural","contacts","voltage","temperature","sink","electrodes",
   "grid","workers","compute","linearSolver","order","ac","irradiance","opticalFeedback","topology","complianceLoad","maxMinutes",

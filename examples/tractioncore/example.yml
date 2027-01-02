@@ -6,6 +6,7 @@ category: Mechanics
 description: A synchronous permanent-magnet drive at zero d-axis current. Current sets torque. Shaft load and drag
   determine equilibrium speed. The lumped winding estimate includes
   copper loss only. No spatial magnetic field is solved.
+  Compare local von Mises stress with an editable 2 mm spatial average in Coupled fields. The length is illustrative.
 kind: volume
 thumbnail: thumbnail.webp
 thumbnail_caption: Displacement
@@ -29,6 +30,7 @@ visualization:
 validation:
   finite_fields: true
   required_fields:
+  - NonlocalStress
   - Displacement
   metrics:
   - name: Shaft power (kW)
@@ -38,6 +40,20 @@ validation:
     expected: 1206.3526434594278
     tolerance: 1.2063526434594278
 model:
+  field_system:
+    version: 1
+    stages:
+    - - name: NonlocalStress
+        unit: 'MPa'
+        inputs:
+        - {from: model, field: Von Mises stress, unit: 'MPa', gain: 1, reference: 0}
+        diffusion: 4.0e-06
+        reaction: 1
+        source: 0
+        drift: [0, 0, 0]
+        coupling: [0]
+        regions: {}
+        faces: [{kind: flux, value: 0}, {kind: flux, value: 0}, {kind: flux, value: 0}, {kind: flux, value: 0}, {kind: flux, value: 0}, {kind: flux, value: 0}]
   project_format_version: 3
   name: EV traction motor
   size_micrometers:

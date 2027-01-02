@@ -243,6 +243,7 @@ export async function openArchive(file: File): Promise<Payload> {
     if (model.format === 2) parse(model);
     else prepare(parseVolume(model));
     if (model.equations) checkEquations(model.equations, dimension);
+    model.fieldSystem?.stages.forEach(rows=>checkEquations(rows,dimension));
   }
   const state = payload.state;
   if (!Number.isSafeInteger(state.runId) || state.runId < 0 || !Array.isArray(state.runs))
@@ -392,7 +393,7 @@ export async function openArchive(file: File): Promise<Payload> {
       if (balance !== undefined && !Number.isFinite(balance)) throw Error("Invalid balance.");
     if ("timeline" in r && r.timeline !== undefined) {
       const t = r.timeline;
-      if (!Number.isFinite(t.duration) || t.duration <= 0 || !Array.isArray(t.samples) || (dimension===3 ? !t.samples.length : t.samples.length!==("coupled" in r ? 1 : 2)) ||
+      if (!Number.isFinite(t.duration) || t.duration <= 0 || !Array.isArray(t.samples) || (r.physicsPlan?.time ? t.samples.length!==r.fields.length || !t.samples.length || t.samples[0]?.length!==r.physicsPlan.time.steps+1 : dimension===3 ? !t.samples.length : t.samples.length!==("coupled" in r ? 1 : 2)) ||
           t.samples[0].length < 2 || t.samples[0].length > 201 || t.samples.length > r.fields.length ||
           t.samples.some(series => !Array.isArray(series) || series.length !== t.samples[0].length ||
             series.some(values => !Array.isArray(values) || values.length !== (dimension===3?r.points.length:r.cells.length) || !values.every(Number.isFinite))) ||

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { X, ScanSearch } from "lucide-react";
+import { GalleryImage } from "./gallery";
 import { exampleData } from "./exampleData";
 import { project } from "./catalog";
 import { preset, type VolumeResult } from "./solid";
@@ -69,7 +70,7 @@ export function Showcases({ open, hardware }: { hardware: () => void; open: (nam
         {showcases.map((item) => (
           <article key={item.name}>
             <button onClick={() => open(item.name, item.entry.kind === "volume")}>
-              <img alt="" src={item.entry.image} />
+              <GalleryImage entry={item.entry} mode="solution" caption="" />
               <strong>{item.name}</strong>
               <small>{item.method}</small>
             </button>

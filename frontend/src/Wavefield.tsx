@@ -4,8 +4,7 @@ import { ResultSlot } from "./ResultsPanel";
 import { LayerControl } from "../vendor/scientific-studio/views";
 import { GeometryShell, type Shell } from "./geometryShell";
 import { createContext, useContext, type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState, type DependencyList } from "react";
-import { Play, Pause, RotateCcw } from "lucide-react";
-import { InspectorCard } from "./InspectorCard";
+import { ChevronDown, ChevronUp, Play, Pause } from "lucide-react";
 import { displayRatio, observeFrame, frameVolume } from "./framing";
 import type { VolumeState } from "./archive";
 import type { Dispatch, SetStateAction } from "react";
@@ -33,8 +32,6 @@ import { OpticalProbe } from "./OpticalProbe";
 import { volumeFigure } from "./volumeView";
 import {
   phaseZero,
-  opticalModes,
-  wavePresets,
   scatteredElectric,
   redistributedPower,
   type temReference,
@@ -97,48 +94,6 @@ function geometry(points: Vec[], triangles: number[][]) {
   return mesh;
 }
 
-type Preset = keyof typeof wavePresets;
-const presetDefaults: WaveSettings = {
-  strength: true,
-  scattering: false,
-  maximum: undefined,
-  component: undefined,
-  source: "total",
-  amplitudePercentile:100,
-  db: 0,
-  mid: 30,
-  opacity: 92,
-  ghost: 12,
-  axis: 2,
-  clip: 50,
-  profile: false,
-  cut: false,
-  sheet: false,
-  winding: false,
-  showPeak: false,
-  flow: false,
-  nested: false,
-  ellipses: false,
-  glow: false,
-  cutoff: 10,
-  optical: "Intensity",
-  material: true,
-  hideCloud: false,
-};
-const presetViews: Record<Preset, {description: string; settings: WaveSettings}> = {
-  guide: {description: "Intensity with a cut plane, field sheet and profile.", settings: {cut: true, sheet: true, profile: true}},
-  crystal: {description: "Intensity with stronger midtones and faint geometry.", settings: {axis: 1, ghost: 18, mid: 38}},
-  resonator: {description: "Propagation with a 20% amplitude mask.", settings: {optical: "Propagation", cutoff: 20}},
-  fiber: {description: "Cut plane with a profile and polarization ellipses.", settings: {profile: true, ellipses: true, cut: true}},
-  meta: {description: "Phase with polarization ellipses and a 5% mask.", settings: {optical: "Phase", ellipses: true, cutoff: 5}},
-  hot: {description: "Field enhancement over a 40 dB range.", settings: {optical: "Enhancement", db: 40, ghost: 10}},
-  scatter: {description: "Scattered intensity over a 40 dB range.", settings: {source: "scattered", db: 40}},
-};
-const temScattering = {
-  description: "Scattered intensity and changes in power flow.",
-  settings: {scattering: true, scatteringCloud: true, scatteringFlow: true, lineWidth: 45},
-};
-
 // Keep transient phase changes local to the plot and its inspector. The
 // workspace only needs a durable angle when the user stops playback.
 type FrameFence = { gl: WebGL2RenderingContext; sync: WebGLSync };
@@ -189,15 +144,6 @@ export function WavefieldControls({
   const complex = dynamic || optical === "Phase";
   const scattering = !!tem && !!options.wavefield?.scattering;
   const volume = !scattering && strength && strengthAvailable;
-  const available = (Object.keys(wavePresets) as Preset[]).filter(
-    key => (key !== "hot" && key !== "scatter") || tem || model.physics === "scattering",
-  );
-  const preset = w.preset && available.includes(w.preset) ? w.preset : undefined;
-  const viewFor = (key: Preset) => key === "scatter" && tem ? temScattering : presetViews[key];
-  const settingsFor = (key: Preset) => ({...presetDefaults, ...viewFor(key).settings});
-  const modified = preset && Object.entries(settingsFor(preset)).some(
-    ([key, value]) => w[key as keyof WaveSettings] !== value,
-  );
   const { phase: preview, setPreview, pending } = useContext(Cycle)!;
   const degrees = preview ?? storedAngle;
   const [playing, play] = useState(false);
@@ -207,10 +153,6 @@ export function WavefieldControls({
     if (!playing || scattering || (volume && !dynamic)) return;
     return () => setPreview(null);
   }, [playing, volume, dynamic, scattering, setPreview]);
-  const applyPreset = (key?: Preset) => {
-    if (key) play(false);
-    change({preset: key, ...(key ? settingsFor(key) : {})});
-  };
   useLayoutEffect(() => {
     if (!playing || scattering || (volume && !dynamic)) return;
     let id = 0, lastFrame = performance.now(), angle = degrees;
@@ -231,37 +173,33 @@ export function WavefieldControls({
     return () => cancelAnimationFrame(id);
   }, [playing, volume, scattering, dynamic, w.speed, setPreview, pending]);
   return (
-    <InspectorCard title="Wavefield" className="group wave-controls">
+    <ResultSlot name="playback">
+    <div className="wave-controls">
       {strengthAvailable && (
-        <div className="wave-preset">
-          <div>Preset {modified && <span>Modified</span>}</div>
-          <div className="wave-preset-picker">
-            <select aria-label="Preset" value={preset ?? ""}
-              onChange={event => applyPreset((event.target.value || undefined) as Preset | undefined)}>
-              <option value="">Custom</option>
-              {available.map(key => <option key={key} value={key}>{wavePresets[key]}</option>)}
-            </select>
-            {preset && <button type="button" aria-label="Reset preset" title={"Reset to " + wavePresets[preset]}
-              disabled={!modified} onClick={() => applyPreset(preset)}><RotateCcw size={15}/></button>}
-          </div>
-          {preset && <small>{viewFor(preset).description}</small>}
-        </div>
-      )}
-      {strengthAvailable && (
-        <div role="group" aria-label="Display" className="direct-options wave-modes">
-          {["Signed field", "Field strength", ...(tem ? ["Scattering"] : [])].map((name, i) => (
-            <button
-              key={name}
-              aria-pressed={i === (scattering ? 2 : volume ? 1 : 0)}
-              onClick={() => {
-                play(false);
-                change({ strength: i === 1, scattering: i === 2, optical: "Intensity", maximum: undefined });
-              }}
-            >
-              {name}
-            </button>
-          ))}
-        </div>
+        <label className="wave-quantity">Optical quantity
+          <select aria-label="Optical quantity" value={scattering ? "Scattering" : volume ? optical : "Signed"}
+            onChange={event=>{
+              const next=event.target.value;
+              play(false);
+              const scalar=next!=="Signed" && next!=="Scattering";
+              change({
+                preset:undefined, strength:scalar, scattering:next==="Scattering",
+                optical:scalar ? next as WaveSettings["optical"] : "Intensity",
+                maximum:undefined, cutoff:next==="Phase"?5:12,
+                ...(preview===null ? {} : {degrees:preview}),
+              });
+            }}>
+            <option value="Propagation">Wave propagation</option>
+            <option value="Intensity">{model.physics==="scattering"?"Field |E|²":"Total |E|²"}</option>
+            <option value="Phase">Phase</option>
+            <option value="Signed">Signed field</option>
+            {model.physics==="wave" && !!energyMaterials(model) && <option value="Energy">Energy density</option>}
+            {(tem || (model.physics==="scattering" && (w.source??"total")==="total")) &&
+              <option value="Enhancement">Enhancement |E/E₀|²</option>}
+            {tem && <option value="Incident">Incident |E₀|²</option>}
+            {tem && <option value="Scattering">Scattering</option>}
+          </select>
+        </label>
       )}
       {model.physics === "scattering" && (
         <Choice
@@ -276,39 +214,6 @@ export function WavefieldControls({
               optical: optical === "Enhancement" ? "Intensity" : optical,
             })
           }
-        />
-      )}
-      {volume && (
-        <Choice
-          label="Optical quantity"
-          value={optical}
-          choices={Object.fromEntries(
-            opticalModes
-              .filter((m) =>
-                m === "Energy"
-                  ? model.physics === "wave" && !!energyMaterials(model)
-                  : m === "Incident"
-                    ? !!tem
-                    : m === "Enhancement"
-                      ? !!tem || (model.physics === "scattering" && (w.source ?? "total") === "total")
-                      : true,
-              )
-              .map((m) => [
-                m,
-                {
-                  Intensity: model.physics === "scattering" ? "Field |E|²" : "Total |E|²",
-                  Phase: "Phase",
-                  Propagation: "Wave propagation",
-                  Energy: "Energy density",
-                  Enhancement: "Enhancement |E/E₀|²",
-                  Incident: "Incident |E₀|²",
-                }[m],
-              ]),
-          )}
-          onChange={(m) => {
-            play(false);
-            change({ optical: m as WaveSettings["optical"], maximum: undefined, cutoff: m === "Phase" ? 5 : 12 });
-          }}
         />
       )}
       {scattering ? (
@@ -389,25 +294,6 @@ export function WavefieldControls({
               />
             </label>
           )}
-          {volume && (
-            <label>
-              Amplitude mask · {cutoff}%
-              <input
-                aria-label="Amplitude mask"
-                type="range"
-                min="0"
-                max="99"
-                value={cutoff}
-                onChange={(e) => change({ cutoff: +e.target.value })}
-              />
-            </label>
-          )}
-          {volume && optical==="Propagation" && <>
-            <Choice label="Amplitude range" value={String(w.amplitudePercentile??100)}
-              choices={{"100":"Full peak","99.9":"99.9th percentile","99":"99th percentile","95":"95th percentile"}}
-              onChange={v=>change({amplitudePercentile:Number(v)})}/>
-            <small>Fixed across the phase cycle. Higher amplitudes saturate at the displayed limits.</small>
-          </>}
           {(!volume || dynamic) && (
             <div className="wave-cycle">
               <button
@@ -435,19 +321,6 @@ export function WavefieldControls({
               />
             </div>
           )}
-          {volume && dynamic && (
-            <label>
-              Cycles/s · {(w.speed ?? 30) / 100}
-              <input
-                aria-label="Cycle speed"
-                type="range"
-                min="1"
-                max="100"
-                value={w.speed ?? 30}
-                onChange={(e) => change({ speed: +e.target.value })}
-              />
-            </label>
-          )}
         </>
       )}
       {!scattering && powerAvailable && (
@@ -461,6 +334,38 @@ export function WavefieldControls({
       {(volume || (scattering && (!scatteringFlow || scatteringCloud))) && (
         <details className="wave-extra">
           <summary>Volume & scale</summary>
+          {volume && complex && (
+            <label>
+              Amplitude mask · {cutoff}%
+              <input
+                aria-label="Amplitude mask"
+                type="range"
+                min="0"
+                max="99"
+                value={cutoff}
+                onChange={(e) => change({ cutoff: +e.target.value })}
+              />
+            </label>
+          )}
+          {volume && optical==="Propagation" && <>
+            <Choice label="Amplitude range" value={String(w.amplitudePercentile??100)}
+              choices={{"100":"Full peak","99.9":"99.9th percentile","99":"99th percentile","95":"95th percentile"}}
+              onChange={v=>change({amplitudePercentile:Number(v)})}/>
+            <small>Fixed across the phase cycle. Higher amplitudes saturate at the displayed limits.</small>
+          </>}
+          {volume && dynamic && (
+            <label>
+              Cycles/s · {(w.speed ?? 30) / 100}
+              <input
+                aria-label="Cycle speed"
+                type="range"
+                min="1"
+                max="100"
+                value={w.speed ?? 30}
+                onChange={(e) => change({ speed: +e.target.value })}
+              />
+            </label>
+          )}
           {(w.quality === "Scientific" || w.quality === "Publication") && (
             <Check
               label="WebGPU interpolation"
@@ -595,7 +500,8 @@ export function WavefieldControls({
           />
         </details>
       )}
-    </InspectorCard>
+    </div>
+    </ResultSlot>
   );
 }
 
@@ -1466,6 +1372,7 @@ export function Wavefield({
     configure((old) => ({ ...old, wavefield: { ...old.wavefield, ...patch } }));
   const latestClip = useRef(50);
   latestClip.current = settings.clip ?? 50;
+  const [collapsed, setCollapsed] = useState(false);
   const [height, setHeight] = useState(() => {
     try{return Number(localStorage.getItem("profileHeight"))||40;}catch{return 40;}
   });
@@ -1548,7 +1455,7 @@ export function Wavefield({
   return (
     <div
       className="wave-plot"
-      style={{ "--probe-size": Math.max(25, Math.min(85, height)) + "%" } as React.CSSProperties}
+      style={{ "--probe-size": collapsed ? "34px" : Math.max(25, Math.min(85, height)) + "%" } as React.CSSProperties}
     >
       <div className="optical-scene" ref={host} />
       <ResultSlot name="layers"><div
@@ -1575,7 +1482,7 @@ export function Wavefield({
               type="button"
               title="Linked intensity profile"
               aria-pressed={!!settings.profile}
-              onClick={() => change({ profile: !settings.profile })}
+              onClick={() => { setCollapsed(false); change({ profile: !settings.profile }); }}
             >
               Profile
             </button>
@@ -1764,6 +1671,14 @@ export function Wavefield({
         )}
       </div></ResultSlot>
       {settings.profile && rows && view && (
+        <button type="button" className="probe-toggle" aria-expanded={!collapsed}
+          aria-label={collapsed ? "Expand profile" : "Collapse profile"}
+          title={collapsed ? "Expand profile" : "Collapse profile"}
+          onClick={() => setCollapsed(!collapsed)}>
+          {collapsed ? <ChevronUp size={17}/> : <ChevronDown size={17}/>} Profile
+        </button>
+      )}
+      {settings.profile && rows && view && !collapsed && (
         <div
           className="probe-resizer"
           role="separator"
@@ -1786,6 +1701,7 @@ export function Wavefield({
       )}
       {settings.profile && rows && view && (
         <OpticalProbe
+          collapsed={collapsed}
           key={axis}
           view={view}
           result={result}

@@ -1,9 +1,10 @@
+import { profileOptions } from "./plotOptions";
 import { useLayoutEffect, useMemo, useState, useRef } from "react";
 import * as T from "three";
 import type { mountViewport } from "../vendor/scientific-renderer";
-import { ScientificPlot } from "../vendor/scientific-studio/plots";
+import { ScientificPlot } from "../vendor/scientific-plot/plots";
 import { apertureArea } from "./waveLayers";
-import { opticalProfile } from "../vendor/scientific-studio";
+import { opticalProfile } from "../vendor/scientific-plot/measurements";
 import { displayField, interpolate, locate, section } from "./tetra";
 import { powerFlow, projectField, modeSummary } from "./results/electromagnetics";
 import type { Vec, VolumeResult } from "./solid";
@@ -11,6 +12,7 @@ import { volumeFrame } from "./publication";
 import { formatQuantity } from "./quantities";
 
 type Props = {
+  collapsed: boolean;
   source: string;
   view: ReturnType<typeof mountViewport>;
   result: VolumeResult;
@@ -20,7 +22,7 @@ type Props = {
   offset: number;
 };
 
-export function OpticalProbe({ source, view, result, rows, size, axis, offset }: Props) {
+export function OpticalProbe({ collapsed, source, view, result, rows, size, axis, offset }: Props) {
   const u = (axis + 1) % 3,
     v = (axis + 2) % 3;
   const [line, setLine] = useState<Vec[]>(() =>
@@ -125,7 +127,7 @@ export function OpticalProbe({ source, view, result, rows, size, axis, offset }:
     return { watts, area };
   }, [cut, aperture, areaMode, axis, rows]);
   useLayoutEffect(() => {
-    if (!aperture || !areaMode) return;
+    if (collapsed || !aperture || !areaMode) return;
     const points = [0, 1, 3, 2].map((n) =>
       new T.Vector3()
         .setComponent(axis, offset)
@@ -145,8 +147,9 @@ export function OpticalProbe({ source, view, result, rows, size, axis, offset }:
       box.material.dispose();
       view.draw();
     };
-  }, [view, axis, offset, aperture, u, v, areaMode]);
+  }, [collapsed, view, axis, offset, aperture, u, v, areaMode]);
   useLayoutEffect(() => {
+    if (collapsed) return;
     const path = new T.Line(
       new T.BufferGeometry().setFromPoints(profile.points.map((p) => new T.Vector3(...p))),
       new T.LineBasicMaterial({ color: 0xffffff, depthTest: false, transparent: true }),
@@ -161,6 +164,7 @@ export function OpticalProbe({ source, view, result, rows, size, axis, offset }:
     view.scene.add(path, ring);
     view.draw();
     return () => {
+      marker.current = null;
       for (const item of [path, ring]) {
         view.scene.remove(item);
         item.geometry.dispose();
@@ -168,12 +172,13 @@ export function OpticalProbe({ source, view, result, rows, size, axis, offset }:
       }
       view.draw();
     };
-  }, [view, profile, size]);
+  }, [collapsed, view, profile, size]);
   useLayoutEffect(() => {
     marker.current?.position.set(...profile.points[cursor]);
     view.draw();
-  }, [view, profile, cursor, size]);
+  }, [collapsed, view, profile, cursor, size]);
   useLayoutEffect(() => {
+    if (collapsed) return;
     const canvas = view.canvas;
     const plane = new T.Plane(new T.Vector3().setComponent(axis, 1), -offset);
     const ray = new T.Raycaster();
@@ -223,15 +228,16 @@ export function OpticalProbe({ source, view, result, rows, size, axis, offset }:
     canvas.addEventListener("pointermove", move);
     canvas.addEventListener("lostpointercapture", stop);
     return () => {
+      drag.current = undefined;
       canvas.removeEventListener("pointerdown", move, true);
       canvas.removeEventListener("pointermove", move);
       canvas.removeEventListener("lostpointercapture", stop);
     };
-  }, [axis, offset, size, view, profile, areaMode]);
+  }, [collapsed, axis, offset, size, view, profile, areaMode]);
   const hit = locate(result, profile.points[cursor]);
   const row = hit && rows[hit.cell];
   return (
-    <section className="optical-profile">
+    <section className="optical-profile" data-collapsed={collapsed}>
       <div className="probe-summary">
         {rows[0].length === 12 && (
           <button
@@ -293,35 +299,8 @@ export function OpticalProbe({ source, view, result, rows, size, axis, offset }:
         )}
         <b>|E|² {formatQuantity(profile.y[cursor], "V²/m²", 4)}</b>
       </div>
-      <div>
-        {areaMode && windowFlux && (
-          <b>
-            Area {windowFlux.area.toPrecision(4)} µm² · Power +{"xyz"[axis]}{" "}
-            {formatQuantity(windowFlux.watts, "W", 4)} ·{" "}
-          </b>
-        )}
-        Shift-drag {areaMode ? "rectangle" : "line"} on {"xyz"[axis]} = {offset.toPrecision(3)} µm · Shift-hover to
-        inspect · {profile.points[cursor].map((x) => +x.toPrecision(3)).join(", ")} µm
-      </div>
-      <div>
-        {profile.stats?.fwhm != null && <>FWHM {profile.stats.fwhm.toPrecision(3)} µm · </>}
-        {profile.stats?.radius != null && <>1/e² radius {profile.stats.radius.toPrecision(3)} µm · </>}
-        {profile.stats?.decay != null && <>1/e fall {profile.stats.decay.toPrecision(3)} µm · </>}
-        {rows[0].length === 12 && (
-          <>
-            Flux +{"xyz"[axis]} {formatQuantity(plane.flux, "W", 3)}
-          </>
-        )}
-        {summary.confinement != null && <> · |E|² in solids {(summary.confinement * 100).toFixed(1)}%</>}
-        {plane.overlap != null && (
-          <span title="Normalized squared transverse E overlap with the negative face, using cell values at triangle centroids. This is a shape comparison, not transmitted power.">
-            {" "}
-            · E overlap (−{"xyz"[axis]} face) {(100 * plane.overlap).toFixed(1)}%
-          </span>
-        )}
-      </div>
       <div className="probe-chart">
-        <ScientificPlot
+        <ScientificPlot {...profileOptions}
           capturePanel={() => ({
             image: volumeFrame(2400, 1600, true).toDataURL(),
             title: "Wavefield · " + "xyz"[axis] + " = " + offset.toPrecision(4) + " µm",
@@ -346,21 +325,51 @@ export function OpticalProbe({ source, view, result, rows, size, axis, offset }:
           filename="optical-line"
         />
       </div>
-      {row && (
+      <details className="probe-details">
+        <summary>Measurements and probe details</summary>
         <div>
-          Cell {hit.cell} ·{" "}
-          {(row.length === 12 ? ["E", "H"] : ["E"]).map((kind, i) => (
-            <span key={kind}>
-              {kind} ({i ? "A/m" : "V/m"}) [
-              {row
-                .slice(i * 6, i * 6 + 3)
-                .map((r, k) => [+r.toPrecision(3), +row[i * 6 + k + 3].toPrecision(3)].join(" + i "))
-                .join(", ")}
-              ]{" "}
-            </span>
-          ))}
+          {areaMode && windowFlux && (
+            <b>
+              Area {windowFlux.area.toPrecision(4)} µm² · Power +{"xyz"[axis]}{" "}
+              {formatQuantity(windowFlux.watts, "W", 4)} ·{" "}
+            </b>
+          )}
+          Shift-drag {areaMode ? "rectangle" : "line"} on {"xyz"[axis]} = {offset.toPrecision(3)} µm · Shift-hover to
+          inspect · {profile.points[cursor].map((x) => +x.toPrecision(3)).join(", ")} µm
         </div>
-      )}
+        <div>
+          {profile.stats?.fwhm != null && <>FWHM {profile.stats.fwhm.toPrecision(3)} µm · </>}
+          {profile.stats?.radius != null && <>1/e² radius {profile.stats.radius.toPrecision(3)} µm · </>}
+          {profile.stats?.decay != null && <>1/e fall {profile.stats.decay.toPrecision(3)} µm · </>}
+          {rows[0].length === 12 && (
+            <>
+              Flux +{"xyz"[axis]} {formatQuantity(plane.flux, "W", 3)}
+            </>
+          )}
+          {summary.confinement != null && <> · |E|² in solids {(summary.confinement * 100).toFixed(1)}%</>}
+          {plane.overlap != null && (
+            <span title="Normalized squared transverse E overlap with the negative face, using cell values at triangle centroids. This is a shape comparison, not transmitted power.">
+              {" "}
+              · E overlap (−{"xyz"[axis]} face) {(100 * plane.overlap).toFixed(1)}%
+            </span>
+          )}
+        </div>
+        {row && (
+          <div>
+            Cell {hit.cell} ·{" "}
+            {(row.length === 12 ? ["E", "H"] : ["E"]).map((kind, i) => (
+              <span key={kind}>
+                {kind} ({i ? "A/m" : "V/m"}) [
+                {row
+                  .slice(i * 6, i * 6 + 3)
+                  .map((r, k) => [+r.toPrecision(3), +row[i * 6 + k + 3].toPrecision(3)].join(" + i "))
+                  .join(", ")}
+                ]{" "}
+              </span>
+            ))}
+          </div>
+        )}
+      </details>
     </section>
   );
 }

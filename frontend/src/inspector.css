@@ -243,3 +243,74 @@
 .field-graph button {overflow:hidden;white-space:nowrap;text-overflow:ellipsis;min-width:0}
 .field-edges {display:flex;flex-wrap:wrap;gap:4px;margin-bottom:8px}
 .field-edges button {white-space:normal;overflow-wrap:anywhere;max-width:100%}
+
+.inspector-panel[aria-label="Coupled fields"] .eq-title,
+.inspector-panel[aria-label="Coupled fields"] .formula {overflow-wrap:anywhere}
+.inspector-panel[aria-label="Coupled fields"] .eq-start select {text-overflow:ellipsis}
+.inspector-panel[aria-label="Coupled fields"] .coupled-stages .physics-builder {margin-top:12px}
+.inspector-panel[aria-label="Coupled fields"] .eq-title > strong {margin-right:auto}
+.inspector-panel[aria-label="Coupled fields"] .coupled-stages .eq-title:last-child {margin-bottom:0}
+
+.coupled-stages {overflow-wrap:anywhere}
+.stage-tabs,.stage-clock {display:flex;gap:6px;margin-bottom:16px}
+.stage-tabs {padding:4px;border-radius:9px;background:var(--base)}
+.stage-tabs button,.stage-clock label {flex:1;min-width:0}
+.stage-tabs button[aria-pressed=true],.coupled-stages .stage-mesh[aria-pressed=true] {background:#ffab5220;color:#ffaf62}
+.stage-card {border:1px solid var(--line);border-radius:10px;padding:12px;margin:10px 0;background:var(--base)}
+.stage-card header,.stage-actions,.stage-link,.stage-port {display:flex;align-items:center;gap:6px}
+.stage-card header strong,.stage-grid strong {color:#ffaf62}
+.stage-actions {margin-left:auto;gap:2px}
+.coupled-stages .stage-actions button {color:var(--mute);padding:6px}
+.coupled-stages .stage-mesh {font-size:11px;color:var(--mute);border:1px solid var(--line);padding:4px 8px;min-height:24px}
+.coupled-stages .stage-link {width:100%;margin-top:8px;justify-content:space-between;white-space:normal;text-align:left;background:transparent;padding:5px}
+.stage-link small,.stage-grid small,.stage-head {color:var(--mute);font-weight:400}
+.stage-link b {font-size:15px}
+.stage-link:hover b {text-decoration:underline}
+.Connections .stage-link {display:grid;grid-template-columns:1fr auto 1fr;gap:12px;color:var(--blue)}
+.Connections .stage-link b,.stage-port {padding:12px;border-radius:7px;background:#60c4ff15;border:1px solid #60c4ff45}
+.stage-port {flex-direction:column;align-items:flex-start;color:var(--text);background:var(--panel);border-color:var(--line)}
+.stage-port+.stage-port {margin-top:4px}
+.stage-grid {display:grid;grid-template-columns:18px repeat(2,minmax(0,1fr)) 68px 66px;align-items:center;gap:6px;padding:8px 0;border-bottom:1px solid var(--line)}
+.stage-time,.stage-footer {border-top:1px solid var(--line);margin-top:14px;padding-top:12px}
+.coupled-stages .stage-time select {width:auto;min-width:130px}
+.studio-navigation .inspector-panel .stage-tabs button[aria-pressed] {flex:1;justify-content:center}
+.studio-navigation .inspector-panel .Steps .stage-link {justify-content:space-between}
+.studio-navigation .inspector-panel .Connections .stage-link {display:grid}
+.studio-navigation .inspector-panel .stage-card .stage-mesh {color:var(--mute);font-size:11px}
+.studio-navigation .inspector-panel .stage-card .stage-mesh[aria-pressed=true] {color:var(--blue)}
+.stage-loop {border-top:1px solid var(--line);margin-top:12px;padding-top:8px}
+.stage-loop select,.stage-loop input {max-width:60%}
+.inspector-panel .stage-clock label {display:grid;grid-template-columns:1fr}
+.stage-clock input {min-width:0;width:100%}
+.inspector-panel .gradient-row {display:flex;gap:8px;margin-bottom:6px}
+.inspector-panel .gradient-row label {flex:1;min-width:0}
+.inspector-panel .gradient-row input {min-width:0;width:100%}
+.inspector-panel .stage-loop summary {font-weight:600;cursor:pointer}
+.inspector-panel .stage-loop summary::after,
+.inspector-panel[aria-label="Coupled fields"] form details summary::after {content:"›";font-size:18px;color:var(--mute)}
+.inspector-panel .stage-loop[open] summary::after,
+.inspector-panel[aria-label="Coupled fields"] form details[open] > summary::after {transform:rotate(90deg)}
+.inspector-panel[aria-label="Coupled fields"] form details {border-top:1px solid var(--line);margin-top:5px}
+.inspector-panel[aria-label="Coupled fields"] form summary {cursor:pointer;font-weight:500}
+.inspector-panel[aria-label="Coupled fields"] form button[type=submit] {width:100%;justify-content:center;margin-top:12px}
+
+.field-picker {display:grid;gap:12px;min-width:0;margin-bottom:16px}
+.picker-tools,.picker-tools [role=group],#root .field-picker .picker-search {display:flex;align-items:center;gap:6px}
+.picker-tools {justify-content:space-between}
+.picker-tools [role=group] {background:var(--base);border-radius:8px;padding:3px;gap:2px}
+#root .picker-tools button {width:32px;height:28px;justify-content:center;padding:0;border:none;color:var(--mute);background:transparent}
+#root .picker-tools button[aria-pressed=true] {color:#ffaf62;background:#ffab5220}
+#root .field-picker .picker-search {position:relative;margin:0;color:var(--mute)}
+.picker-search svg {position:absolute;left:11px;pointer-events:none}
+#root .picker-search input {width:100%;padding-left:34px}
+.picker-options {display:grid;max-height:360px;overflow:auto;gap:4px}
+#root .picker-options button,.picker-head {display:grid;align-items:center;grid-template-columns:20px minmax(0,1fr) auto 16px;gap:10px;text-align:left;padding:10px 12px;width:100%;height:auto;white-space:normal;overflow-wrap:anywhere;border:1px solid transparent;background:var(--base);border-radius:7px}
+.picker-symbol {color:#79cfff}
+.picker-options small,.picker-head,.picker-options button>svg:last-child {color:var(--mute);font-size:12px}
+#root .picker-options[data-layout] button:is(:hover,:focus-visible),#root .picker-tools button:hover {background:#ffab5214;color:#ffaf62;border-color:#ffab5277}
+.picker-options[data-layout=Cards] {grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+#root .picker-options[data-layout=Cards] button {grid-template-columns:16px minmax(0,1fr) auto;gap:6px;border-color:var(--line)}
+.picker-options[data-layout=Cards] small:last-child {grid-column:2/-1}
+.picker-options[data-layout=Table] {gap:0}
+#root .picker-options[data-layout=Table] button,.picker-head {grid-template-columns:minmax(0,1fr) 68px 98px;border-radius:0;border-bottom:1px solid var(--line);background:transparent}
+.picker-head {position:sticky;top:0;background:var(--base)}

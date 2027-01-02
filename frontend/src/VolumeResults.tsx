@@ -1,6 +1,6 @@
 import { ResultSlot, ResultsPanel } from "./ResultsPanel";
 import { ComparisonSummary, ComparisonViews, FieldReadout, Measurements, MetricChanges } from "./ResultReadings";
-import {FieldLab} from "../vendor/scientific-studio/figures";
+import {FieldLab} from "../vendor/scientific-plot/figures";
 import { NewtonHistory } from "./NewtonHistory";
 import { WavefieldControls } from "./Wavefield";
 import { StreamlineControls } from "./StreamlineControls";
@@ -175,14 +175,14 @@ export function VolumeResults({ state }: { state: Props }) {
             <ResultSlot name="measure">
             <ResultCheck model={run.project} earlier={stale} data={run.data} warnings={displayedFindings} open={quick=>inspector.current?.(quick?"Quick verify":"Checks")}/>
             <RunInputs project={run.project} run={run.id}/>
-            {result && <InspectorCard title="Solver diagnostics" expanded={false} className="reading3">
+            {result && <InspectorCard title="Solver diagnostics" expanded={false} className="reading3"
+              help={run.project.solid?.order===2 ? "Peak displacement includes edge nodes. The viewport samples corner nodes. Cell stress uses the quadrature average." : undefined}>
                   <div className="metric">
                     Solved at<b>{run.time}</b>
                   </div>
                   {result.solidDofs!==undefined && <>
                     <div className="metric">Solid solver<b>{result.solverPlan}</b></div>
                     <div className="metric">Displacement DOFs<b>{result.solidDofs.toLocaleString()}</b></div>
-                    {run.project.solid?.order===2 && <small>Peak displacement includes edge nodes. The viewport samples corner nodes. Cell stress uses the quadrature average.</small>}
                   </>}
                   {attempts && last && <>
                     <div className="metric">Final relative residual<b>{last.residuals.at(-1)?.toExponential(2)}</b></div>

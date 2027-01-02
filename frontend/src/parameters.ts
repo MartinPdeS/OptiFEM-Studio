@@ -6,7 +6,7 @@ import data from "../../optifem_studio/materials.json";
 export const solids = data.solids as unknown as Record<string, [string, number, number, number, number[][], string]>;
 export function indexAt(key: string, nm: number) {
   const [name, min, max, base, terms] = solids[key];
-  if (nm < min || nm > max) throw Error(name + " requires " + min + "–" + max + " nm.");
+  if (nm < min || nm > max) throw Error(name + " requires " + min + "–" + max + " nm. Change the wavelength (" + nm + " nm) or material.");
   const x = (nm / 1000) ** 2;
   return Math.sqrt(1 + base + terms.reduce((v, [b, l]) => v + (b * x) / (x - l * l), 0));
 }

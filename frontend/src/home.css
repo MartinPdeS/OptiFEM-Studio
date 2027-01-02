@@ -332,9 +332,15 @@
   object-fit:contain;
   background:#101216;
 }
-.example-entry .model img.native-preview:not([data-full-frame=true]) {object-view-box:inset(0 26% 0 0);object-position:center}
-/* The planar surface viewport reserves space on the right for the field scale. */
-.example-entry .model img.native-preview[data-motion=surface] {object-view-box:inset(7% 38% 7% 0);object-position:center}
+/* Match the capture background so letterboxing blends into the viewport. */
+.home img.native-preview[data-canvas="volume"] { background: #131313; }
+.home img.native-preview[data-canvas="section"] { background: #1b1b1b; }
+.home img.native-preview[data-canvas="wavefield"] { background: #0a1019; }
+.home img.native-preview[data-full-frame="false"] { object-view-box: inset(0 26% 0 0); }
+.home img.native-preview[data-motion="surface"] {
+  object-view-box: inset(8% 0);
+  background: #131313;
+}
 .example-entry .model .card-monitor {white-space:normal;overflow-wrap:anywhere}
 .library-tools .preview-switch button {width:auto;padding:0 12px}
 .library-tools .preview-switch {gap:3px}

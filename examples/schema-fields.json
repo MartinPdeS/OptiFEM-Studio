@@ -1,4 +1,12 @@
 {
+  "field_system": "fieldSystem",
+  "version": "version",
+  "stages": "stages",
+  "inputs": "inputs",
+  "from": "from",
+  "field": "field",
+  "gain": "gain",
+  "reference": "reference",
   "excitation_hz": "excitationHz",
   "moving_grams": "movingGrams",
   "force_factor": "forceFactor",

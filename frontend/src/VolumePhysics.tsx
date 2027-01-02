@@ -1,14 +1,15 @@
 import { inspectBoundary } from "./boundaryTools";
 import { physicsPlan } from "./physicsPlan";
-import { useState } from "react";
+import { InspectorCard } from "./InspectorCard";
+import { ChevronRight } from "lucide-react";
 import {thermalControls} from "./physicsRegistry";
 import {LibraryRows} from "./LibraryRows";
 import {domainKey} from "./workspaceLibrary";
 import {boundary, contactNames, contactLayer} from "./project3";
-import { hasEngineeringChoice } from "./engineeringModel";
+import { hasEngineeringChoice, selectEngineeringModel } from "./engineeringModel";
 import { formatQuantity } from "./quantities";
 import { coolingModel } from "./hardware";
-import { EngineeringControls, EngineeringModelChoice } from "./EngineeringControls";
+import { EngineeringControls } from "./EngineeringControls";
 import { CouplingGraph } from "./CouplingGraph";
 import { expansion } from "./physicsLinks";
 import { Materials3 } from "./materials/volume";
@@ -31,7 +32,6 @@ export function VolumePhysics({ state }: { state: Props }) {
   const device = !p.equations && (p.physics==="solid" || p.physics==="fluid");
 
   const engineering = mode === "Physics" && device && !p.topology && !p.complianceLoad;
-  const [loads,showLoads]=useState(false);
   const plan=engineering&&p.analysis ? physicsPlan(p) : null;
   const ports = p.portFaces ?? ["z_min","z_max"];
   return <>
@@ -40,34 +40,6 @@ export function VolumePhysics({ state }: { state: Props }) {
     {mode === "Physics" && !device && !p.equations && !wave && !scattering && (
       <PhysicsSections boundaries={boundaries} select={setEditingFaces} />
     )}
-    {plan&&<div className="physics-shortcuts">
-      <div className="workspace-sections" role="group" aria-label="Physics navigation">
-        <button type="button" onClick={event=>{
-          showLoads(false);
-          event.currentTarget.closest(".inspector-scroll")?.scrollTo(0,0);
-        }}>Model</button>
-        {plan.conditions.length>0&&<button type="button" aria-expanded={loads}
-          onClick={()=>showLoads(!loads)}>Loads · {plan.conditions.length}</button>}
-        <button type="button" onClick={event=>{
-          showLoads(false);
-          const group=event.currentTarget.closest(".inspector-scroll")?.querySelector<HTMLDetailsElement>(".engineering-inputs");
-          if (group) {
-            group.open=true;
-            group.querySelector("summary")?.focus({preventScroll:true});
-            group.scrollIntoView({block:"start"});
-          }
-        }}>Inputs</button>
-      </div>
-      {loads&&<div className="load-list">{plan.conditions.map((row,i)=>
-        <button type="button" key={i} onClick={event=>{
-          const host=event.currentTarget.closest(".work3");
-          showLoads(false);
-          requestAnimationFrame(()=>inspectBoundary(host,row.field??row.label));
-        }}>{row.label}<small>{row.target} · {row.value}</small></button>
-      )}</div>}
-    </div>}
-    {mode === "Physics" && !boundaries && hasEngineeringChoice(p) &&
-      <EngineeringModelChoice model={p} edit={edit} />}
     {mode === "Physics" && (
       <ModelEquations
         model={p}
@@ -76,7 +48,9 @@ export function VolumePhysics({ state }: { state: Props }) {
             ? undefined
             : {
                 dimension: 3,
+                  replaceModel: hasEngineeringChoice(p) ? value=>edit(d=>selectEngineeringModel(d,value)) : undefined,
                 custom: () => inspector.current?.("Equations"),
+                coupled: () => inspector.current?.("Coupled fields"),
                 select: (kind) =>
                   edit((d) => {
                     selectPhysics(d, kind);
@@ -87,6 +61,15 @@ export function VolumePhysics({ state }: { state: Props }) {
               }
         }
       >
+        {!boundaries && plan && plan.conditions.length>0 &&
+          <InspectorCard title="Loads & constraints" status={String(plan.conditions.length)}
+            help="Inspect loads and constraints. Select a row to find its setting in Physics.">
+            <div className="load-list">{plan.conditions.map((row,i)=>
+              <button type="button" key={i} data-help={"Go to " + row.label + " on " + row.target + "."}
+                onClick={event=>inspectBoundary(event.currentTarget.closest(".work3"),row.field??row.label)}>
+                <span>{row.label}<small>{row.target} · {row.value}</small></span><ChevronRight size={15}/>
+              </button>)}</div>
+          </InspectorCard>}
         {!boundaries && <CouplingGraph model={p} edit={edit}/>}
       </ModelEquations>
     )}
@@ -156,8 +139,8 @@ export function VolumePhysics({ state }: { state: Props }) {
     {mode === "Physics" && !boundaries && !p.equations && (
       <>
         {p.turbofan && <>
-          <Group name="Gas and coolant temperatures">
-            <p className="reading">Hot gas heats the liner and blades (orange). Coolant in 28 blade passages and the fixed shaft remove heat (blue). The solver uses prescribed fluid temperatures.</p>
+          <Group name="Gas and coolant temperatures"
+            help="Hot gas heats the liner and blades (orange). Coolant in 28 blade passages and the fixed shaft remove heat (blue). The solver uses prescribed fluid temperatures.">
             {([["inlet","Air inlet"],["discharge","Compressor exit"],["combustor","Combustor gas"],
                ["turbine","Turbine inlet"],["exhaust","Turbine exit"],["coolant","Blade coolant"]] as const).map(([key,label])=>
               <NumberBox key={key} label={label} unit="K" fixedUnit min={1} max={3000} value={p.turbofan![key]}
@@ -265,7 +248,8 @@ export function VolumePhysics({ state }: { state: Props }) {
             ) : (
               <>
                 <Choice label="Ports" value={p.guidedMode ? "guided" : p.twoPort ? "both" : "tem"}
-                  help="TEM uses electric and magnetic sidewalls. Guided modes use conducting sidewalls. Each end can contain lossless dielectrics with a constant cross-section along the port."
+                  help={p.twoPort ? "Both ends are matched. The solver runs both directions and displays the +Z launch." :
+                    "TEM uses electric and magnetic sidewalls. Guided modes use conducting sidewalls. Each end can contain lossless dielectrics with a constant cross-section along the port."}
                   choices={{tem:"TEM", both:"TEM · two-port matrix", guided:"TE/TM · conducting walls"}}
                   onChange={choice => edit(d => {
                     d.twoPort = choice === "both";
@@ -276,9 +260,9 @@ export function VolumePhysics({ state }: { state: Props }) {
                 {p.guidedMode ? (
                   <>
                     <Check label="Choose port faces" value={!!p.portFaces}
+                      help="Choose a whole face or its intersection with a named solid. Use straight, lossless leads. The other walls and port rims are conducting."
                       onChange={v=>edit(d=>{delete d.portPatches; d.portFaces=v?["z_min","z_max"]:undefined; if(v) delete d.portSweep;})}/>
                     {p.portFaces && <>
-                      <p className="reading">Choose a whole face or its intersection with a named solid. Use straight, lossless leads. The other walls and port rims are conducting.</p>
                       {ports.map((face,i)=><div key={face}><Choice label={i?"Output "+i:"Launch face"} value={face}
                         choices={{...planes,...(i>0 && ports.length>2?{remove:"Remove"}:{})}}
                         onChange={v=>edit(d=>{
@@ -317,9 +301,7 @@ export function VolumePhysics({ state }: { state: Props }) {
                       <NumberBox label="Relative phase" unit="°" min={-360} max={360} value={p.modeMix.phase} onChange={v => edit(d => { d.modeMix!.phase=v; })} />
                     </>}
                   </>
-                ) : p.twoPort ? (
-                  <p>Matched ends · fields show the +Z launch. Both directions are solved.</p>
-                ) : <>
+                ) : !p.twoPort && <>
                 <Choice
                   label="Output"
                   help="Matched uses the input wave’s impedance. A perfectly matched layer (PML) absorbs outgoing waves beyond the +Z end. The number sets its thickness in mesh cells."
@@ -345,14 +327,14 @@ export function VolumePhysics({ state }: { state: Props }) {
 
         {!domain?.studies && p.physics === "joule" && !p.transient && p.feedback === undefined && (
           <Group name="Electrical excitation">
-            <Check label="AC heating" value={!!p.ac} onChange={enabled => edit(d => {
+            <Check label="AC heating" value={!!p.ac}
+              help="Use peak voltage on opposite planes. Set relative permittivity in Materials. This steady model neglects magnetic induction and wave propagation." onChange={enabled => edit(d => {
               if (enabled) d.ac = {frequency: 1e6, lossTangent: 0};
               else delete d.ac;
             })}/>
             {p.ac && <>
               <NumberBox label="Frequency" unit="Hz" min={1e-12} value={p.ac.frequency} onChange={v => edit(d => d.ac!.frequency = v)}/>
-              <NumberBox label="Loss tangent" min={0} value={p.ac.lossTangent} onChange={v => edit(d => d.ac!.lossTangent = v)}/>
-              <p className="reading">Use peak voltage on opposite planes. Set relative permittivity in Materials. The loss tangent applies to all regions. This steady model neglects magnetic induction and wave propagation.</p>
+              <NumberBox label="Loss tangent" help="The loss tangent applies to all regions." min={0} value={p.ac.lossTangent} onChange={v => edit(d => d.ac!.lossTangent = v)}/>
             </>}
           </Group>
         )}

@@ -1,11 +1,18 @@
 Engineering studies
 ===================
 
-Start in **Physics**. In a 2D section, **Analysis model** offers magnetic,
-acoustic and device models. Choose **Standard physics** to combine fields
-yourself. In a 3D volume, use **Change physics** to choose **Solid mechanics**
-or **3D fluid flow**, then choose a compatible **Load model** or **Flow
-model**. **Active physics** explains which calculations the model uses.
+Open **Physics → Active physics** to see the model and its calculations.
+Each engineering example opens with one active model. Select **Change
+physics → Engineering models** to replace it on the current geometry.
+Choose **Standard physics** in a section to combine individual fields,
+or **Standard loading** in a solid to return to face traction.
+
+In a new section, open **Engineering models** in the field list.
+Use **Add or replace** to reopen the list after selecting a field.
+For a new volume, first choose **Solid mechanics** or **3D fluid flow**,
+then open **Change physics → Engineering models**. The list depends on
+the geometry and physics. Changing models can change the inputs and
+outputs. Review **Coupled fields** for connections that need updating.
 
 The motor and impact studies
 require the OptiFEM engine modules **machine** and **impact** respectively.

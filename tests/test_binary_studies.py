@@ -174,3 +174,36 @@ def test_checkpoint_corruption_and_racing_publishers(conductor, tmp_path):
         stream.write(bytes([byte ^ 1]))
     with pytest.raises(OSError):
         model.solve(output=path, resume=True)
+
+
+def test_coupled_checkpoint(conductor, tmp_path):
+    """A field graph and its input association survive binary export."""
+    port = {"from": "model", "field": "Potential", "unit": "V", "gain": 1, "reference": 0}
+    row = dict(name="sensor", unit="V", diffusion=1e-12, reaction=1, source=0, regions={},
+               faces=[dict(kind="flux", value=0)] * 6, drift=[0] * 3, coupling=[0], inputs=[port])
+    model = Model(project=conductor).with_fields(row)
+    path = tmp_path / "coupled.h5"
+    model.solve(output=path)
+    with OptiFEM.ResultStore(path) as store:
+        meta = store.validate()
+        assert meta["data"]["physicsPlan"]["stages"][0]["inputs"][0]["location"] == "node"
+        assert meta["observables"]["Mean sensor (V)"] == pytest.approx(1.0)
+        assert meta["fields"][-1]["name"] == "sensor"
+
+
+def test_refined_stage_history(conductor, tmp_path):
+    """The space mean follows 0, 0.5, 0.75 V under a constant unit-mean drive."""
+    port = {"from": "model", "field": "Potential", "unit": "V", "gain": 1, "reference": 0}
+    row = dict(name="sensor", unit="V", diffusion=1e-12, reaction=1, source=0, regions={},
+               faces=[dict(kind="flux", value=0)] * 6, drift=[0] * 3, coupling=[0], inputs=[port])
+    model = Model(project=conductor).with_fields(row, refined=True, time=dict(duration=2, steps=2))
+    path = tmp_path / "clock.h5"
+    model.solve(output=path)
+    with OptiFEM.ResultStore(path) as store:
+        meta = store.validate()
+        assert meta["observables"]["Mean sensor (V)"] == pytest.approx(0.75)
+        index = len(meta["fields"]) - 1
+        series = store.file[f"frames/history-{index}/values"][:]
+        assert series.shape[0] == 3
+        np.testing.assert_allclose(series[0], 0)
+        np.testing.assert_allclose(series[-1], store[f"field-{index}-values"][:])

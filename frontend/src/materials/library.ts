@@ -37,13 +37,14 @@ export type Reference = {
 };
 export const catalog = data.catalog as unknown as Reference[];
 
-export function opticalRange(item: Reference): [number, number] | undefined {
+type OpticalData = Pick<Reference, "model" | "spectrum" | "n">;
+export function opticalRange(item: OpticalData): [number, number] | undefined {
   if (item.model) return [solids[item.model][1], solids[item.model][2]];
   const rows = item.spectrum?.rows;
   if (rows) return [rows[0][0], rows.at(-1)![0]];
 }
 
-export function sample(item: Reference, nm: number) {
+export function sample(item: OpticalData, nm: number) {
   if (item.spectrum) return opticalSample(item.spectrum, nm);
   if (item.model) return { n: indexAt(item.model, nm), loss: 0 };
   if (item.n !== undefined) return { n: item.n, loss: 0 };

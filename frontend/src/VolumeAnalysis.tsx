@@ -80,7 +80,7 @@ export function VolumeAnalysis({ state }: { state: Props }) {
             <br/>Rotor inlet swirl · {numeric(rotor.swirl!,4)} m/s</div>
         </ResultSlot>
       </>}
-      <fieldset className="shape-controls" disabled={statorOnly}>
+      <fieldset className="shape-controls" disabled={statorOnly} data-help="Shape scale affects the preview only. Measurements use the solved displacement.">
         <div className="motion-heading"><strong>Deformation</strong><span>{statorOnly?"Rotor hidden":shape}</span></div>
         {amplification>1 && <div className="shape-scale">Scale
           <div role="group" aria-label="Deformation scale" data-help="True uses the original displacement scale. Amplification exaggerates the displayed motion to reveal small deflections. Reported values stay unchanged.">
@@ -88,7 +88,6 @@ export function VolumeAnalysis({ state }: { state: Props }) {
             <button type="button" aria-pressed={!trueScale} onClick={()=>actual(false)}>{numeric(amplification,3)}×</button>
           </div>
         </div>}
-        {preview&&<small>Shape scale affects the preview only. Measurements use the solved displacement.</small>}
       </fieldset>
       {run?.project.hardware && hasAssemblyScene(run.project.analysis) && !reference &&
         <Check label="Show surrounding assembly" value={state.assemblyContext} onChange={state.setAssemblyContext}

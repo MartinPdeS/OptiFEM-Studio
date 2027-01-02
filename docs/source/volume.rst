@@ -565,14 +565,14 @@ symmetric through the cycle. Select **H** for magnetic components or
 lossless, nondispersive material model. The CSV button exports centroid
 samples. Mesh interpolation can change displayed extrema.
 
-In **Results → Plot → Wavefield**, choose a **Preset** to set up a view.
-For example, **Resonator** selects propagation with a 20% amplitude mask.
-Changing the mask keeps the preset name and marks it **Modified**.
-Use **Reset preset** to restore its settings, or select **Custom** to
-keep the current settings and clear the preset name.
+In **Results → Plot → Wavefield**, use **Optical quantity** to switch
+directly between propagation, intensity, phase and the signed field.
+Additional quantities appear when the solution supplies the required data.
+Expand **Volume & scale** to adjust the amplitude mask, range and cycle speed.
+Use **Layers**, **Opacity**, **Inspect** and **Profile** to customize the view.
 
 **Split-ring metamaterial** and other unguided Maxwell examples open in
-**Wavefield → Field strength → Wave propagation**. Drag the phase slider
+**Wavefield → Optical quantity → Wave propagation**. Drag the phase slider
 or play a cycle to follow the signed electric field. The amplitude scale
 stays fixed throughout the cycle.
 
@@ -585,7 +585,7 @@ over the entire cycle. At **1%**, the red (+1%) and blue (−1%) surfaces
 can nearly coincide where the field changes sign rapidly. Increase **Level**
 to separate them. A surface disappears when no element crosses its threshold.
 
-Choose **Field strength → Total |E|²** for a volume of the squared electric field
+Choose **Optical quantity → Total |E|²** for a volume of the squared electric field
 magnitude in V²/m². Adjust **Cutoff** to isolate stronger regions.
 Both displays offer **Power flow** to overlay the time-averaged Poynting
 vector. Arrowheads indicate direction.
@@ -1741,6 +1741,17 @@ thermal load. Turning gas back on starts with inlet swirl. Turn on
 To isolate the mechanical contribution, set expansion to zero and solve
 again with the same speed and gas settings.
 
+Compare rotor loads
+~~~~~~~~~~~~~~~~~~~
+
+Three examples share the same blade geometry and elastic material.
+**Centrifugal rotor** uses a fixed shaft speed with no gas flow.
+**Swirl-driven turbine** uses a specified inlet swirl and a shaft balance.
+**Jet turbine rotor** computes inlet swirl from the stator passage.
+To isolate the effect of gas loading, prescribe the same speed in both
+gas models as in the centrifugal example. Use **Coupling map** to
+disconnect individual transfers in a working project.
+
 Build a drive from a blank volume
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
@@ -1748,7 +1759,8 @@ Build a drive from a blank volume
    **EV traction motor**, **Offshore wind turbine · scale rotor**, or
    **Swept turbine blisk**. This inserts a fitted mesh with support and
    load patches. The blisk starts with the guide vane load model.
-#. In **Physics → Load model**, choose the loading for the solid.
+#. In **Physics**, open **Loads & constraints** to inspect the support
+   and applied forces. Select a row to go to its setting.
    **Active physics** identifies the calculation behind each component.
    Open **Coupling map** to see how torque, force and heat pass between
    components. Required transfers follow the selected load model.
@@ -1760,7 +1772,7 @@ Build a drive from a blank volume
    The stator FEM solves one passage and repeats it by rotational symmetry.
 
 To define a rotating load on your own volume, choose **Physics → Change
-physics → Solid mechanics**. Under **Load model**, choose **Rotating
+physics → Solid mechanics**. Under **Change physics → Engineering models**, choose **Rotating
 machinery · guide vanes** to solve the stator passage or **Rotating
 machinery · inlet swirl** to prescribe the swirl. Guide vanes require
 equal X and Y domain lengths. Choose a **Loaded face** separate from the

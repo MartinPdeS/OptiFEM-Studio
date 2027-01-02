@@ -552,3 +552,91 @@ def test_inverter_temperature_bounds():
     assert not original.verify()["passed"]
     dip = original.data["physicalChecks"]["Temperature undershoot"]
     assert dip["value"] > 2 and dip["step"] > 1 and len(dip["locationUm"]) == 3
+
+
+def test_acoustic_pressure_feedback():
+    """Halve the drive by feeding back a calibrated spatial mean of the linear solution."""
+    from optifem_studio.execution import Model
+
+    catalog = json.loads((root / "frontend/src/generated-examples.json").read_text(encoding="utf-8"))
+    model = Model(project=catalog["Driven acoustic cavity"]["model"])
+    sensor = dict(
+        name="sensor", unit="Pa", diffusion=1e-8, reaction=1, source=0, drift=[0, 0],
+        coupling=[0], regions={}, faces=[dict(kind="flux", value=0)] * 4,
+        inputs=[{"from": "model", "field": "Pressure amplitude", "unit": "Pa", "gain": 1, "reference": 0}],
+    )
+    baseline = model.with_fields(sensor).solve().data
+    mean = dict(baseline["observables"])["Mean sensor (Pa)"]
+    feedback = dict(field="sensor", unit="Pa", target="pressure", gain=-1 / mean, reference=0)
+    data = model.with_fields(sensor, feedback=feedback).solve().data
+    assert data["physicsPlan"]["feedback"]["effective"] == pytest.approx(0.5)
+    np.testing.assert_allclose(data["fields"][-1]["values"], np.array(baseline["fields"][-1]["values"]) / 2, atol=1e-8)
+
+
+def test_relay_matches_simultaneous_system():
+    """The editable transfer must reproduce the original consistent mass coupling."""
+    catalog = json.loads((root / "frontend/src/generated-examples.json").read_text())
+    project = catalog["Diffusion relay"]["model"]
+    staged = calculate(project=project, solve=True)
+    signal = project.pop("fieldSystem")["stages"][0][0]
+    del signal["inputs"]
+    project["equations"][0]["coupling"] = [0, 0]
+    project["equations"].append(dict(signal, coupling=[-22000, 0]))
+    joint = calculate(project=project, solve=True)
+    assert staged["physicsPlan"]["stages"][0]["inputs"][0]["location"] == "node"
+    for first, second in zip(staged["fields"], joint["fields"], strict=True):
+        assert first["name"] == second["name"]
+        np.testing.assert_allclose(first["values"], second["values"], atol=1e-11, rtol=1e-10)
+
+
+@pytest.mark.parametrize("name", [
+    "Centrifugal rotor", "Swirl-driven turbine", "Jet turbine rotor", "Coaxial magnetic gear", "EV traction motor",
+])
+def test_nonlocal_stress_balance(name):
+    """Testing the screened equation with one preserves the volume integral of stress."""
+    catalog = json.loads((root / "frontend/src/generated-examples.json").read_text())
+    project = catalog[name]["model"]
+    result = calculate(project=dict(project, name="User rotor"), solve=True)
+    fields = {f["name"]: f for f in result["fields"]}
+    stress = np.asarray(fields["Von Mises stress"]["cellValues"])
+    average = np.asarray(fields["NonlocalStress"]["values"])[result["cells"]].mean(axis=1)
+    weights = np.asarray(result["volumes"])
+    assert weights @ average == pytest.approx(weights @ stress, rel=1e-8, abs=0)
+    assert np.max(average) < np.max(stress)
+
+
+def test_busbar_temperature_rise():
+    """Halving voltage quarters Joule heating and the linear thermal response."""
+    catalog = json.loads((root / "frontend/src/generated-examples.json").read_text())
+    project = catalog["EV battery module busbar"]["model"]
+    full = calculate(project=project, solve=True)
+    half = calculate(project=dict(project, voltage=project["voltage"]/2), solve=True)
+    rise = np.asarray(full["fields"][-1]["values"])
+    assert full["fields"][-1]["name"] == "TemperatureRise"
+    assert rise.max() > 0
+    z = np.asarray(full["points"])[:, 2]
+    np.testing.assert_allclose(rise[z == z.min()], 0, atol=1e-10)
+    np.testing.assert_allclose(half["fields"][-1]["values"], rise/4, atol=1e-10, rtol=1e-7)
+
+
+def test_field_declarations():
+    """Unsolved field choices agree with real samples, units and vector data."""
+    from optifem_studio.physics import manifest
+    from optifem_studio.field_system import compile_physics
+
+    catalog = json.loads((root / "frontend/src/generated-examples.json").read_text())
+    project = catalog["Wound rotor motor"]["model"]
+    fields = calculate(project=project, solve=True)["fields"]
+    assert manifest["outputs"]["motor"] == [
+        [f["name"], f["unit"] or "1", "planar" in f] for f in fields
+    ]
+    gear = catalog["Coaxial magnetic gear"]["model"]
+    gear["fieldSystem"]["stages"][0][0]["inputs"][0]["unit"] = "K"
+    with pytest.raises(ValueError, match="Reconnect"):
+        compile_physics(gear)
+    section = catalog["Current bottleneck"]["model"]
+    section["fieldSystem"] = catalog["Diffusion relay"]["model"]["fieldSystem"]
+    row = section["fieldSystem"]["stages"][0][0]
+    row["inputs"][0].update(field="Current density", unit="A/m²")
+    fields = calculate(project=section, solve=True)["fields"]
+    assert fields[-1]["name"] == row["name"]

@@ -1,4 +1,6 @@
+import { allowStyleSaving } from "./plotOptions";
 import { createPortal } from "react-dom";
+import { PlotWorkspace } from "../vendor/scientific-plot/workspace";
 import {
   Box,
   Grid2X2,
@@ -898,6 +900,23 @@ function Panel({
             ))}
         </select>
         <button onClick={() => patch({ wide: !plot.wide })}>{plot.wide ? "Compact" : "Expand"}</button>
+        {curves && points.length > 0 && (
+          <PlotWorkspace
+            allowStyleSaving={allowStyleSaving}
+            horizontal={label(x)}
+            vertical={ordinate}
+            filename={filename}
+            series={[points, additional, overlay].map((samples, i) => ({
+              name: [ordinate, curve ?? "", comparisonLabel][i],
+              x: samples.map(point => point.x),
+              y: samples.map(point => point.y),
+              style: kind === "Scatter" ? "points" as const : "line" as const,
+            })).filter(trace => trace.x.length)}
+            onSelect={sample => {
+              if (sample.series === 0 || (sample.series === 1 && additional.length)) pick(sample.index);
+            }}
+          />
+        )}
       </div>
       <div className="plot-axes">
         {!parallel && !box && !histogram && kind !== "Convergence" && (

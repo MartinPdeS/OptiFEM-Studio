@@ -803,7 +803,7 @@ const runs = [
     "name": "Faceted aircraft scatterer",
     "group": "Maxwell",
     "slug": "lab-faceted-aircraft-scatterer",
-    "detail": "Inspect broadside scattering from a scaled flying-wing silhouette with a lossy dielectric skin model. No radar signature claim.",
+    "detail": "Illuminate a 0.8 µm optical replica of NASA’s Common Research Model from the nose. The mirrored DPW4 STEP geometry includes the wing, fuselage, nacelles, pylons and horizontal tail. The mesh follows a sealed approximation of the aircraft with one dielectric throughout. No radar signature claim.",
     "axis": "wavelength",
     "field": "|E scattered|",
     "motion": "orbit",
@@ -812,30 +812,30 @@ const runs = [
     "levels": [
       {
         "grid": [
-          5,
-          5,
-          4
+          10,
+          10,
+          10
         ],
-        "cells": 5044,
-        "value": 0.04127276358264999
+        "cells": 9071,
+        "value": 0.0013529299999634286
       },
       {
         "grid": [
-          6,
-          6,
-          6
+          13,
+          13,
+          13
         ],
-        "cells": 5160,
-        "value": 0.03850184604357822
+        "cells": 15014,
+        "value": 0.0013314867167730725
       },
       {
         "grid": [
-          8,
-          8,
-          8
+          17,
+          17,
+          17
         ],
-        "cells": 8442,
-        "value": 0.03862531942239535
+        "cells": 18365,
+        "value": 0.0013476298553374768
       }
     ]
   },
@@ -2773,7 +2773,7 @@ const runs = [
     "group": "Magnetics",
     "slug": "fluxgear",
     "cad": "fluxgear.step",
-    "detail": "What does magnetic phase offset do to torque? An ideal synchronous 4:16 pole-pair gear drives the fitted output rotor against drag. Sinusoidal coupling assumes no slip or magnetic losses.",
+    "detail": "What does magnetic phase offset do to torque? An ideal synchronous 4:16 pole-pair gear drives the fitted output rotor against drag. Sinusoidal coupling assumes no slip or magnetic losses. Compare local von Mises stress with an editable 2 mm spatial average in Coupled fields. The length is illustrative.",
     "axis": "Load angle",
     "field": "Displacement",
     "motion": "deformation",

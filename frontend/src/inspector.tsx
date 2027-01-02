@@ -1,3 +1,5 @@
+import {resultFields} from "./fieldRegistry";
+import { CoupledFields } from "./CoupledFields";
 import {FormulaMenu} from "./FormulaMenu";
 import { createPortal } from "react-dom";
 import { ResultSlot } from "./ResultsPanel";
@@ -26,7 +28,7 @@ import { publish, pythonExport } from "./publication";
 import "./inspector.css";
 import "./verification.css";
 
-export type InspectorPage = "Experiments" | "Quick verify" | "Checks" | "Equations" | "Runs" | "Publish";
+export type InspectorPage = "Coupled fields" | "Experiments" | "Quick verify" | "Checks" | "Equations" | "Runs" | "Publish";
 // Keep the results renderer mounted while verification owns the inspector and drawer.
 export function useVerificationDock(results: boolean, solved: boolean, reveal: () => void) {
   const [sidebar, attachSidebar] = useState<HTMLDivElement | null>(null);
@@ -88,6 +90,7 @@ type Props = {
   solved?: Project | Volume;
   field: number;
   busy: boolean;
+  coupled: (system?: import("./fieldSystem").FieldSystem) => void;
   equations: (rows?: Equation[]) => void;
   append: (f: Scalar) => void;
   runs: string[];
@@ -184,6 +187,7 @@ export function Inspector({
   onRun,
   archive,
   equations,
+  coupled,
   append,
   runs,
   current,
@@ -276,6 +280,8 @@ export function Inspector({
             <fieldset disabled={busy} data-verification-tab={dashboard?verificationTab:undefined}>
               {DEMO_TESTS && page==="Experiments" && benchmark && <Tutorial key={inspected.name} name={inspected.name}
                 open={entry=>{verified(entry);open(null)}}/>}
+              {page === "Coupled fields" && <CoupledFields model={model}
+                save={system=>{coupled(system);open(null)}}/>}
               {page === "Equations" && (
                 <Equations
                   initial={model.equations}
@@ -298,7 +304,11 @@ export function Inspector({
                       </strong>
                       {earlier && <p>Solve the edited model before checking it.</p>}
                       <SegmentedControl label="Verification views" className="verify-target" value={verificationTab}
-                        options={["Checks","History","Settings"].map(key=>({key,text:key}))} onChange={setVerificationTab}/>
+                        options={[
+                          {key:"Checks",text:"Checks",help:"Review solver residuals, mesh quality and convergence for this run."},
+                          {key:"History",text:"History",help:"Compare mesh levels and changes in the monitored quantity."},
+                          {key:"Settings",text:"Settings",help:"Choose the quantity and change target for the next mesh check. The current run stays in Runs."},
+                        ]} onChange={setVerificationTab}/>
                     </section>
                       <Verification restoreRun={id=>{
                         const index=history.findIndex(entry=>(entry.id??entry.run)===id);
@@ -351,7 +361,7 @@ export function Inspector({
                   {data && (
                     <>
                       <div className="verification-tools">
-                        <span>{data.points.length.toLocaleString()} nodes · {data.cells.length.toLocaleString()} elements</span>
+                        <span>{data.points.length.toLocaleString()} nodes<br/>{data.cells.length.toLocaleString()} elements</span>
                       {data.fields.length>0 && <button data-help="Download inputs, model checks, mesh quality, observables, available balance checks and refinement history." onClick={async()=>{
                         try {
                           const report={
@@ -378,7 +388,7 @@ export function Inspector({
                       </div>
                       {assessment && <div className="verify-details">
                         <details className="quality-summary">
-                          <summary>Check details</summary>
+                          <summary data-help="Mesh change measures sensitivity. It does not bound the error.">Check details</summary>
                           {assessment.guidance.map(text=><p key={text}>{text}</p>)}
                           {assessment.checks.map(check=><div className="verify-row" key={check.label} data-state={check.pass?"pass":"fail"}>
                             <span>{check.label}</span><b>{check.value}</b><span>{check.pass?"Pass":"Review"}</span>
@@ -388,13 +398,12 @@ export function Inspector({
                           <details><summary>Thresholds</summary>{plan?.kind==="ports"?
                             "Port targets and mesh limits use percentage points. The nominal power defect limit is 0.01%." :
                             "Residual ≤ 10⁻⁶. Balance error ≤ 1%. Prescribed temperature or potential within 10⁻⁸ K or V. Network defects ≤ 0.001."}</details>
-                          <small>Mesh change measures sensitivity. It does not bound the error.</small>
                         </details>
                         <details><summary>Reference and solver data</summary>
                           <RunEvidence key={runId} data={data} model={inspected}/>
                         </details>
                       </div>}
-                      <details className="verify-raw"><summary>Solver details and measurements</summary>
+                      <details className="verify-raw"><summary data-help="Check domain sensitivity separately by moving the outer walls.">Solver details and measurements</summary>
                       {"ports" in data && data.ports && model.format === 3 && (
                         <p>
                           1 − R − T ·{" "}
@@ -428,7 +437,6 @@ export function Inspector({
                           {key} · {val}
                         </p>
                       ))}
-                      <p>Check domain sensitivity separately by moving the outer walls.</p>
                       </details>
                     </>
                   )}
@@ -616,7 +624,10 @@ export function Inspector({
                           : "Vector polygons use the selected color scale and raw cell samples."}{" "}
                         Data and code exports use the selected run. Derived fields are listed in the report.
                       </p>
-                      {inspected.format===2 && !inspected.flow && !inspected.equations && !inspected.workbench &&
+                      {data&&<details><summary>Run fields · {data.fields.length}</summary>
+                        {resultFields(inspected,data.fields).map((f,i)=><div key={i} data-help={f.group}>{f.name} · {f.unit}</div>)}
+                      </details>}
+                      {inspected.format===2 && !inspected.flow && !inspected.equations && !inspected.fieldSystem && !inspected.workbench &&
                         !inspected.physics.optical && !inspected.adaptiveMesh && !inspected.adaptiveStrips &&
                         !inspected.qualityPasses && !inspected.layerGrading && inspected.feedback===undefined &&
                         !inspected.transient && <button

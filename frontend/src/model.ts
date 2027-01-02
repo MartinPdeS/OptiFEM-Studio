@@ -1,3 +1,4 @@
+import {fieldOrder} from "./fieldSystem";
 import { validateAnalysis, type Analysis } from "./physicsRegistry";
 import studyLimits from "../../optifem_studio/limits.json";
 import { resolve } from "./parameters";
@@ -81,6 +82,7 @@ export type Project = {
   adaptiveStrips?: [number[], number[]];
   featureResolution?: number;
   layerGrading?: { growth: number; layers: number };
+  fieldSystem?: import("./fieldSystem").FieldSystem;
   equations?: import("./equations").Equation[];
   w: number;
   h: number;
@@ -126,6 +128,7 @@ export type Result = {
   heatImbalance?: number;
   temperatureDefects?: number[];
   boundaryError?: Record<string,number>;
+  physicsPlan?: import("./fieldSystem").ExecutedPlan;
   scaledResidual?: Record<string,number>;
   timeline?: { harmonic?: boolean; duration: number; samples: number[][][]; ranges: [number, number][] };
   diagnostics?: { unknowns: number; residuals: number[] };
@@ -335,7 +338,8 @@ export function parse(doc: Project) {
       throw Error("Invalid workbench study.");
   }
   validateAnalysis(doc.analysis, 2);
-  const { composition, analysis, workbench, ramPercent, parameters, domainBindings, guides, equations, feedback, coupling, bend, qualityPasses, adaptiveMesh, adaptiveLevels, adaptiveTarget, adaptiveStrips, featureResolution, layerGrading, transient, flow, ...base } = doc;
+  const { fieldSystem, composition, analysis, workbench, ramPercent, parameters, domainBindings, guides, equations, feedback, coupling, bend, qualityPasses, adaptiveMesh, adaptiveLevels, adaptiveTarget, adaptiveStrips, featureResolution, layerGrading, transient, flow, ...base } = doc;
+  if(fieldSystem!==undefined)fieldOrder(fieldSystem);
   if(composition!==undefined) {
     validate(composition,compositionDefaults);
     if(composition.laws.length>4 || !["fixed","move","remesh"].includes(composition.motion) ||

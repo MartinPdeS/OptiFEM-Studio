@@ -52,6 +52,38 @@ class Model:
             raise ValueError("Provide a binary checkpoint path to resume")
         return study.run(self, progress=progress)
 
+    def physics_plan(self):
+        """Inspect the execution order without meshing or running the native model."""
+        from .field_system import compile_physics
+
+        return compile_physics(self.inputs())
+
+    def with_fields(self, *equations, refined=False, time=None, feedback=None):
+        """Append a simultaneous stage without changing the original model.
+
+        Refine only this stage when requested. A time dictionary (duration
+        in seconds and steps) or steady feedback applies to the whole system.
+        Later calls inherit these options unless explicitly replaced.
+        """
+        project = self.inputs()
+        if self.kind == "specimen":
+            raise ValueError("Field systems require a section or volume.")
+        if "fieldSystem" in project:
+            self.physics_plan()
+        system = project.setdefault("fieldSystem", {"version": 1, "stages": []})
+        if type(refined) is not bool:
+            raise ValueError("Choose whether to refine this stage.")
+        if refined:
+            system.setdefault("refined", []).append(len(system["stages"]))
+        system["stages"].append(list(equations))
+        if time is not None:
+            system["time"] = time
+        if feedback is not None:
+            system["feedback"] = feedback
+        extended = Model(project=project)
+        extended.physics_plan()
+        return extended
+
     def inputs(self):
         """Return a fresh mutable copy for one execution."""
         return json.loads(self._snapshot)

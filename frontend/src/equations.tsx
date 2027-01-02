@@ -3,8 +3,12 @@ import studyLimits from "../../optifem_studio/limits.json";
 import { decimalInput, decimalValue } from "./decimal";
 import { Options } from "./options";
 import { useState } from "react";
+import type {Source, FieldInput} from "./fieldSystem";
 type Coefficients = { diffusion: number; reaction: number; source: number };
 export type Equation = Coefficients & {
+  inputs?:FieldInput[];
+  gradients?:Record<string,number[][]>;
+  coefficientUnits?:Record<"source"|"diffusion"|"reaction"|"storage"|"drift",string>;
   iteration?: {refined?:string[];method:"anderson"|"segregated"|"newton_krylov";iterations:number;tolerance:number;relaxation:number};
   evolution?: { duration:number; steps:number };
   storage?:number;
@@ -18,7 +22,7 @@ export type Equation = Coefficients & {
   coupling: number[];
   faces: { kind: "fixed" | "flux" | "exchange"; transfer?:number; value: number }[];
 };
-function equation(d: number, n: number): Equation {
+export function equation(d: number, n: number): Equation {
   return {
     name: ["u", "v", "w", "s"][n - 1] ?? "u" + n,
     unit: "1",
@@ -46,6 +50,11 @@ export function checkEquations(rows: Equation[], dimension: number) {
   if(time && (!(time.duration>=1e-15 && time.duration<=1e12) || !Number.isInteger(time.steps) || time.steps<1 || time.steps>200))
     throw Error("Set a positive duration and 1–200 time steps.");
   for (const [index, row] of rows.entries()) {
+    for(const [name,matrix] of Object.entries(row.gradients??{})){
+      if(!rows.some(r=>r.name===name)||!Array.isArray(matrix)||matrix.length!==dimension||
+        matrix.some(axis=>!Array.isArray(axis)||axis.length!==dimension||axis.some(v=>!Number.isFinite(v))))
+        throw Error("Check the gradient matrix for "+name+".");
+    }
     if((index>0 && row.evolution) || (time && (!(Number.isFinite(row.storage??1) && (row.storage??1)>0) || !Number.isFinite(row.initial??0)))) throw Error("Set positive storage and a finite initial value.");
     if(rows.some(r=>r.expression) && (row.unit!=="1" || !Number.isFinite(row.rate??1)|| !Number.isFinite(row.initial??0)||typeof (row.expression??"")!=="string"||(row.expression?.length??0)>200))
       throw Error("Use unit 1 for all nonlinear fields and enter finite rates.");
@@ -87,11 +96,16 @@ export function checkEquations(rows: Equation[], dimension: number) {
 }
 export function Equations({
   initial,
+  sources,velocityFields,
+  timed,
   dimension,
   regions,
   apply,
 }: {
   initial?: Equation[];
+  sources?: Source[];
+  velocityFields?: string[];
+  timed?: boolean;
   dimension: number;
   regions: string[];
   apply: (rows?: Equation[]) => void;
@@ -112,6 +126,13 @@ export function Equations({
     const settings=copy[0].iteration;
     if(settings?.refined && copy[index].name!==row.name)
       settings.refined=settings.refined.map(name=>name===row.name?copy[index].name:name);
+    if(copy[index].name!==row.name)for(const r of copy){
+      if(r.gradients && Object.hasOwn(r.gradients,row.name)){
+        const tensor=r.gradients[row.name];
+        delete r.gradients[row.name];
+        r.gradients[copy[index].name]=tensor;
+      }
+    }
     if(copy.some(r=>r.expression))delete copy[0].iteration;
     set(copy);
     fail("");
@@ -132,6 +153,11 @@ export function Equations({
       <input {...decimalInput} required defaultValue={value} onChange={(e) => edit(decimalValue(e.target.value))} />
     </label>
   );
+  const formula=<div className="formula">
+        {(time||timed) && "∫ t c ∂"+row.name+"/∂t + "}∫ D ∇t·∇{row.name} {Object.keys(row.gradients??{}).map(name=>" + ∫ ∇t·G_"+name+" ∇"+name)} + t (b·∇{row.name} + a {row.name}{" "}
+        {rows.map((other, j) => (j !== index && coefficients[j] ? (coefficients[j]<0?" − ":" + ") + Math.abs(coefficients[j]) + " " + other.name : ""))}) =
+        ∫ t f {row.inputs?.filter(p=>!p.effect||p.effect==="source").map(p=>" + ∫ t "+p.gain+" ("+p.field+" − "+p.reference+")")} {row.expression && " + ∫ t ("+row.expression+")"} + ∮ t g {row.faces.some(f=>f.kind==="exchange") && " + ∮ t h (ambient − "+row.name+")"}
+      </div>;
   return (
     <form
       onSubmit={(e) => {
@@ -144,9 +170,48 @@ export function Equations({
         }
       }}
     >
-      <section className="physics-builder" aria-label="Equation design">
+      {sources && <section className="physics-builder" aria-label="Source inputs">
+        <div className="eq-title" data-help="Add gain × (field − reference) to the selected term. Use the field unit for the reference. Velocity uses the vector converted to m/s. Model inputs use final values. Earlier stages supply the current time step.">
+          <strong>Sources → {row.name}</strong>
+          <button type="button" disabled={!sources.length||(row.inputs?.length??0)>=studyLimits.equationMax}
+            onClick={()=>change(r=>(r.inputs??=[]).push({...sources[0],gain:1,reference:0}))}>Add source</button>
+        </div>
+        {row.inputs?.map((port,j)=>{
+          const current=sources.findIndex(s=>s.from===port.from&&s.field===port.field&&s.unit===port.unit);
+          return <div key={index+"-"+j+"-"+port.from+"-"+port.field+"-"+port.unit+"-"+row.inputs!.length}>
+            <div className="eq-start">
+              <select aria-label={"Source field "+(j+1)} value={current} required onChange={event=>{
+                const next=sources[Number(event.target.value)];
+                change(r=>{
+                  if(r.unit===port.unit && r.inputs?.length===1)r.unit=next.unit;
+                  r.inputs![j]={...next,gain:1,reference:0};
+                });
+              }}>
+                {current<0 && <option value={-1} disabled>{port.field} · missing</option>}
+                {sources.map((s,k)=><option key={k} value={k}>{s.field} · {s.unit} · {s.from}</option>)}
+              </select>
+              <button type="button" onClick={()=>change(r=>r.inputs!.splice(j,1))}>Remove source</button>
+            </div>
+            <label>Apply to
+              <select aria-label={"Input effect "+(j+1)} value={port.effect??"source"} onChange={event=>change(r=>{
+                const input=r.inputs![j];
+                input.effect=event.target.value as FieldInput["effect"];
+                if(input.effect==="velocity")input.reference=0;
+              })}>
+                <option value="source">Volume source f</option>
+                <option value="diffusion">Diffusion D</option>
+                <option value="reaction">Reaction a</option>
+                {port.from==="model"&&velocityFields?.includes(port.field)&&<option value="velocity">Velocity b · vector</option>}
+              </select>
+            </label>
+            {number("Gain "+(j+1)+(port.effect==="velocity"?" · multiplier":" · "+(port.effect??"source")+" / "+port.unit),port.gain,v=>change(r=>r.inputs![j].gain=v))}
+            {port.effect!=="velocity" && number("Reference "+(j+1)+" · "+port.unit,port.reference,v=>change(r=>r.inputs![j].reference=v))}
+          </div>;
+        })}
+      </section>}
+      {!sources && <section className="physics-builder" aria-label="Equation design">
         <div className="eq-title"><strong>{dimension}D · Scalar fields</strong><small>SI coefficients</small></div>
-        <div className="eq-start">
+        {!sources && <><div className="eq-start">
           <select aria-label="Physics template" value={template} onChange={e=>preset(e.target.value)}>
             <option value="diffusion">Diffusion across a slab</option>
             <option value="thermal">Heat loss to ambient</option>
@@ -184,15 +249,16 @@ export function Equations({
           if(v==="time"){next[0].evolution={duration:.001,steps:20};} else delete next[0].evolution;
           set(next);fail("");
         }}><option value="steady">Steady</option><option value="time">Transient</option></Options>
+        </>}
         {time && <div key={revision}>
           {number("Duration (s)",time.duration,v=>{const next=structuredClone(rows);next[0].evolution!.duration=v;set(next)})}
           {number("Time steps",time.steps,v=>{const next=structuredClone(rows);next[0].evolution!.steps=v;set(next)})}
           <small>Backward Euler · Δt = {(time.duration/time.steps).toPrecision(4)} s · Results show the final fields</small>
         </div>}
-      </section>
-      <section className="physics-builder" aria-label="Field connections">
+      </section>}
+      {(!sources||rows.length>1) && <section className="physics-builder" aria-label="Field connections">
         <div className="eq-title"><strong>Field connections</strong><small>Input → equation</small></div>
-        {rows.length>1 && <FieldGraph key={rows.length+"-"+area+"-"+template} rows={rows} area={area} target={index} source={link}
+        {rows.length>1 && <FieldGraph shared={!!sources} key={rows.length+"-"+area+"-"+template} rows={rows} area={area} target={index} source={link}
           edit={(i,j)=>{select(i);connect(j)}} update={next=>{set(next);refresh(r=>r+1);fail("")}}/>}
         {rows.length>1 && <details>
           <summary>Linear coupling matrix</summary>
@@ -210,12 +276,8 @@ export function Equations({
           {coefficients[link]!==0 && <button type="button" onClick={()=>{setLink(link,0);connect(undefined)}}>Remove connection</button>}
           <small>Negative feeds this equation. Zero removes the linear connection.</small>
         </div>}
-      </section>
-      <div className="formula">
-        {time && "∫ t c ∂"+row.name+"/∂t + "}∫ D ∇t·∇{row.name} + t (b·∇{row.name} + a {row.name}{" "}
-        {rows.map((other, j) => (j !== index && coefficients[j] ? (coefficients[j]<0?" − ":" + ") + Math.abs(coefficients[j]) + " " + other.name : ""))}) =
-        ∫ t f {row.expression && " + ∫ t ("+row.expression+")"} + ∮ t g {row.faces.some(f=>f.kind==="exchange") && " + ∮ t h (ambient − "+row.name+")"}
-      </div>
+      </section>}
+      {!sources && formula}
       <div className="tools">
         {rows.map((r, i) => (
           <button
@@ -254,6 +316,7 @@ export function Equations({
             const copy=structuredClone(rows);
             const settings=copy[0].iteration;
             if(settings?.refined)settings.refined=settings.refined.filter(name=>name!==row.name);
+            for(const r of copy)if(r.gradients)delete r.gradients[row.name];
             if(copy.length===2)delete copy[0].iteration;
             else if(index===0 && copy[0].iteration)copy[1].iteration=copy[0].iteration;
             for(const r of copy)for(const region of Object.values(r.regions))region.coupling?.splice(index,1);
@@ -270,8 +333,8 @@ export function Equations({
         </button>
       </div>
       <div key={revision+"-"+index + "-" + rows.length+"-"+(link??"")}>
-        <h4>Field definition</h4>
-        {time && <>
+        {!sources&&<h4>Field definition</h4>}
+        {(time||timed) && <>
           {number("Storage c",row.storage??1,v=>change(r=>r.storage=v))}
           {number("Initial value",row.initial??0,v=>change(r=>r.initial=v))}
         </>}
@@ -283,14 +346,8 @@ export function Equations({
           Unit
           <input value={row.unit} onChange={(e) => change((r) => (r.unit = e.target.value))} />
         </label>
-        <details open={!!row.expression||undefined}>
-          <summary>Nonlinear source</summary>
-          <label data-help="Use dimensionless fields, the rates k1 through k4 and powers **1 to **8. The result must be in inverse seconds.">Source (1/s)
-            <input maxLength={200} aria-label="Nonlinear source" placeholder={"-k"+(index+1)+"*"+row.name+"**2"} value={row.expression??""} onChange={e=>change(r=>r.expression=e.target.value)}/>
-          </label>
-          {number("k"+(index+1)+" (1/s)",row.rate??1,v=>change(r=>r.rate=v))}
-          {!time && number("Initial guess",row.initial??0,v=>change(r=>r.initial=v))}
-        </details>
+        <details className="stage-options" open={!sources||undefined}>
+          <summary>Coefficients &amp; materials</summary>
         <Options label="Material" caption="Material" value={area} onPick={(nextValue) => choose(nextValue)}>
           <option value="">All regions</option>
           {regions.map((name, i) => (
@@ -340,7 +397,9 @@ export function Equations({
         </div>
         {area && rows.length>1 && <small>Editing a regional coefficient copies the current input row for this material. Other regions keep their defaults.</small>}
         {row.regions[area]?.coupling && <button type="button" onClick={()=>{change(r=>delete r.regions[area].coupling);refresh(revision+1)}}>Inherit default connections</button>}
-        <h4>Boundary conditions</h4>
+        </details>
+        <details className="stage-options" open={!sources||undefined}>
+        <summary>Boundary conditions{sources&&row.faces.every(f=>f.kind==="flux"&&!f.value)?" · Zero flux":""}</summary>
         <div className="eq-domain" aria-label="Boundary map">
           {row.faces.map((f,i)=><button type="button" key={i} aria-pressed={i===side}
             onClick={()=>{highlight(i);document.querySelector<HTMLSelectElement>("#eq-side-"+i+" select")?.focus()}}>
@@ -378,13 +437,51 @@ export function Equations({
           </>}
           </div>
         ))}
+        </details>
+        <details>
+          <summary data-help="Add a constant matrix to the diffusion operator for each component. Rows are test directions, columns are trial directions. Enter SI values.">Directional coupling</summary>
+          {rows.map((other,j)=>{
+            const matrix=row.gradients?.[other.name];
+            return <div key={j}>
+              <div className="eq-title">
+                <strong>∇{other.name} → {row.name}</strong>
+                <button type="button" onClick={()=>change(r=>{
+                  if(matrix)delete r.gradients![other.name];
+                  else (r.gradients??={})[other.name]=Array.from({length:dimension},()=>Array(dimension).fill(0));
+                })}>{matrix?"Clear matrix":"Add matrix"}</button>
+              </div>
+              {matrix?.map((axis,a)=><div className="gradient-row" key={a}>
+                {axis.map((value,b)=>number("XYZ"[a]+"XYZ"[b],value,v=>change(r=>r.gradients![other.name][a][b]=v)))}
+              </div>)}
+            </div>;
+          })}
+        </details>
+        <details>
+          <summary data-help="Optional checks at solve time. Use coherent SI units with * and / and integer powers. Scaled units are unavailable.">Coefficient units</summary>
+          <label>Check dimensions<select value={row.coefficientUnits?"on":"off"} onChange={e=>change(r=>{
+            if(e.target.value==="off")delete r.coefficientUnits;
+            else r.coefficientUnits=r.unit==="K"?{source:"W/m³",diffusion:"W/m/K",reaction:"W/m³/K",storage:"J/m³/K",drift:"W/m²/K"}:
+              {source:r.unit+"/s",diffusion:"m²/s",reaction:"1/s",storage:"1",drift:"m/s"};
+          })}><option value="off">Off</option><option value="on">On solve</option></select></label>
+          {row.coefficientUnits&&(["source","diffusion","reaction","storage","drift"] as const).map(key=>
+            <label key={key}>{key}<input required maxLength={80} value={row.coefficientUnits![key]} onChange={e=>change(r=>r.coefficientUnits![key]=e.target.value)}/></label>)}
+        </details>
+        <details open={!!row.expression||undefined}>
+          <summary>Nonlinear source</summary>
+          <label data-help="Use dimensionless fields, the rates k1 through k8 and powers **1 to **8. The result must be in inverse seconds.">Source (1/s)
+            <input maxLength={200} aria-label="Nonlinear source" placeholder={"-k"+(index+1)+"*"+row.name+"**2"} value={row.expression??""} onChange={e=>change(r=>r.expression=e.target.value)}/>
+          </label>
+          {number("k"+(index+1)+" (1/s)",row.rate??1,v=>change(r=>r.rate=v))}
+          {!time && !timed && number("Initial guess",row.initial??0,v=>change(r=>r.initial=v))}
+        </details>
+        {sources&&<details><summary>Weak form</summary>{formula}</details>}
       </div>
-      <p>Applying replaces the active built-in study. Geometry and mesh remain editable.</p>
+      {!sources && <p>Applying replaces the active built-in study. Geometry and mesh remain editable.</p>}
       {error && <p role="alert">{error}</p>}
       <button type="submit" className="primary">
-        Apply equations
+        {sources?"Save stage":"Apply equations"}
       </button>{" "}
-      {initial && (
+      {initial && !sources && (
         <button type="button" onClick={() => apply()}>
           Use built-in physics
         </button>

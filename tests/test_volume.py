@@ -1275,3 +1275,24 @@ def test_principal_stress_display(volume):
     first, second, third = samples[:, 1:4].T
     equivalent = np.sqrt(((first-second)**2 + (second-third)**2 + (third-first)**2) / 2)
     assert np.allclose(equivalent, np.asarray(field["cellValues"])[samples[:, 0].astype(int)])
+
+
+@pytest.mark.parametrize("method", ["direct", "anderson", "segregated", "newton_krylov"])
+def test_joule_drives_coupled_fields(volume, method):
+    """The uniform conductor produces σ(V/L)² = 5e11 W/m³ everywhere."""
+    from optifem_studio.execution import Model
+
+    baseline = Model(project=volume)
+    first = dict(name="A", unit="K", diffusion=1, reaction=2e12, source=0, regions={},
+                 faces=[dict(kind="flux", value=0)] * 6, drift=[0] * 3, coupling=[0, -1e12],
+                 inputs=[{"from": "model", "field": "Joule heating", "unit": "W/m³", "gain": 1, "reference": 0}])
+    second = dict(first, name="B", coupling=[-1e12, 0], inputs=[])
+    if method != "direct":
+        first["iteration"] = dict(method=method, tolerance=1e-11, iterations=80, relaxation=1)
+    solved = baseline.with_fields(first, second).solve()
+    assert solved.data["physicsPlan"]["stages"][0]["method"] == method
+    for field, expected in zip(solved.data["fields"][-2:], [1/3, 1/6], strict=True):
+        np.testing.assert_allclose(field["values"], expected, atol=1e-10, rtol=0)
+    assert solved.data["physicsPlan"]["stages"][0]["inputs"][0]["location"] == "cell"
+    for before, after in zip(baseline.solve().data["fields"], solved.data["fields"][:-2], strict=True):
+        np.testing.assert_allclose(before["values"], after["values"])

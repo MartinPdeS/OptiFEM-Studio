@@ -109,9 +109,10 @@ export function ShapePreview({clock, playing, play, disabled}:{
     if(slider.current)slider.current.value=String(value);
     if(percent.current)percent.current.textContent=value+"%";
   }),[clock]);
-  return <div className="shape-preview">
+  return <div className="shape-preview" data-help="Preview 0–100% of the scaled displacement. Stress and probe values stay fixed.">
     <div className="motion-heading"><strong>Shape preview</strong><span ref={percent}/></div>
-    <input type="range" min="0" max="100" defaultValue={Math.round(100*deformationFraction(clock.time))} aria-label="Displayed deformation percentage"
+    <input ref={slider} type="range" min="0" max="100" aria-label="Displayed deformation percentage"
+      onPointerDown={()=>play(false)}
       disabled={disabled} onChange={event=>{
         play(false);
         clock.seek(Math.acos(event.currentTarget.valueAsNumber/50-1)*clipSeconds/(2*Math.PI));
@@ -123,6 +124,5 @@ export function ShapePreview({clock, playing, play, disabled}:{
       <button type="button" disabled={disabled} aria-label="Reset deformation" data-help="Return to 100% of the displayed displacement."
         onClick={()=>{play(false);clock.seek(0)}}><RotateCcw/></button>
     </div>
-    <small>Preview 0–100% of the scaled displacement. Stress and probe values stay fixed.</small>
   </div>;
 }

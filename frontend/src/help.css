@@ -115,13 +115,20 @@
 .console .diagnose button { margin-top:6px; color:var(--accent); background:var(--tint) }
 
 /* Let long explanations grow upward without moving the viewport or intercepting controls. */
-.studio-footer .context-help[data-active="true"] {position:relative}
+.studio-footer .context-help {
+  display:flex;
+  flex-direction:column-reverse;
+  gap:4px;
+}
+.studio-footer .context-help > .footer-notice,
 .studio-footer .context-help[data-active="true"] > div[role="status"] {
-  position:absolute;
-  inset:auto 0 0;
+  flex:none;
   z-index:12;
   height:auto;
   min-height:var(--help-height);
+  max-height:25vh;
   background:linear-gradient(var(--tint),var(--tint)),var(--base);
+}
+.studio-footer .context-help[data-active="true"] > div[role="status"] {
   pointer-events:none;
 }

@@ -3,8 +3,9 @@ import type { Volume } from "./solid";
 import { analyses } from "./physicsRegistry";
 
 export function studyMetrics(base: Project | Volume) {
-  if(base.analysis)return [...analyses[base.analysis.kind].metrics, ...(base.format===3 && base.thermalLoad ? ["Peak temperature (K)"] : [])];
-  if(base.format===3&&base.topology)return ["Compliance reduction (%)","Material fraction (%)","Seed gradient max absolute error",
+  const extra=base.fieldSystem?.stages.flat().map(row=>"Mean "+row.name+" ("+row.unit+")")??[];
+  if(base.analysis)return [...analyses[base.analysis.kind].metrics,...extra, ...(base.format===3 && base.thermalLoad ? ["Peak temperature (K)"] : [])];
+  if(base.format===3&&base.topology)return [...extra,"Compliance reduction (%)","Material fraction (%)","Seed gradient max absolute error",
     ...(base.physics==="heat"?["Peak temperature (K)","Thermal compliance (W K)"]:["Peak displacement (nm)","Compliance (J)"])];
   const known: string[] = [];
   if (base.equations) {
@@ -56,5 +57,5 @@ export function studyMetrics(base: Project | Volume) {
     if (base.physics.electric === "current") known.push("Joule power (W/m)");
     if (base.physics.electric !== "off") known.push("Peak electric field (V/m)");
   }
-  return known;
+  return [...known,...extra];
 }

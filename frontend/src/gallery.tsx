@@ -19,12 +19,42 @@ const previewLabels = {
   surface: "Rotating field surface",
 };
 
-function GalleryImage({ entry, mode, caption, animate }: {
-  entry: Example; mode: string; caption: string; animate: boolean;
+// Solution margins measured across each poster and all frames of its clip.
+// Keep a single viewport during playback, including when previews are paused.
+const solutionInsets = new Map<string, string>([
+  ["Jet turbine rotor", "inset(25% 15% 5%)"],
+  ["Wireless charging coupler", "inset(10% 10% 11%)"],
+  ["Adaptive telescope mirror", "inset(16% 6% 0%)"],
+  ["Coaxial magnetic gear", "inset(6% 3% 1% 3%)"],
+  ["Ada robotic hand", "inset(18% 11% 4%)"],
+  ["Swept turbine blisk", "inset(8% 5% 1%)"],
+  ["Tokamak divertor cassette", "inset(17% 13% 10%)"],
+  ["Corrugated feed horn thermal drift", "inset(0% 5% 12%)"],
+  ["AI accelerator with stacked HBM", "inset(13% 6% 0% 5%)"],
+  ["Spark plug electrodes", "inset(17% 15% 14% 16%)"],
+  ["Industrial robot under payload", "inset(12% 11% 10%)"],
+  ["Raspberry Pi 5 cooler study", "inset(11% 6% 0% 5%)"],
+  ["DDR5 server heatsink", "inset(13% 6% 2% 9%)"],
+  ["Parabolic reflector and feed", "inset(23% 13% 3%)"],
+  ["Rover motor board trace", "inset(2% 10% 15% 7%)"],
+  ["Francis turbine runner", "inset(15% 12% 8% 11%)"],
+  ["Stellarator blanket cooling", "inset(17% 15% 12%)"],
+  ["Antonius violin plate", "inset(11% 10% 12% 12%)"],
+  ["GPU copper water block", "inset(0% 4% 13% 9%)"],
+  ["Regenerative brake dynamometer", "inset(13% 8% 5% 10%)"],
+  ["MEMS laser scanner", "inset(28% 26% 24%)"],
+  ["EV traction motor", "inset(5%)"],
+  ["Taipei-inspired tuned mass tower", "inset(1% 5% 9%)"],
+  ["Electromagnetic loudspeaker", "inset(14% 8% 2%)"],
+  ["Offshore wind turbine · scale rotor", "inset(1% 1% 3% 3%)"],
+]);
+
+export function GalleryImage({ entry, mode, caption, animate }: {
+  entry: Example; mode: string; caption: string; animate?: boolean;
 }) {
   const ref = useRef<HTMLImageElement>(null);
   const [visible, setVisible] = useState(false);
-  const clip = entry.images.time;
+  const clip = animate === undefined ? undefined : entry.images.time;
   useEffect(() => {
     if (!clip || !("IntersectionObserver" in window)) return;
     const observer = new IntersectionObserver(([record]) => {
@@ -35,10 +65,16 @@ function GalleryImage({ entry, mode, caption, animate }: {
   }, [clip]);
   const playing = animate && visible && mode === "solution" && !!clip;
   const motion = playing ? entry.motion : null;
+  // Only the standard editor captures reserve a strip on the right for the inspector.
+  const model = entry.model as Pick<Volume, "hardware" | "windTunnel">;
+  const fullFrame = !!model.hardware || (!!model.windTunnel && mode === "geometry") ||
+    (mode === "solution" && (entry.kind === "section" || entry.motion === "redistribution"));
   return (
     <img ref={ref}
       className={entry.kind === "guided" ? "guided-preview" : "native-preview"}
-      data-full-frame={(entry.kind === "section" || entry.motion === "redistribution") && mode === "solution"}
+      style={{ objectViewBox: mode === "solution" ? solutionInsets.get(entry.name) : undefined }}
+      data-full-frame={fullFrame}
+      data-canvas={mode === "solution" && entry.motion === "wavefield" ? "wavefield" : entry.kind}
       data-motion={motion ?? undefined}
       loading="lazy"
       decoding="async"

@@ -193,8 +193,21 @@ export function Verification({tab,children,restoreRun,onSettings,drawer,passed,m
     const timer=quick ? setTimeout(start,0) : undefined;
     return ()=>{clearTimeout(timer);active.current?.abort()};
   },[]);
+  const monitorHelp = wave && model.format===3
+    ? model.portFaces ? "Check all selected port powers." : model.guidedMode
+      ? "Check reflected and transmitted power." : model.twoPort ? "Check all four complex TEM coefficients." : "Check complex S11 and S21 relative to the incident wave."
+    : scattering ? "Check each cross section, energy balance and solver residual."
+    : quantity?.endsWith(" Re(neff)") ? "Check every tracked real effective index."
+    : "Choose the quantity to compare across successive meshes.";
+  const targetHelp = "Two successive changes must meet the target. Mesh change measures sensitivity and does not bound the error.";
+  const runHelp = [
+    retryGMRES && "Retry with an iterative solver to reduce memory use.",
+    startGrid || startRes ? "Start on a coarser mesh." : "Start with the current mesh.",
+    "Check up to " + maxLevels + (levels ? " supplied meshes." : " meshes."),
+    "The current run stays in Runs.",
+  ].filter(Boolean).join(" ");
   const runButton=<button type="button" className={passed && tab==="Checks"?"verify-again":"primary"} disabled={disabled || opening}
-    onClick={()=>start(retryGMRES?"iterative":undefined)}>
+    data-help={runHelp} aria-description={runHelp} onClick={()=>start(retryGMRES?"iterative":undefined)}>
     <Play size={15}/>{retryGMRES?"Retry with GMRES":startGrid||startRes?"Verify from coarser mesh":study?"Run mesh check again":"Run mesh check"}
   </button>;
   return <section className="verify-study">
@@ -214,7 +227,6 @@ export function Verification({tab,children,restoreRun,onSettings,drawer,passed,m
             {budget?" RAM budget "+budget.toLocaleString()+" MiB.":""} Each level is checked separately.</small>
         </details>}
         {opening && <small role="status">Opening selected mesh…</small>}
-        {retryGMRES && <small>Uses an iterative solver for this check to reduce memory use.</small>}
         {error && <p role="alert">{error}</p>}
       </div>}
       {children}
@@ -231,11 +243,6 @@ export function Verification({tab,children,restoreRun,onSettings,drawer,passed,m
       {unavailable && <small>{unavailable}</small>}
     </div>}
     {(tab==="Settings" || running || interrupted) && <div className="verify-setup">
-      <div className="verify-title"><h4>Mesh convergence</h4>
-        <span data-state={stage?"running":interrupted?"partial":passed?"pass":study?"review":"pending"}>
-          {stage?"Running":interrupted?"Partial":passed?"Target met":study && !study.passed && history.length<3?"Inconclusive":study?study.passed?"Review":"Target not met":unavailable?"Unavailable":"Untested"}
-        </span>
-      </div>
       {unavailable ? <p>{unavailable}</p> : stage ? <>
         <h4 role="status">Verification in progress</h4>
         <strong>{mesh ? "Mesh "+mesh+" of "+maxLevels : "Preparing verification"} · {Math.floor(elapsed/60)}:{String(elapsed%60).padStart(2,"0")} elapsed</strong>
@@ -250,37 +257,30 @@ export function Verification({tab,children,restoreRun,onSettings,drawer,passed,m
         {wave && model.format===3 && model.linearSolver!=="auxiliary" && /matrix_free solve missed tolerance/i.test(error) ?
           <>
             <p>The linear solver reached its iteration limit. Try Auxiliary GMRES with the same mesh settings and target.</p>
-            <button className="primary" disabled={disabled} onClick={()=>start("auxiliary")}>Retry with Auxiliary GMRES</button>
-            <small>Requires SciPy. A successful retry uses this solver for the new run.</small>
+            <button className="primary" disabled={disabled} data-help="Requires SciPy. A successful retry uses this solver for the new run." onClick={()=>start("auxiliary")}>Retry with Auxiliary GMRES</button>
             <details><summary>Solver message</summary>{error}</details>
           </> : <p>{error}</p>}
         <button onClick={()=>{fail("");update([]);onSettings()}}>Back to settings</button>
       </> : <>
-        {uniformEligible(model) && <Check label="Uniform grid uncertainty study" value={uniform} onChange={setUniform}/>}
-        {uniform && <small>Four grids, doubling intervals per axis. The solver checks memory before each solve.</small>}
-        {study && <small>Settings for the next study</small>}
-        <label className="monitor-label">Monitor</label>
-        <Options label="Monitor quantity" value={quantity} onPick={select}>
+        {uniformEligible(model) && <Check label="Uniform grid uncertainty study" value={uniform} onChange={setUniform}
+          help="Use four grids, doubling intervals per axis. The solver checks memory before each solve."/>}
+        <span className="monitor-label" data-help={monitorHelp}>Monitor</span>
+        <Options label="Monitor quantity" value={quantity} onPick={select} help={monitorHelp}>
           {quantities.map(name=><option key={name}>{name}</option>)}
         </Options>
         {Number.isFinite(baselineValue) && <div className="verify-value"><small>{startGrid?"Current value":"Starting value"}</small>
           <strong>{+baselineValue!.toPrecision(6)} {quantity.match(/ \(([^()]+)\)$/)?.[1]}</strong></div>}
-        {wave && model.format===3 && <small>{model.portFaces ? "All selected port powers are checked." : model.guidedMode
-          ? "Checks reflected and transmitted power." : model.twoPort ? "Checks all four complex TEM coefficients." : "Checks complex S11 and S21 relative to the incident wave."}</small>}
-        {scattering && <small>Checks each cross section, energy balance and solver residual.</small>}
-        {quantity?.endsWith(" Re(neff)") && <small>Checks every tracked real effective index.</small>}
         {solid && model.format===3 && !model.bisections?.length && <Options label="Mesh refinement" caption="Mesh refinement"
+          help="Global refinement covers the whole mesh. Traction jumps alternate local refinement with global checks."
           value={local?"traction":"global"} onPick={v=>setLocal(v==="traction")}>
           <option value="global">Global</option><option value="traction">Traction jumps + global</option>
         </Options>}
-        <span className="monitor-label">Change target</span>
-        <div className="verify-target" role="group" aria-label="Mesh change target">
+        <span className="monitor-label" data-help={targetHelp}>Change target</span>
+        <div className="verify-target" role="group" aria-label="Mesh change target" data-help={targetHelp}>
           {[2,1,.1].map(t=><button key={t} aria-pressed={!custom && t===target} onClick={()=>{setCustom(false);setTarget(t)}}>{t}%</button>)}
-          <button aria-pressed={custom} onClick={()=>setCustom(true)}>Custom</button>
+          <button aria-pressed={custom} data-help="Set a change target between 0.001% and 25%." onClick={()=>setCustom(true)}>Custom</button>
         </div>
-        {custom && <NumberBox label="Change target" min={.001} max={25} unit="%" fixedUnit value={target} onChange={setTarget}/>}
-        <small>{startGrid ? "Starts on a coarser mesh and checks up to "+maxLevels+" supplied meshes. The current run stays in Runs."
-          : "Up to "+maxLevels+" meshes. Two successive changes must meet the target. The original run stays in Runs."}</small>
+        {custom && <NumberBox label="Change target" help={targetHelp} min={.001} max={25} unit="%" fixedUnit value={target} onChange={setTarget}/>}
         {runButton}
         {disabled && <small>Start verification from a current solve with no blocking errors.</small>}
       </>}
@@ -293,7 +293,6 @@ export function Verification({tab,children,restoreRun,onSettings,drawer,passed,m
         inspect={inspect} available={i=>!running && !interrupted && !disabled && !opening && !!snapshots?.[i]?.model}/>,drawer)}
       {tab==="History" && !history.length && !stage && <p>No refinement history for this run.</p>}
       {tab==="History" && study && !stage && !interrupted && <>
-        {!!snapshots?.length && <small>Open a level in Runs from the graph or table. Large meshes are solved again on demand.</small>}
         <h4>{study.quantity}</h4>
         {history.map((row,index)=><div className="mesh-reading" key={index}>
           <div>{index+1} · {row.step}<small>{row.elements.toLocaleString()} elements{row.reused?" · Reused":""}{row.solver?" · "+row.solver:""}</small></div>

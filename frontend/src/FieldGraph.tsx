@@ -3,6 +3,7 @@ import type { Equation } from "./equations";
 import { decimalInput, decimalValue } from "./decimal";
 
 type Props = {
+  shared?:boolean;
   rows: Equation[];
   area: string;
   target: number;
@@ -11,7 +12,7 @@ type Props = {
   update: (rows: Equation[]) => void;
 };
 
-export function FieldGraph({ rows, area, target, source, edit, update }: Props) {
+export function FieldGraph({ shared, rows, area, target, source, edit, update }: Props) {
   const [pending, start] = useState<number>();
   const [conductance, setConductance] = useState(1e12);
   const links = rows.flatMap((row, to) =>
@@ -31,7 +32,6 @@ export function FieldGraph({ rows, area, target, source, edit, update }: Props) 
   });
   return (
     <>
-      <small>Choose an output on the left, then its receiving equation.</small>
       <div className="field-graph">
         <div>
           {rows.map((row, i) => (
@@ -39,6 +39,7 @@ export function FieldGraph({ rows, area, target, source, edit, update }: Props) 
               type="button"
               key={i}
               title={row.name + " · " + row.unit}
+              data-help="Choose an output on the left, then its receiving equation."
               aria-label={"Output " + row.name}
               aria-pressed={i === selected}
               onClick={() => start(i === pending ? undefined : i)}
@@ -138,12 +139,12 @@ export function FieldGraph({ rows, area, target, source, edit, update }: Props) 
           </button>
         </details>
       )}
-      <FieldSolver rows={rows} update={update} />
+      <FieldSolver shared={shared} rows={rows} update={update} />
     </>
   );
 }
 
-export function FieldSolver({rows,update}: Pick<Props,"rows"|"update">) {
+export function FieldSolver({rows,update,shared}: Pick<Props,"rows"|"update"|"shared">) {
   const iteration = rows[0].iteration;
   return <>
       {!rows.some((r) => r.expression) && (
@@ -169,13 +170,9 @@ export function FieldSolver({rows,update}: Pick<Props,"rows"|"update">) {
           </label>
           {iteration && (
             <details>
-              <summary>Iteration settings</summary>
-              <small>
-                Each field needs its own solvable boundary and reaction terms. Check the full residual after
-                convergence.
-              </small>
-              <small>Refine selected fields by one edge bisection. Coupled values use nodal interpolation. Plots use the base mesh.</small>
-              {rows.map(({name})=><label key={name}>
+              <summary data-help="Each field needs solvable boundary and reaction terms. Check the full residual after convergence.">Iteration settings</summary>
+              {!shared && rows.map(({name})=><label key={name}
+                data-help="Refine this field by one edge bisection. Coupled values use nodal interpolation. Plots use the base mesh.">
                 <input type="checkbox" checked={iteration.refined?.includes(name)??false}
                   onChange={e=>{
                     const next=structuredClone(rows);

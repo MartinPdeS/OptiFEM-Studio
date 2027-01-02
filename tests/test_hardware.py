@@ -13,7 +13,13 @@ from optifem_studio.builder import calculate
 
 root = Path(__file__).resolve().parents[1]
 catalog = json.loads((root / "frontend/src/generated-examples.json").read_text())
-models = {row["model"]["hardware"]: row["model"] for row in catalog.values() if row["model"].get("hardware")}
+engineering = json.loads((root / "frontend/src/engineeringHardware.json").read_text())
+# Multiple studies can share a CAD part. Use its named reference project
+# for geometry and transport checks, independent of gallery ordering.
+models = {
+    key: row["model"] for name, row in catalog.items()
+    if (key := row["model"].get("hardware")) and (key not in engineering or name == engineering[key]["title"])
+}
 
 
 @pytest.mark.parametrize(
@@ -175,9 +181,6 @@ def test_hardware_refinement_inherits_geometry(key):
             assert len(space.cells) > previous
             np.testing.assert_allclose(measurements, baseline, atol=0, rtol=1e-8)
         previous = len(space.cells)
-
-
-engineering = json.loads((root / "frontend/src/engineeringHardware.json").read_text())
 
 
 @pytest.mark.parametrize("key", list(engineering))

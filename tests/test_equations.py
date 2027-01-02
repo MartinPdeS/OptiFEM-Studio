@@ -232,3 +232,149 @@ def test_feedback_graph(model, method):
     hot["iteration"]["iterations"] = 201
     with pytest.raises(ValueError, match="iterations"):
         calculate(project=model, solve=True)
+
+
+def test_field_system(model):
+    """Uniform insulated responses give a mesh-independent algebraic oracle."""
+    from optifem_studio.execution import Model
+
+    row = model["equations"][0]
+    row["faces"][0]["value"] = row["faces"][1]["value"] = 7
+    original = Model(project=model)
+    response = dict(row, name="response", faces=[dict(kind="flux", value=0)] * len(row["faces"]),
+                    reaction=2e12, inputs=[{"from": "model", "field": "u", "unit": "K", "gain": 3e12, "reference": 1}])
+    downstream = dict(response, name="second", inputs=[
+        {"from": "stage", "field": "response", "unit": "K", "gain": 4e12, "reference": 1},
+        {"from": "model", "field": "u", "unit": "K", "gain": -2e12, "reference": 2},
+    ])
+    combined = original.with_fields(response).with_fields(downstream)
+    assert "fieldSystem" not in original.inputs()
+    project = combined.inputs()
+    project["fieldSystem"]["stages"].reverse()
+    result = Model(project=project).solve()
+    assert [s["index"] for s in result.data["physicsPlan"]["stages"]] == [1, 0]
+    for field, value in zip(result.data["fields"], [7, 9, 11], strict=True):
+        np.testing.assert_allclose(field["values"], value, atol=1e-10, rtol=0)
+        assert result.observables[f"Mean {field['name']} (K)"] == pytest.approx(value)
+    assert len(result.data["scaledResidual"]) == 2
+    assert "physicsPlan" not in calculate(project=project, solve=False)
+
+
+@pytest.mark.parametrize("problem", ["cycle", "unit", "missing", "duplicate", "gain"])
+def test_field_system_rejects_bad_links(model, problem):
+    from optifem_studio.execution import Model
+
+    port = {"from": "model", "field": "u", "unit": "K", "gain": 1, "reference": 0}
+    row = dict(model["equations"][0], name="response", inputs=[port])
+    model["fieldSystem"] = {"version": 1, "stages": [[row]]}
+    if problem == "cycle":
+        port.update({"from": "stage", "field": "response"})
+        message = "Cycle"
+    elif problem == "unit":
+        port["unit"] = "V"
+        message = "needs one"
+    elif problem == "missing":
+        port["from"] = "stage"
+        message = "Missing stage"
+    elif problem == "duplicate":
+        model["fieldSystem"]["stages"].append([row])
+        message = "Duplicate output"
+    else:
+        port["gain"] = 0
+        message = "zero gain"
+    with pytest.raises(ValueError, match=message):
+        Model(project=model).solve()
+
+
+def test_field_coefficients(model):
+    """For u=7, D=2+7−5=4, a=1+7−4=4 and f=4(x+0.5), expect x+0.5."""
+    from optifem_studio.execution import Model
+
+    row = model["equations"][0]
+    target = deepcopy(row)
+    row["faces"][0]["value"] = row["faces"][1]["value"] = 7
+    port = {"from": "model", "field": "u", "unit": "K", "gain": 1}
+    target.update(name="conducted", inputs=[dict(port, effect="diffusion", reference=5)])
+    target["faces"][1] = dict(kind="flux", value=4e6)
+    reacted = dict(target, name="reacted", diffusion=1e-12, reaction=1, inputs=[
+        dict(port, effect="reaction", reference=4),
+        {"from": "stage", "field": "conducted", "unit": "K", "effect": "source", "gain": 4, "reference": 0},
+    ], faces=[dict(kind="fixed", value=0), dict(kind="fixed", value=1)] + target["faces"][2:])
+    result = Model(project=model).with_fields(target).with_fields(reacted).solve()
+    x = np.asarray(result.data["points"])[:, 0]
+    if model["format"] == 2:
+        x = x[result.data["cells"]].mean(axis=1)
+    for field in result.data["fields"][1:]:
+        np.testing.assert_allclose(field["values"], x + 0.5, atol=1e-10, rtol=0)
+    target["inputs"][0]["reference"] = 10
+    with pytest.raises(ValueError, match="Diffusion must stay positive"):
+        Model(project=model).with_fields(target).solve()
+
+
+def test_field_velocity(model):
+    """A signed velocity of −2 mm/s acting on a 1/µm gradient cancels −2000/s."""
+    from optifem_studio.field_system import compile_physics, execute_fields
+
+    data = calculate(project=model, solve=True)
+    dimension = model["format"]
+    vector = [-2] + [0] * (dimension - 1)
+    data["fields"].append({"name": "Speed", "unit": "mm/s", "values": [2] * len(data["cells"]),
+                           "planar" if dimension == 2 else "vectors": [vector] * len(data["cells"])})
+    port = {"from": "model", "field": "Speed", "unit": "mm/s", "effect": "velocity", "gain": 1, "reference": 0}
+    row = dict(model["equations"][0], name="dye", unit="1", diffusion=1e-8, source=-2000, inputs=[port])
+    model["fieldSystem"] = {"version": 1, "stages": [[row]]}
+    execute_fields(plan=compile_physics(model), project=model, result=data, progress=None)
+    np.testing.assert_allclose(data["fields"][-1]["values"], data["fields"][0]["values"], atol=1e-10, rtol=0)
+
+
+@pytest.mark.parametrize("refined", [[0], [1], [0, 1]])
+def test_stage_clock(model, refined):
+    """Two low-pass equations driven by a constant 4 K, dt = 1 s."""
+    row = model["equations"][0]
+    row["faces"][0]["value"] = row["faces"][1]["value"] = 4
+    first = dict(row, name="first", diffusion=1e-12, reaction=1,
+                 faces=[dict(kind="flux", value=0) for _ in row["faces"]],
+                 inputs=[dict(field="u", unit="K", gain=1, reference=0, **{"from": "model"})])
+    second = dict(first, name="second", inputs=[dict(first["inputs"][0], field="first", **{"from": "stage"})])
+    from optifem_studio.execution import Model
+
+    transient = Model(project=model).with_fields(first, refined=0 in refined, time=dict(duration=2, steps=2))
+    data = transient.with_fields(second, refined=1 in refined).solve().data
+    for frames, expected in zip(data["timeline"]["samples"], [[4,4,4], [0,2,3], [0,1,2]], strict=True):
+        for frame, value in zip(frames, expected, strict=True):
+            np.testing.assert_allclose(frame, value, atol=1e-9)
+    assert data["timeline"]["duration"] == 2e9
+
+
+def test_feedback_mean(model):
+    """Solve u=3−mean(v)/2 and v=u. Both fields should converge to 2."""
+    row = model["equations"][0]
+    row.update(diffusion=1e-12, reaction=1, source=3, faces=[dict(kind="flux", value=0) for _ in row["faces"]])
+    other = dict(row, name="v", source=0, inputs=[{"from":"model","field":"u","unit":"K","gain":1,"reference":0}])
+    loop = dict(field="v", unit="K", target="u", gain=-0.5, reference=0)
+    model["fieldSystem"] = dict(version=1, stages=[[other]], feedback=loop)
+    data = calculate(project=model, solve=True)
+    for field in data["fields"]:
+        np.testing.assert_allclose(field["values"], 2, atol=1e-6)
+    assert row["source"] == 3
+    assert data["physicsPlan"]["feedback"]["iterations"] > 1
+    loop["gain"] = 1
+    with pytest.raises(ValueError, match="did not converge"):
+        calculate(project=model, solve=True)
+
+
+def test_component_gradient(model):
+    """Flux of 5e6 = (2+1)*1e6 + 2*1e6 from a cross-gradient."""
+    row = model["equations"][0]
+    row["coupling"] = [0,0]
+    second = deepcopy(row)
+    second["name"] = "v"
+    model["equations"].append(second)
+    row["faces"][1] = dict(kind="flux",value=5e6)
+    row["gradients"] = {"u":np.eye(model["format"]).tolist(),"v":(2*np.eye(model["format"])).tolist()}
+    row["coefficientUnits"] = dict(source="W/m³", reaction="W/m³/K", diffusion="W/m/K", drift="W/m²/K", storage="J/m³/K")
+    data = calculate(project=model, solve=True)
+    np.testing.assert_allclose(data["fields"][0]["values"], data["fields"][1]["values"], atol=1e-10)
+    row["coefficientUnits"]["storage"] = "W/m³/K"
+    with pytest.raises(ValueError, match="storage units"):
+        calculate(project=model, solve=True)

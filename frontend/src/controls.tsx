@@ -1,3 +1,5 @@
+import { Thermometer, Layers } from "lucide-react";
+import {resultFields} from "./fieldRegistry";
 import { ResultSlot } from "./ResultsPanel";
 import { InspectorCard } from "./InspectorCard";
 import studyLimits from "../../optifem_studio/limits.json";
@@ -11,7 +13,7 @@ import { formatQuantity } from "./quantities";
 import { Options } from "./options";
 import { Promote } from "./bench";
 import { bindDimension } from "./geometry";
-import { solids } from "./parameters";
+import { Dispersion } from "./materials/Dispersion";
 import { ReactNode, useEffect, useRef, useState } from "react";
 import {
   Crosshair,
@@ -187,9 +189,8 @@ function Medium({ mat, project, change }: { mat: Material; project: Project; cha
             <PermittivityTensor tensor={mat.tensor} change={tensor => change({tensor})} />
           ) : (
             <>
-              {mat.model && <p>{solids[mat.model]?.[0]}</p>}
-              {value("n", "Refractive index", "")}
-              {value("loss", "Extinction κ", "")}
+              {mat.model || mat.spectrum ? <Dispersion inspector item={mat} nm={project.study.wavelength}/> : value("n", "Refractive index", "")}
+              {!mat.spectrum && value("loss", "Extinction κ", "")}
               {(mat.model || mat.spectrum) && <button type="button"
                 data-help="Replace the wavelength model with editable constants at the current wavelength. Undo restores the model."
                 onClick={() => change({model: undefined, spectrum: undefined})}>Use constant values</button>}
@@ -740,8 +741,9 @@ export function ResultFields({
   useEffect(() => search(""), [run]);
   const searchable = options.length > 5;
   const term = searchable ? query.trim().toLowerCase() : "";
+  const registry=resultFields(model,fields);
   const visible = term ? options.filter(({index, label}) =>
-    [label, fields[index].name, fields[index].unit].some(value => value?.toLowerCase().includes(term))
+    [label, registry[index].name, registry[index].unit, registry[index].group, registry[index].vector?"vector":"scalar"].some(value => value?.toLowerCase().includes(term))
   ) : options;
   const links = stages(model,fields);
   const workflow = links.length>0;
@@ -771,7 +773,7 @@ export function ResultFields({
     <>
     <ResultSlot name="field">
       <div className="plot-field">
-        <div className="field-heading">
+        <div className="field-heading" hidden={!scope && !searchable}>
           <strong>{scope ? scope+" field" : "Field"}</strong>
           {searchable && <div className="field-search">
             <input type="search" disabled={hiddenField} aria-label="Filter fields" placeholder="Filter by name or unit" value={query}
@@ -785,6 +787,8 @@ export function ResultFields({
             <small role="status">{visible.length}/{options.length}</small>
           </div>}
         </div>
+        <div className="field-selector">
+        {temperature ? <Thermometer size={17}/> : <Layers size={17}/>}
         <select aria-label={label} value={selected} disabled={hiddenField}
           data-help={hiddenField ? "Show the "+scope?.toLowerCase()+" to inspect its field." : field.name==="Flux jump indicator" ? "Normal flux mismatch relative to the strongest element on this mesh. This is a refinement guide, not an error percentage." : undefined}
           onChange={event=>{playPath(false);search("");select(Number(event.target.value))}}>
@@ -794,9 +798,10 @@ export function ResultFields({
             {option.label}{fields[option.index].unit && option.label===fields[option.index].name?" · "+fields[option.index].unit:""}
           </option>)}
         </select>
+        </div>
       </div>
       {position && <small className="plot-hotspot" data-help="Coordinates locate the hottest displayed cell center in 2D or vertex in 3D.">
-        Hotspot · {position.map(v=>numeric(v,4)).join(", ")} µm
+        <Crosshair size={13}/> Hotspot · {position.map(v=>numeric(v,4)).join(", ")} µm
       </small>}
       {optics.panel}
     </ResultSlot>

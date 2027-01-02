@@ -1,3 +1,4 @@
+import {modelFields} from "./fieldRegistry";
 import {physicsPlan} from "./physicsPlan";
 import { SolverHistory } from "./SolverHistory";
 import { InspectorCard } from "./InspectorCard";
@@ -21,6 +22,7 @@ type Props = {
 };
 
 export function StudyOverview({model,preview,findings,metric,target,change,busy,failure,stage}: Props) {
+  const expected=[...modelFields(model),...model.fieldSystem?.stages.flat()??[]];
   const volume = preview && "volumes" in preview ? preview : undefined;
   const section = preview && !("volumes" in preview) ? preview : undefined;
   const plan = volume?.resources;
@@ -59,10 +61,31 @@ export function StudyOverview({model,preview,findings,metric,target,change,busy,
       {calculations.equations.length>0&&<details className="solve-sequence">
         <summary>What will run · {calculations.equations.length}</summary>
         <ol>{calculations.equations.map(({field,formula},i)=><li data-help={formula} key={i}>{field}</li>)}</ol>
+        {expected.length>0&&<details>
+          <summary>Expected fields · {expected.length}</summary>
+          {expected.map((f,i)=><div key={i}>{f.name} · {f.unit}</div>)}
+        </details>}
         {calculations.measurements.length>0&&<details>
           <summary>Expected measurements · {calculations.measurements.length}</summary>
           {calculations.measurements.map(({label,source})=><div key={label}>{label}{source&&<small> · {source}</small>}</div>)}
         </details>}
+      </details>}
+      {preview?.physicsPlan && <details className="solve-sequence">
+        <summary data-help="Evidence from the last solved mesh. Each stage reports its own algebraic residual. Check mesh convergence separately.">Coupled solve · {preview.physicsPlan.stages.length}</summary>
+        {preview.physicsPlan.time&&<div className="metric">Backward Euler<span>{preview.physicsPlan.time.steps} steps · {preview.physicsPlan.time.duration} s</span></div>}
+        {preview.physicsPlan.feedback&&<div className="metric" data-help={"Final absolute update "+preview.physicsPlan.feedback.error}>
+          Feedback · {preview.physicsPlan.feedback.iterations} solves<span>{preview.physicsPlan.feedback.target} = {preview.physicsPlan.feedback.effective.toPrecision(5)}</span>
+        </div>}
+        {preview.physicsPlan.stages.map(stage=><section key={stage.index}>
+          <div className="metric"><strong>{stage.outputs.join(", ")}</strong><span>{stage.refined?"Refined · ":""}{stage.method}</span></div>
+          {stage.inputs.map((p,j)=><div key={j} className="metric" data-help={p.unit+" · gain "+p.gain+" · reference "+p.reference}>
+            {p.field} → {p.target}<span>{p.location} · {p.effect??"source"}</span>
+          </div>)}
+          <div className="metric" data-help="Unknowns before constraints and estimated working memory for this stage.">
+            {stage.unknowns.toLocaleString("en-US")} unknowns<span>≈ {stage.estimatedMiB} MiB</span>
+          </div>
+          <div className="metric">Residual<b>{stage.residual.toExponential(2)}</b></div>
+        </section>)}
       </details>}
       {(count!=null || memory!=null || unknowns!=null || seconds!=null || volume?.peakBytes!=null) &&
         <details className="solve-sequence" open={fraction!=null && fraction>=.85}>
@@ -86,7 +109,7 @@ export function StudyOverview({model,preview,findings,metric,target,change,busy,
       {preview && <button className="overview-link" type="button" disabled={busy} onClick={()=>download(JSON.stringify({
         model, elements:count, unknowns, estimatedMiB:memory, budgetMiB:budget, peakBytes:volume?.peakBytes,
         method, timing:timing ?? {seconds,measured:false}, findings, failure, warnings, diagnostics,
-        coupled:section?.coupled, residuals, newtonHistory:volume?.newtonHistory, failedNewtonHistory:volume?.failedNewtonHistory,
+        physicsPlan:preview.physicsPlan, coupled:section?.coupled, residuals, newtonHistory:volume?.newtonHistory, failedNewtonHistory:volume?.failedNewtonHistory,
         refinement:target ? {metric,targetPercent:target} : undefined
       },null,2),model.name+"-solver.json")}><Download size={14}/>Export solver report</button>}
     </InspectorCard>

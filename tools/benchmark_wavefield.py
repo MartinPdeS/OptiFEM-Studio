@@ -56,10 +56,10 @@ with TemporaryDirectory() as jobs:
             page.get_by_role("tab", name="Plot", exact=True).click()
             grid = page.locator("[data-grid-quality]")
             grid.filter(has_text="interpolation").wait_for(timeout=90000)
+            page.get_by_text("Volume & scale", exact=True).click()
             for name, value in [("Amplitude mask", "19"), ("Cycle speed", "55"), ("Cycle angle", "109")]:
                 page.get_by_label(name, exact=True).fill(value)
             page.get_by_label("Amplitude range", exact=True).select_option("99.9")
-            page.get_by_text("Volume & scale", exact=True).click()
             for name in ("WebGPU interpolation", "Presentation glow"):
                 box = page.locator(f'label[data-field="{name}"]')
                 if not box.locator("input").is_checked():
@@ -69,7 +69,7 @@ with TemporaryDirectory() as jobs:
             full = canvas.evaluate("c=>[c.width,c.height]")
             for mode in ("Propagation", "Signed field"):
                 if mode == "Signed field":
-                    page.get_by_role("button", name=mode, exact=True).click()
+                    page.get_by_label("Optical quantity").select_option("Signed")
                 page.get_by_label("Play cycle", exact=True).click()
                 page.wait_for_timeout(900)
                 for _ in range(args.repeats):

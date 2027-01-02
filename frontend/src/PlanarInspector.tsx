@@ -5,8 +5,8 @@ import { Propagation } from "./Propagation";
 import { FieldSolver } from "./FieldGraph";
 import { StudyOverview } from "./StudyOverview";
 import { ResultSlot, ResultsPanel } from "./ResultsPanel";
-import { hasEngineeringChoice } from "./engineeringModel";
-import { EngineeringControls, EngineeringModelChoice } from "./EngineeringControls";
+import { hasEngineeringChoice, selectEngineeringModel } from "./engineeringModel";
+import { EngineeringControls } from "./EngineeringControls";
 import { StreamlineControls } from "./StreamlineControls";
 import { CouplingGraph } from "./CouplingGraph";
 import { LocalRefinement } from "./StudioInspector";
@@ -18,7 +18,7 @@ import { ChannelSettings } from "./ChannelSettings";
 import { adaptiveQuantity, download, channelDefaults, supportsTime, referenceSamples, triangleArea, faces, numeric } from "./model";
 import { peakMagnitude } from "./fieldScale";
 import { RegionCoefficients } from "./materials/regions";
-import { SectionAssignment, SectionRegions } from "./materials/section";
+import { SectionRegions } from "./materials/section";
 import { HeatStudy } from "./transient";
 import { Properties } from "./controls";
 import { InspectorCard } from "./InspectorCard";
@@ -69,9 +69,6 @@ export function PlanarInspector({ state }: { state: Props }) {
           ))}
         </div>
       )}
-      {node === "physics" && hasEngineeringChoice(p) && (
-        <EngineeringModelChoice model={p} edit={edit} />
-      )}
       {(node === "physics" || node === "boundary") && (
         <ModelEquations
           model={p}
@@ -80,7 +77,9 @@ export function PlanarInspector({ state }: { state: Props }) {
               ? undefined
               : {
                   dimension: 2,
+                  replaceModel: hasEngineeringChoice(p) ? value=>edit(d=>selectEngineeringModel(d,value)) : undefined,
                   custom: () => inspector.current?.("Equations"),
+                  coupled: () => inspector.current?.("Coupled fields"),
                   toggle: (kind) =>
                     edit((d) => {
                       if (kind==="flow") {
@@ -106,9 +105,15 @@ export function PlanarInspector({ state }: { state: Props }) {
         <Composition p={p} panel={node} result={result} edit={edit}/>}
       {node === "physics" && p.analysis && <EngineeringControls model={p} edit={edit} />}
       {mode === "Materials" && !p.flow && (
-        <InspectorCard title="Material regions" className="region-card">
-        <SectionRegions p={p} ids={ids} select={(id, append) => id === -1 ? choose("domain") : pick([id], append)} />
-        </InspectorCard>
+        <SectionRegions p={p} ids={ids} locked={locked}
+          select={(id, append) => id === -1 ? choose("domain") : pick([id], append)}
+          apply={(targets, values) => {
+            edit(d => targets.forEach((id, i) => {
+              if (id < 0) d.bg = structuredClone(values[i]);
+              else d.items[id].mat = structuredClone(values[i]);
+            }));
+            if (targets.length>1) multi(extra);
+          }} />
       )}
       {mode === "Geometry" && (
         <InspectorCard title="Regions" status={p.items.length===1 ? "1 shape" : p.items.length+" shapes"} className="geometry-card">
@@ -162,30 +167,7 @@ export function PlanarInspector({ state }: { state: Props }) {
       )}
     </nav>
     <aside>
-      {mode === "Materials" && !p.flow && (!p.equations || locked) && (
-        <InspectorCard title="Material assignment">
-        <div className="region-editor">
-
-          {locked ? (
-            <p>Unlock the selection in Geometry to assign materials.</p>
-          ) : (
-            !p.equations && (
-              <SectionAssignment
-                p={p}
-                targets={ids.length ? ids : [-1]}
-                apply={(values) => {
-                  edit((d) => {
-                    if (ids.length) ids.forEach((id, i) => (d.items[id].mat = structuredClone(values[i])));
-                    else d.bg = structuredClone(values[0]);
-                  });
-                  multi(extra);
-                }}
-              />
-            )
-          )}
-        </div>
-        </InspectorCard>
-      )}
+      {mode === "Materials" && !p.flow && locked && <p>Unlock the selection in Geometry to assign materials.</p>}
       {node==="study" && p.physics.optical && !p.equations && !p.flow && <Propagation/>}
       {node === "study" && supportsTime(p) && <HeatStudy p={p} edit={edit} />}
       {node === "result" && result && current ? (

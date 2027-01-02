@@ -52,13 +52,14 @@ export function ContextHelp({ idle, notice, noticeHelp, noticeAction }: { idle?:
   }, []);
   return (
     <div className="context-help" ref={box} data-active={!!message}>
-      {notice && !message ? (
+      {notice && (
         <div className="footer-notice" role="alert">
           <TriangleAlert aria-hidden="true" />
           <span>{notice}{noticeHelp}</span>
           {noticeAction}
         </div>
-      ) : (
+      )}
+      {(!notice || message) && (
         <div role="status" aria-label="Context help">
           <Info aria-hidden="true" />
           <span>{message || idle || "Hover or focus a control for help"}</span>

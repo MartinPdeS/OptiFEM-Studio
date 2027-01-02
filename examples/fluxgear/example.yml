@@ -5,6 +5,7 @@ new: false
 category: Magnetics
 description: What does magnetic phase offset do to torque? An ideal synchronous 4:16 pole-pair gear drives the fitted
   output rotor against drag. Sinusoidal coupling assumes no slip or magnetic losses.
+  Compare local von Mises stress with an editable 2 mm spatial average in Coupled fields. The length is illustrative.
 kind: volume
 thumbnail: thumbnail.webp
 thumbnail_caption: Displacement
@@ -28,6 +29,7 @@ visualization:
 validation:
   finite_fields: true
   required_fields:
+  - NonlocalStress
   - Displacement
   metrics:
   - name: Output torque (N·m)
@@ -37,6 +39,20 @@ validation:
     expected: 214.3825894708544
     tolerance: 0.21438258947085442
 model:
+  field_system:
+    version: 1
+    stages:
+    - - name: NonlocalStress
+        unit: 'MPa'
+        inputs:
+        - {from: model, field: Von Mises stress, unit: 'MPa', gain: 1, reference: 0}
+        diffusion: 4.0e-06
+        reaction: 1
+        source: 0
+        drift: [0, 0, 0]
+        coupling: [0]
+        regions: {}
+        faces: [{kind: flux, value: 0}, {kind: flux, value: 0}, {kind: flux, value: 0}, {kind: flux, value: 0}, {kind: flux, value: 0}, {kind: flux, value: 0}]
   project_format_version: 3
   name: Coaxial magnetic gear
   size_micrometers:

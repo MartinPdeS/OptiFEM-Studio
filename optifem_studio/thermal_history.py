@@ -111,7 +111,11 @@ def thermal_history(*, project, heat, electric, labels, media, compute, progress
                 mass_rate = capacity_rate(space.mass(coefficient=capacity + extra), dt, lumped)
                 base = mass_rate @ previous + problem.load
             if np.any(conductivity <= 0):
-                raise ValueError("Thermal conductivity became nonpositive. Check material slopes.")
+                cell = int(np.argmin(conductivity))
+                raise ValueError(
+                    f"Thermal conductivity became nonpositive at {delta[cell] + 293.15:.6g} K "
+                    f"in cell {cell} (material {labels[cell]}, step {step}). Check material slopes and temperatures."
+                )
             if prepared is None or transition or np.any(beta):
                 stiffness = (
                     space.stiffness(coefficient=conductivity, workers=heat.workers)
@@ -122,7 +126,11 @@ def thermal_history(*, project, heat, electric, labels, media, compute, progress
             if dc is not None and (current is None or np.any(alpha)):
                 ratio = 1 + alpha * delta
                 if np.any(ratio <= 0):
-                    raise ValueError("Resistivity became nonpositive. Check material slopes.")
+                    cell = int(np.argmin(ratio))
+                    raise ValueError(
+                        f"Resistivity became nonpositive at {delta[cell] + 293.15:.6g} K "
+                        f"in cell {cell} (material {labels[cell]}, step {step}). Check material slopes and temperatures."
+                    )
                 dc.coefficient = electric.coefficient / ratio
                 current = dc.solve(reuse=True, **compute)
                 joule_load = space.integral_weights(coefficient=current.joule_heating)

@@ -23,9 +23,6 @@
   border-color:color-mix(in srgb,var(--accent) 25%,transparent);
 }
 #root .studio-navigation>button[aria-pressed=true] svg {color:inherit}
-#root .workspace-sections {display:flex;flex:none;gap:3px;background:var(--area);border-radius:7px;padding:3px}
-#root .workspace-sections button {flex:1;padding:7px;background:transparent;color:var(--mute);border:0;font:500 13px system-ui;border-radius:5px}
-#root .workspace-sections button:hover {background:var(--raised)}
 @media(max-width:1439px){
   #root .studio-navigation .studio-navigation-actions>button span {display:none}
 }
@@ -46,13 +43,18 @@
 #root .calculation>summary::after {content:"›";margin-left:auto;color:var(--mute)}
 #root .calculation[open]>summary::after {transform:rotate(90deg)}
 #root .calculation-formula {padding:8px 12px;margin-bottom:8px;background:var(--area);border-radius:5px;font-size:14px;color:var(--accent)}
-#root .physics-shortcuts {position:sticky;top:0;background:var(--panel);z-index:3;padding:8px 14px}
-#root .physics-shortcuts button[aria-expanded=true] {background:var(--tint);color:var(--accent)}
+#root .active-model {color:var(--mute);font-size:13px;margin:0 0 9px;overflow-wrap:anywhere}
+#root .engineering-library {margin:6px 0;min-width:0}
+#root .engineering-library summary {cursor:pointer;padding:9px 0;color:var(--ink);font-weight:550}
+#root .engineering-library input {width:100%;margin:4px 0}
+#root .engineering-library button {display:flex;align-items:center;width:100%;justify-content:space-between;text-align:left;gap:8px;padding:8px 10px}
+#root .engineering-library button:hover {background:var(--tint)}
+#root .engineering-library svg {flex:none;width:15px;height:15px}
+#root .engineering-options {max-height:34vh;overflow:auto}
 #root .load-list {display:grid;max-height:30vh;overflow:auto;gap:4px;margin-top:8px}
-#root .load-list button {display:grid;gap:4px;text-align:left;background:var(--area);padding:10px;font-size:13px;color:var(--ink);height:auto}
+#root .load-list button {display:flex;align-items:center;justify-content:space-between;gap:8px;text-align:left;background:var(--area);padding:10px;font-size:13px;color:var(--ink);height:auto}
 #root .load-list button:hover {background:var(--raised);color:var(--accent)}
-#root .load-list small {color:var(--mute);font-size:12px}
-#root .engineering-inputs {scroll-margin-top:65px}
+#root .load-list small {display:block;margin-top:3px;color:var(--mute);font-size:12px}
 #root .solve-sequence {font-size:13px;margin:0;padding:9px 0;border-top:1px solid var(--line);overflow-wrap:anywhere}
 #root .solve-sequence summary {cursor:pointer;font-weight:550}
 #root .solve-sequence ol {padding-left:23px;margin:10px 0}

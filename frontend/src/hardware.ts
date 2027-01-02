@@ -2,6 +2,7 @@ import engineeringHardware from "./engineeringHardware.json";
 import {useEffect, useState} from "react";
 
 export const hardware = {
+  crm: {title:"NASA Common Research Model", cells:[8971,11829,20460,23237,37522], faces:{}, eye:[-.58,-.59,.48], up:"z"},
   ...engineeringHardware,
   rdimm: {
     cells: [21702,56880,88446, 176892, 358920], faces: {z_max:"Fin tips"},

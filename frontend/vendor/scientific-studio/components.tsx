@@ -1444,12 +1444,14 @@ export type FieldControlsProps = {
   nodalDifference?:boolean;
   settingsHost?:Element;
   inline?:boolean;
+  allowStyleSaving?:boolean;
+  gallery?:{icon:(view:FieldView)=>ReactNode; range:ReactNode; shortcuts:ReactNode};
   crop?:GridCropOptions;
 };
 
 // Canvas implementations retain the native sample representation. The same
 // control tree drives both React editors and the standalone browser adapter.
-export function FieldControls({view,select,appearance,change,capabilities,actions,colorOptions,mobility,nodalDifference,settingsHost,inline,crop,objects,limits,sampling,phase,stream}: FieldControlsProps) {
+export function FieldControls({view,select,appearance,change,capabilities,actions,colorOptions,mobility,nodalDifference,settingsHost,inline,gallery,allowStyleSaving=true,crop,objects,limits,sampling,phase,stream}: FieldControlsProps) {
   const choices=(Object.keys(fieldViews) as FieldView[]).filter(key=>
     key==="Streamlines" ? capabilities.vectors : key==="Deformation" ? capabilities.displacement : true);
   const scalar=view!=="Streamlines" && view!=="Deformation";
@@ -1475,8 +1477,8 @@ export function FieldControls({view,select,appearance,change,capabilities,action
   const controls=<>
     {!inline && <PlotSettingsHeading/>}
     <div className="studio-field-settings" id="colorTools">
-    <details key={"colors-"+view} open={!inline || view!=="Deformation"} className="plot-colors"><summary>{inline?"Color & scale":"Appearance"}
-      {inline && colors && <i aria-hidden className="palette-sample" style={{background:"linear-gradient(90deg,"+colors.join(",")+")"}}/>}
+    <details key={"colors-"+view} open={!gallery && (!inline || view!=="Deformation")} className="plot-colors"><summary>{gallery?.range ?? (inline?"Color & scale":"Appearance")}
+      {inline && !gallery && colors && <i aria-hidden className="palette-sample" style={{background:"linear-gradient(90deg,"+colors.join(",")+")"}}/>}
     </summary><div className="viewport-appearance">
       <label>Palette
         <select id="palette" aria-label="Palette" disabled={capabilities.signed}
@@ -1512,6 +1514,7 @@ export function FieldControls({view,select,appearance,change,capabilities,action
       {capabilities.surfaceRange&&view==="Surface"&&toggle("local","Surface range")}
       {scalar&&capabilities.maximum&&toggle("showMax","Domain maximum")}
     </div></details>
+    {gallery?.shortcuts}
     {(mesh||solids||sliceLayers||surfaceFlow||!!objects?.length)&&<details open={!inline} className="plot-layers"><summary>Layers
       {inline && <small>{overlays.length>2 ? overlays.length+" active" : overlays.join(" · ") || "Off"}</small>}
     </summary><div className="viewport-appearance">
@@ -1545,7 +1548,7 @@ export function FieldControls({view,select,appearance,change,capabilities,action
           <input type="checkbox" aria-label={item.name} checked={item.visible} onChange={e=>group.toggle(k,e.target.checked)}/></label>)}
       </details>)}
     </div></details>}
-    <details key={view} open={!inline || !["Slice","Surface","Deformation"].includes(view)} className="field-visual"><summary>{inline?view+" settings":"Visualization"}</summary><div className="viewport-appearance">
+    <details key={view} open={!gallery && (!inline || !["Slice","Surface","Deformation"].includes(view))} className="field-visual"><summary>{inline?view+" settings":"Visualization"}</summary><div className="viewport-appearance">
       {sampling&&<label>Sampling<select value={sampling.method} onChange={e=>sampling.set(e.target.value)}>
         {sampling.quadratic&&<option value="quadratic">Quadratic · by material</option>}
         <option value="material">By material</option><option value="raw">Raw elements</option><option value="nodal">Smooth across all</option>
@@ -1598,7 +1601,7 @@ export function FieldControls({view,select,appearance,change,capabilities,action
       {nodalDifference&&<p>Subtract compares nodal averages.</p>}
     </div></details>
     {crop && <GridCrop crop={crop}/>}
-    {inline && <details className="plot-style"><summary>Plot style</summary><div className="plot-bookmarks" role="group" aria-label={view+" style"}>
+    {inline && allowStyleSaving && <details className="plot-style"><summary>Plot style</summary><div className="plot-bookmarks" role="group" aria-label={view+" style"}>
       <button type="button" title="Keep the palette, opacity and overlays for this plot type while the inspector is open"
         onClick={()=>{
           const {palette,transfer,nestedLevels,isolines,ghost,shellBehind,shellOpacity,overlay,meshOpacity,meshColor,
@@ -1611,7 +1614,7 @@ export function FieldControls({view,select,appearance,change,capabilities,action
     </div>
   </>;
   return <>
-    <FieldViews choices={choices.map(key=>({label:key,help:fieldViews[key],active:key===view,run:()=>select(key)}))}/>
+    <FieldViews choices={choices.map(key=>({label:key,icon:gallery?.icon(key),help:fieldViews[key],active:key===view,run:()=>select(key)}))}/>
     {actions}
     {!inline && <PlotSettingsButton/>}
     {settingsHost ? createPortal(controls,settingsHost) : inline ? null :

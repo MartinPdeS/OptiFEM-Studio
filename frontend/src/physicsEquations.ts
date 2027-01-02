@@ -31,12 +31,13 @@ export function equationRows(model: Project | Volume) {
   if (model.equations) {
     for (const [i, field] of model.equations.entries()) {
       const values = [field, ...Object.values(field.regions)];
-      const variable = model.equations.length === 1 ? "u" : "u" + "₁₂₃₄"[i];
+      const variable = model.equations.length === 1 ? "u" : "u" + "₁₂₃₄₅₆₇₈"[i];
       let lhs = (model.equations[0].evolution ? "c ∂"+variable+"/∂t " : "") + "−∇·(D∇" + variable + ")";
+      for(const name of Object.keys(field.gradients??{}))lhs+=" − ∇·(G_"+name+" ∇"+name+")";
       if (field.drift.some(Boolean)) lhs += " + b·∇" + variable;
       if (values.some((r) => r.reaction)) lhs += " + a" + variable;
       field.coupling.forEach((c, j) => {
-        if (j !== i && c) lhs += (c < 0 ? " − " : " + ") + Math.abs(c) + "u" + "₁₂₃₄"[j];
+        if (j !== i && c) lhs += (c < 0 ? " − " : " + ") + Math.abs(c) + "u" + "₁₂₃₄₅₆₇₈"[j];
       });
       rows.push(["equations", field.name + " · " + variable, lhs + (values.some((r) => r.source) ? " = f" : " = 0") + (field.expression ? " + ("+field.expression+")" : "")]);
     }

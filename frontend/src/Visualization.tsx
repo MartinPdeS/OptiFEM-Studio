@@ -328,6 +328,8 @@ export function Visualization({ state }: { state: Props }) {
               <fieldset className="visual-controls" disabled={rotorOnly} aria-label="Flow paths">
               <Choice
                 label="Flow display"
+                help={v.style === "Smoke" ? "Smoke width is illustrative. It does not measure concentration."
+                  : v.style === "Ribbons" ? "Ribbon orientation follows the path frame. Use velocity derivatives to assess rotation." : undefined}
                 choices={choices(["Traces", "Particles", "Smoke", "Ribbons", "Arrows"])}
                 value={v.style}
                 onChange={(style) =>
@@ -364,14 +366,6 @@ export function Visualization({ state }: { state: Props }) {
                   change={(flowOpacity) => update({ flowOpacity })}
                 />
               )}
-              {v.style === "Smoke" && (
-                <small>Smoke width is illustrative. It does not measure concentration.</small>
-              )}
-              {v.style === "Ribbons" && (
-                <small>
-                  Ribbon orientation follows the path frame. Use velocity derivatives to assess rotation.
-                </small>
-              )}
               {!turbine && (
                 <small>
                   {figure.trajectories.length} paths ·{" "}
@@ -396,8 +390,7 @@ export function Visualization({ state }: { state: Props }) {
               {view === "Surface" && !state.reference && (
                 <>
                   <details>
-                    <summary>Body materials ({labels.length})</summary>
-                    <small>Uses mesh boundaries. The field scale applies to colored regions only.</small>
+                    <summary data-help="Uses mesh boundaries. The field scale applies to colored regions only.">Body materials ({labels.length})</summary>
                     {labels.map((label) => {
                       const name = label === 0 ? "Background" : (regions[label - 1]?.name ?? "Region " + label);
                       const body =
@@ -856,7 +849,7 @@ export function Visualization({ state }: { state: Props }) {
           )}
           {!tube && (
             <>
-              <Check label="Studio lighting" value={v.lighting} onChange={(lighting) => update({ lighting })} />
+              <Check label="Studio lighting" help="Lighting leaves the field color scale unchanged." value={v.lighting} onChange={(lighting) => update({ lighting })} />
               {v.lighting && turbine && (
                 <Slider
                   label="Contact shading and reflections"
@@ -864,15 +857,13 @@ export function Visualization({ state }: { state: Props }) {
                   change={(effects) => update({ effects })}
                 />
               )}
-              <small>Lighting leaves the field color scale unchanged.</small>
             </>
           )}
           </div></details>}
           {canSequence && (
             <details className="scene-section">
-              <summary>Scene timeline</summary>
+              <summary data-help="Set a camera, clipping extent and opacity. Capture positions across one motion cycle.">Scene timeline</summary>
               <div className="visual-controls">
-              <small>Set a camera, clipping extent and opacity. Capture positions across one motion cycle.</small>
               <div className="visual-actions">
                 {[0, 0.5, 1].map((t) => (
                   <button

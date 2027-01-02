@@ -1,13 +1,15 @@
+import { PlotIcon, PlotRange } from "./PlotGallery";
+import { allowStyleSaving } from "./plotOptions";
 import { ContourIntervals } from "./ContourIntervals";
 import {Visualization} from "./Visualization";
 import { densityHistogram, transferEditor } from "../vendor/scientific-renderer";
 import { RotateCcw } from "lucide-react";
-import { ResultSlot } from "./ResultsPanel";
+import { PlotChoice, ResultSlot } from "./ResultsPanel";
 import { useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { FieldControls, GeometryTools, MeshMetrics } from "../vendor/scientific-studio/components";
 import {
-  ScanLine, Waves, X,
+  ScanLine, Grid2X2, Crosshair, X,
 } from "lucide-react";
 import studyLimits from "../../optifem_studio/limits.json";
 import { contactNames } from "./project3";
@@ -59,10 +61,16 @@ export function VolumeTools({ state }: { state: Props }) {
     ready=true;
     return dispose;
   },[histogram,initial,samples,low,high,configure]);
+  const palette = state.figure?.palette ?? "Viridis";
+  const meshView = ["Surface","Slice","Clip","Deformation"].includes(view);
+  const surfaceContours = view==="Surface" || view==="Clip";
+  const maximum = options.showMax ?? defaultMaximumMarker(view, field?.name ?? "");
+  const contours = surfaceContours ? !!options.surfaceIntervals : isolines;
+  const previousIntervals = useRef(10);
   const [choices,setChoices]=useState<Element|null>(null);
   useLayoutEffect(()=>{
-    setChoices(state.canWave ? bar?.querySelector(".view-choices") ?? null : null);
-  },[bar,state.canWave,field]);
+    setChoices(bar?.querySelector(".view-choices") ?? null);
+  },[bar,mode,field]);
   return <>
     <ResultSlot name="display"><div ref={setBar} data-wavefield={view==="Wavefield" || undefined} className={mode === "Geometry" || mode === "Mesh" ? "v-tools studio-tool-dock" : mode === "Results" ? "result-modes" : "v-tools"} data-dock={mode === "Geometry" || mode === "Mesh"} data-results={mode==="Results" || undefined} hidden={!hasTools || (mode==="Geometry"&&presentation)}>
       {mode === "Geometry" && (
@@ -111,8 +119,26 @@ export function VolumeTools({ state }: { state: Props }) {
             state.rig.framePoint(center,Math.max(...p.size),5*Math.max(...spans));
           }}>Worst cell</button>
       </>}
-      {mode==="Results" && field && <FieldControls inline settingsHost={settings ?? undefined}
+      {mode==="Results" && field && <FieldControls inline allowStyleSaving={allowStyleSaving} settingsHost={settings ?? undefined}
         view={view}
+        gallery={{
+          icon:label=><PlotIcon label={label} palette={palette}/>,
+          range:state.figure && <PlotRange name={field.name} unit={field.unit} palette={palette}
+            low={state.figure.bottom} high={state.figure.top} manual={state.manual}
+            mapping={useLog?"Log":options.asinh?"Asinh":"Linear"}/>,
+          shortcuts:<div className="plot-shortcuts">
+            {meshView && <button type="button" aria-pressed={!!options.overlay}
+              onClick={()=>configure({...options,overlay:!options.overlay})}><Grid2X2/>Mesh</button>}
+            {(surfaceContours || view==="Slice") && method!=="raw" &&
+              <button type="button" aria-pressed={contours} onClick={()=>{
+                if(surfaceContours && options.surfaceIntervals)previousIntervals.current=options.surfaceIntervals;
+                configure({...options,...(surfaceContours ? {surfaceIntervals:contours?0:previousIntervals.current} : {isolines:!contours})});
+              }}><ScanLine/>Contours</button>}
+            {view!=="Streamlines" && view!=="Deformation" && min<max &&
+              <button type="button" aria-pressed={!!maximum}
+                onClick={()=>configure({...options,showMax:!maximum})}><Crosshair/>Maximum</button>}
+          </div>
+        }}
         capabilities={{vectors:!!flow && !reference,displacement:!!motion && !reference,
           log:min>0 && !signed && (!extent || extent[0]>0),asinh:true,
           oblique:!boxed,contours:method!=="raw",mesh:true,light:state.light,solids:p.items.length>0,
@@ -159,10 +185,16 @@ export function VolumeTools({ state }: { state: Props }) {
         </>}
         nodalDifference={!!(supportsSampling&&delta&&!pair&&rawField?.cellValues)}
         actions={<>
-          {state.canWave && choices && createPortal(
-            <button type="button" aria-label="Wavefield" title="Wavefield" aria-pressed={view==="Wavefield"}
-              data-help="Inspect signed field lobes or electric field strength with optional power flow."
-              onClick={()=>show("Wavefield")}><Waves aria-hidden="true"/><span>Wavefield</span></button>,choices)}
+          {choices && createPortal(<>
+            {(!flow || reference) && <PlotChoice label="Streamlines" icon={<PlotIcon label="Streamlines" palette={palette}/>}
+              unavailable={reference ? "Exit comparison to trace streamlines." : "Requires a vector field."}/>}
+            {(!motion || reference) && <PlotChoice label="Deformation" icon={<PlotIcon label="Deformation" palette={palette}/>}
+              unavailable={reference ? "Exit comparison to view deformation." : "Requires a solved displacement field."}/>}
+            <PlotChoice label="Wavefield" icon={<PlotIcon label="Wavefield" palette={palette}/>} active={view==="Wavefield"}
+              unavailable={state.canWave ? undefined : "Requires complex optical fields and 3D rendering."}
+              help="Choose propagation, intensity, phase or a signed component of the optical field."
+              select={()=>show("Wavefield")}/>
+          </>,choices)}
           {view==="Slice" && !options.cross && <ResultSlot name="measureTools"><button aria-label="Measure slice region" data-help="Drag a rectangle across the 3D slice to calculate area, mean and integral."
           aria-pressed={areaTool} onClick={()=>{selectArea(!areaTool);setPlacingProbe(false);traceSegment([])}}><ScanLine/> Measure slice region</button></ResultSlot>}
         </>}/>

@@ -40,14 +40,6 @@
   min-width: 0;
   max-width: 175px;
 }
-.inspector-scroll .model-choice[open] .card-status {display:none}
-.inspector-scroll .model-choice .card-status {
-  overflow:hidden;
-  text-overflow:ellipsis;
-  white-space:nowrap;
-  min-width:0;
-}
-.inspector-scroll .model-choice select,
 .work3 .v-left select[aria-label="Convergence quantity"],
 .work3 .v-left select[aria-label="3D physics"] {
   max-width: none;
@@ -797,7 +789,7 @@ label.number > div > input:not([type="checkbox"]) {
 :is(.work2,.work3) .time-strip output { flex: 0 0 21ch; }
 .vol .v-controls button[aria-label$=" phase"] { min-width: 76px; font-variant-numeric:tabular-nums; }
 .scene-view,.field-map,.profile-plot {position:relative;overflow:hidden;min-width:0;min-height:0}
-.scene-view canvas,.field-map svg,.profile-plot svg {display:block;position:absolute;inset:0;width:100%;height:100%}
+.scene-view canvas,.field-map svg,.profile-plot .scientific-plot > svg {display:block;position:absolute;inset:0;width:100%;height:100%}
 .field-tip {position:absolute;z-index:2;pointer-events:none;white-space:nowrap;font-size:11px;color:var(--ink);background:var(--panel);padding:4px 7px;border-radius:4px}
 .work3 .cad-dimension {
   position:absolute;z-index:2;transform:translate(-50%,-50%);white-space:nowrap;cursor:text;

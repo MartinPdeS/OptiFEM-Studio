@@ -539,7 +539,7 @@ def calculate_volume(*, project, solve, progress=None, cache=None, peak_goal=Fal
         result["planningMiB"] = estimate
         if estimate > memory:
             raise ValueError(
-                f"Estimate {estimate} MiB exceeds the configured RAM budget. Reduce intervals or local refinement."
+                f"Estimate {estimate} MiB exceeds the configured RAM budget ({memory} MiB). Reduce intervals or local refinement."
             )
     if mode == "wave":
         result["solverPlan"] = "Matrix-free GMRES" if solver == "matrix_free" else solver

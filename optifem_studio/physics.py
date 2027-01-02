@@ -44,9 +44,42 @@ def settings(project):
         label, unit, default, low, high, *integer = manifest["controls"][key]
         value = options.get(key, default)
         if type(value) not in (int, float) or not low <= value <= high or (integer and int(value) != value):
-            raise ValueError(f"{label} must be between {low} and {high} {unit}.")
+            reason = manifest["parameterRules"].get(key, {}).get("reason", "")
+            requirement = "a whole number" if integer else "a finite number"
+            raise ValueError(f"{label} must be {requirement} between {low} and {high} {unit}. {reason}".strip())
         values[key] = int(value) if integer else value
+    if request["kind"] == "chargepad" and not any(values[k] for k in ("loadOhm", "windingOhm", "reactanceOhm")):
+        raise ValueError("Receiver impedance is zero. Set a nonzero resistance or residual reactance.")
+    if request["kind"] == "recuperator" and not (values["regenDrag"] or values["bearingDrag"]):
+        raise ValueError("Steady shaft speed requires positive generator or bearing damping.")
+    if request["kind"] == "impact":
+        duration = values["window"] * 1e-9
+        pulse = values["pulse"] * 1e-9
+        if pulse > duration:
+            raise ValueError("Pulse width must fit within the observation time.")
+        if pulse < 4 * (duration / values["frames"]):
+            raise ValueError("Resolve the pulse with at least four time steps. Shorten the window or increase steps.")
     return request["kind"], values
+
+
+def parameter_warnings(options):
+    """Report active operating-range advisories without changing solver inputs."""
+    warnings = []
+    for key, value in options.items():
+        rule = manifest["parameterRules"].get(key, {})
+        if "recommended" not in rule or (key == "exitSpeed" and "vaneAngle" not in options):
+            continue
+        condition = manifest["visibleWhen"].get(key)
+        if condition and condition[0] in options and options[condition[0]] != condition[1]:
+            continue
+        low, high = rule["recommended"]
+        if not low <= value <= high:
+            label, unit = manifest["controls"][key][:2]
+            warnings.append(
+                f"{label} ({value:g} {unit}) is outside the recommended range of "
+                f"{low:g} to {high:g} {unit}. {rule['caution']}"
+            )
+    return warnings
 
 
 def acoustics(kind, options, mesh, project, labels, progress):
@@ -197,6 +230,8 @@ def magnetic(kind, options, mesh, project, labels, progress):
 
 def section_analysis(project, mesh, labels, result, progress):
     kind, options = settings(project)
+    if warnings := parameter_warnings(options):
+        result["parameterWarnings"] = warnings
     if project["physics"] != dict(optical=False, heat=False, electric="off"):
         raise ValueError("Disable the standard fields before running an additional physics model.")
     spec = manifest["models"][kind]
@@ -290,8 +325,13 @@ def dynamics(kind, options, mesh, context):
             except ImportError as exc:
                 raise ValueError("This analysis needs OptiFEM with impact_response.") from exc
             steps = options["frames"]
-            if (steps + 1) * len(mesh.points) > 500000:
-                raise ValueError("Reduce the mesh or step count to 500,000 nodal samples.")
+            samples_required = (steps + 1) * len(mesh.points)
+            limit = manifest["impactSamples"]
+            if samples_required > limit:
+                raise ValueError(
+                    f"Impact history needs {samples_required:,} nodal samples. "
+                    f"Reduce the mesh or step count to {limit:,} nodal samples."
+                )
             trace, energy = impact_response(
                 solid=solid,
                 forces=force,
@@ -501,13 +541,24 @@ def analysis_metrics(kind, readings):
 
 def volume_analysis(context, kind, options):
     spec = manifest["models"][kind]
+    if warnings := parameter_warnings(options):
+        context.result["parameterWarnings"] = warnings
     required = spec["physics"]
     if context.project["physics"] != required:
         raise ValueError(f"{spec['title']} requires {required} physics.")
     if context.progress:
         context.progress(stage=spec["title"])
     readings = registered_adapter(kind)(kind, options, context.mesh, context)
-    context.result["metrics"] = analysis_metrics(kind, readings) + context.result["metrics"]
+    metrics = analysis_metrics(kind, readings)
+    context.result["metrics"] = metrics + context.result["metrics"]
+    if spec["adapter"] == "rotating":
+        # Convert the nominal half-width from micrometres to nanometres.
+        fraction = dict(metrics)["Peak displacement (nm)"] / (500 * max(context.size[:2]))
+        if fraction >= manifest["rotationScreeningRatio"]:
+            context.result.setdefault("parameterWarnings", []).append(
+                f"Peak displacement is {fraction:.3%} of the nominal rotor radius. "
+                "Check local strains and the small-deformation assumption."
+            )
     if "sources" in spec:
         sources = dict(spec["sources"])
         if options.get("prescribeSpeed"):

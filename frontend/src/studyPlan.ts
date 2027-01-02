@@ -1,3 +1,4 @@
+import { grid, sweep, type Range, type Readings } from "../vendor/scientific-studies";
 import { describeFailure, guidanceText } from "./diagnostics";
 import type {SampleEvidence} from "./delivery";
 import { parseDocument, stringify } from "yaml";
@@ -29,15 +30,7 @@ export type Axis = {
   max: number;
   integer?: boolean;
 };
-export type Range = {
-  key: string;
-  low: number;
-  high: number;
-  count: number;
-  spacing: "Linear" | "Log" | "Custom";
-  values?: number[];
-  distribution?: "Uniform" | "Triangular" | "Log uniform";
-};
+export type { Range, Readings } from "../vendor/scientific-studies";
 export const methods = [
   "Sweep",
   "Design grid",
@@ -113,7 +106,6 @@ export type Plan = Settings & {
   seed: number;
   draws: number;
 };
-export type Readings = Record<string, number>;
 export type StudyAdapter = {
   axes: Axis[];
   metrics: string[];
@@ -775,38 +767,9 @@ export function studyPoints(plan: Plan, adapter: StudyAdapter): Readings[] {
     if (sequential(plan) && (axis.integer || a.spacing !== "Linear" || !plan.metric))
       throw Error("Adaptive searches require continuous linear axes and a monitor.");
     if (method === "Monte Carlo" || (sequential(plan) && method === "Optimize")) return [];
-    if (a.spacing === "Custom" && method !== "Sensitivity") {
-      if (
-        !Array.isArray(a.values) ||
-        a.values.length !== a.count ||
-        a.values[0] !== a.low ||
-        a.values.at(-1) !== a.high ||
-        a.values.some(
-          (v, i, list) =>
-            !Number.isFinite(v) || (axis.integer && !Number.isInteger(v)) || (i > 0 && v <= list[i - 1]),
-        )
-      )
-        throw Error("Check custom samples.");
-      return a.values;
-    }
-    if (a.spacing === "Log" && a.low <= 0) throw Error("Log spacing requires positive bounds.");
-    const n = method === "Sensitivity" ? 2 : a.count;
-    const points = Array.from({ length: n }, (_, i) => {
-      const t = i / (n - 1);
-      const v =
-        i === 0
-          ? a.low
-          : i === n - 1
-            ? a.high
-            : a.spacing === "Log"
-              ? Math.exp(Math.log(a.low) * (1 - t) + Math.log(a.high) * t)
-              : a.low + (a.high - a.low) * t;
-      return axis.integer ? Math.round(v) : v;
-    });
-    if (new Set(points).size !== n) throw Error("Reduce samples to avoid repeated settings.");
-    return points;
+    return sweep(a, axis.integer, method === "Sensitivity");
   });
-  let points: Readings[] = [{}];
+  let points: Readings[];
   if (method === "Monte Carlo" || (sequential(plan) && method === "Optimize")) {
     points = samples(
       plan,
@@ -814,11 +777,7 @@ export function studyPoints(plan: Plan, adapter: StudyAdapter): Readings[] {
       method === "Monte Carlo" ? draws : Math.min(draws, Math.max(3, axes.length + 1)),
     );
   } else {
-    if (lists.reduce((n, list) => n * list.length, 1) > budget)
-      throw Error("Choose at most 10,000 combinations.");
-    lists.forEach((list, i) => {
-      points = list.flatMap((v) => points.map((point) => ({ ...point, [axes[i].key]: v })));
-    });
+    points = grid(axes.map(axis => axis.key), lists);
   }
   if (sequential(plan) && (draws <= points.length || draws > 500))
     throw Error("Choose a budget above the initial sample count and at most 500.");

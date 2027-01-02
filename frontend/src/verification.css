@@ -43,9 +43,7 @@ body .quality-card button.verify-more{color:var(--mute)}
 .verify-study [role=alert]{padding:10px 12px;border-left:3px solid var(--bad);background:var(--base)}
 .verification-workspace .verify-study {display:block;padding:0;border:0;margin:0}
 .verification-workspace fieldset:has(.verify-setup progress,.verify-setup h4[role=alert])>:not(.verify-study){display:none}
-.verify-title,.verify-value,.verification-tools,.graph-caption,.convergence-bar,.verify-meshes {display:flex;align-items:center;justify-content:space-between;gap:8px}
-.verify-title span {font-size:11px;color:var(--accent);border-radius:16px;padding:3px 9px;background:var(--tint)}
-.verify-title span[data-state=pass] {color:var(--ok);background:color-mix(in srgb,var(--ok) 11%,transparent)}
+.verify-value,.verification-tools,.graph-caption,.convergence-bar,.verify-meshes {display:flex;align-items:center;justify-content:space-between;gap:8px}
 .verify-setup :is(select,progress,.number,.direct-options) {width:100%;max-width:100%;min-width:0}
 .verify-setup progress{accent-color:var(--accent)}
 .verify-setup .direct-options {display:flex;flex-wrap:wrap}
@@ -56,7 +54,7 @@ body .quality-card button.verify-more{color:var(--mute)}
 #root .verification-workspace button.primary {display:flex;justify-content:center;align-items:center;gap:7px;min-height:38px;background:var(--accent);color:#271809;font:600 13px system-ui;border-radius:8px;border:none}
 #root .verification-workspace :is(.verification-tools,.verify-indicator) button {color:var(--accent);background:var(--tint);padding:7px;border-radius:6px}
 .verification-tools {order:10;flex-wrap:wrap}
-.verification-tools button {flex:1}
+.verification-tools button {flex:0 0 auto;min-width:126px}
 .verify-indicator {display:grid;gap:5px}
 .verification-workspace .issue {width:100%;white-space:normal;text-align:left}
 .verify-row {padding-top:6px;border-top:1px solid var(--line)}

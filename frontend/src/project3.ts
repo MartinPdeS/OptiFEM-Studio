@@ -201,6 +201,14 @@ export function validate(p: Volume, r?: VolumeResult | null) {
   const issues: Issue[] = [];
   const issue = engineeringIssue(p, r?.cells.length);
   if (issue) issues.push(issue);
+  const cavity=p.physics==="fluid" && !p.analysis && p.fluid?.buoyancy;
+  if (cavity) {
+    const difference=cavity.hot-cavity.cold;
+    const variation=cavity.expansion*difference;
+    if (difference<=0) issues.push({mode:"Physics",message:"Natural convection requires the hot wall to be warmer than the cold wall."});
+    else if (variation>0.1) issues.push({mode:"Physics",
+      message:`Natural convection requires β ΔT ≤ 0.1. The current value is ${variation.toPrecision(4)}. Reduce the wall temperature difference to ${Number((0.1/cavity.expansion).toPrecision(6))} K or less, or check thermal expansion.`});
+  }
   if (p.ac && (!(p.ac.frequency > 0) || !(p.ac.lossTangent >= 0) || p.physics !== "joule" || p.transient || p.feedback !== undefined))
     issues.push({mode:"Physics",message:"Use steady Joule heating, positive frequency and a nonnegative loss tangent."});
   if (p.ac) {
@@ -231,8 +239,7 @@ export function validate(p: Volume, r?: VolumeResult | null) {
     else if (p.physics === "scattering" && s.center.some((v, k) => Math.abs(v) * 2 + dims[k] >= p.size[k]))
       issues.push({ mode: "Geometry", message: "Leave background around " + s.name + " on all six sides.", item: i });
   });
-  for (let i = -1; i < p.items.length; i++) {
-    if (i >= 0 && p.items[i].op !== "layer") continue;
+  for (const i of materialIndices(p)) {
     const m = p.media?.find((m) => m.id === materialId(p, i));
     if (!m) continue;
     const model = m.model && Object.hasOwn(solids, m.model) ? solids[m.model] : null;
@@ -241,10 +248,10 @@ export function validate(p: Volume, r?: VolumeResult | null) {
       model &&
       (p.wavelength * 1000 < model[1] || p.wavelength * 1000 > model[2])
     )
-      issues.push({ mode: "Materials", message: m.name + " needs " + model[1] + "–" + model[2] + " nm.", item: i });
+      issues.push({ mode: "Materials", message: m.name + " needs " + model[1] + "–" + model[2] + " nm. Change the wavelength (" + p.wavelength*1000 + " nm) or material.", item: i });
     if (m.spectrum && (p.physics==="wave" || p.physics==="scattering") &&
         (p.wavelength*1000<m.spectrum.rows[0][0] || p.wavelength*1000>m.spectrum.rows.at(-1)![0]))
-      issues.push({mode:"Materials",message:m.name+" is outside the tabulated wavelength range.",item:i});
+      issues.push({mode:"Materials",message:m.name+" has no data at "+p.wavelength*1000+" nm. Choose "+m.spectrum.rows[0][0]+"–"+m.spectrum.rows.at(-1)![0]+" nm or another material.",item:i});
     const required: Exclude<keyof Medium,"alpha"|"capacity"|"thermalSlope"|"transition">[] =
       p.physics === "fluid" || p.physics === "solid" ? [] : p.physics === "joule"
         ? p.ac ? ["k","sigma","eps"] : ["k", "sigma"]

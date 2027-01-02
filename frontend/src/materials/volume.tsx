@@ -1,8 +1,8 @@
 import { InspectorCard } from "../InspectorCard";
+import { Dispersion } from "./Dispersion";
 import { Library, TemperatureCurve } from "./MaterialBrowser";
-import { assignVolume, materialStudy } from "./library";
+import { catalog, assignVolume, materialStudy } from "./library";
 import { SpectrumInput } from "./SpectrumInput";
-import { formatQuantity } from "../quantities";
 import { useState } from "react";
 import { Copy, Plus, Trash2 } from "lucide-react";
 import { MaterialRegions, RegionCoefficients } from "./regions";
@@ -32,7 +32,14 @@ export function Materials3({ p, selected: current, select, edit }: VolumeSelecti
   const shared = items.filter(i => materialId(p, i) === entry.id).length;
   const mixed = targets.some((i) => materialId(p, i) !== entry.id);
   const study = materialStudy(p,targets);
-  const canAssign = p.media!.length > 1;
+  const options = p.media!.map(({id,name,spectrum,model}) => {
+    const reference = spectrum && catalog.find(item=>item.spectrum?.source===spectrum.source);
+    const generated = name.endsWith(" material") && items.some(i=>materialRegions(p)[i]?.name+" material"===name);
+    const label = generated && reference ? reference.name+" · "+reference.formula :
+      generated && model ? solids[model]?.[0] ?? name : name;
+    return {id,name,label};
+  });
+  const dispersive = study.fields.includes("n") && (optical || entry.spectrum);
   const fields: Exclude<keyof Medium,"alpha"|"capacity"|"thermalSlope"|"transition">[] =
     p.physics === "wave" || p.physics === "scattering"
       ? p.physics === "scattering" && p.irradiance !== undefined
@@ -47,9 +54,27 @@ export function Materials3({ p, selected: current, select, edit }: VolumeSelecti
             : ["sigma"];
   return (
     <>
-      <InspectorCard title="Material regions" className="region-card">
       <MaterialRegions
         caption={p.equations ? undefined : "Material"}
+        assignment={!p.equations && (options.length>1 || items.length>1) ? {
+          options, mixed, study,
+          assign:(region,item,selection)=>{
+            const affected = targets.includes(region) ? targets : [region];
+            edit(d=>assignVolume(d,affected,item,selection));
+            if(!targets.includes(region)) select(region);
+          },
+          change:(region,id)=>{
+            const affected = targets.includes(region) ? targets : [region];
+            edit(d=>{
+              for(const i of affected){
+                const previous = d.media!.find(m=>m.id===materialId(d,i));
+                if(previous) delete previous.custom;
+                assign(d,i,id);
+              }
+            });
+            if(!targets.includes(region)) select(region);
+          }
+        } : undefined}
         select={(id, append) => {
           if (append && id !== selected)
             setExtra((old) => (old.includes(id) ? old.filter((i) => i !== id) : [...old, id]));
@@ -63,56 +88,29 @@ export function Materials3({ p, selected: current, select, edit }: VolumeSelecti
           const material = p.media![index];
           return {
             id: i,
-            name: materialRegions(p)[i]?.name ?? (items.length === 1 && !canAssign ? entry.name : "Domain"),
-            description: material.name,
+            name: materialRegions(p)[i]?.name ?? (items.length === 1 && options.length===1 ? entry.name : "Domain"),
+            description: options[index].label,
             material: p.equations ? undefined : String(material.id),
             active: targets.includes(i),
             tint: materialColor(index),
           };
         })}
       />
-      </InspectorCard>
-      {(canAssign || !p.equations) && <InspectorCard title="Material assignment" status={targets.length>1 ? targets.length+" regions" : undefined}>
-      {canAssign && <div className="region-editor material-list assignment-list" role="group" aria-label="Assigned material"
-        data-help="Assign a project material to the selected regions. Shared materials update together.">
-        {p.media!.map((material, index) => {
-          const field = fields[0];
-          const [, unit] = labels[field];
-          return <button key={material.id} type="button" aria-label={material.name}
-            aria-pressed={!mixed && entry.id === material.id}
-            onClick={() => {
-              if (!mixed && material.id === entry.id) return;
-              edit(d => {
-                for (const i of targets) {
-                  const previous = d.media!.find(m => m.id === materialId(d, i));
-                  if (previous) delete previous.custom;
-                  assign(d, i, material.id);
-                }
-              });
-            }}>
-            <span><i style={{ background: materialColor(index) }}/>{material.name}</span>
-            <small>{field === "sigma" ? "σ" : field === "eps" ? "ε" : field} {formatQuantity(material.mat[field], unit)}</small>
-          </button>;
-        })}
-      </div>}
       {!p.equations && <Library study={study} editor="Project materials"
         target={targets.length>1 ? targets.length+" regions" : materialRegions(p)[selected]?.name ?? "Domain"}
         assign={(item,selection,elastic)=>edit(d=>assignVolume(d,targets,item,selection,elastic))}>
         <ProjectMaterials p={p} selected={selected} edit={edit}/>
       </Library>}
-      </InspectorCard>}
-      {mixed ? null : p.equations ? (
+      {mixed && !p.equations ? <small className="mixed-materials">{targets.length} regions · Mixed materials</small> : p.equations ? (
         <RegionCoefficients rows={p.equations} region={items.indexOf(selected)} />
       ) : (
-        <InspectorCard title="Material properties" className="group">
-          {items.length > 1 && !canAssign && <h3>{entry.name}</h3>}
+        <InspectorCard title={dispersive && fields.length===2 ? "Optical properties" : "Material properties"} className="group">
+
           <fieldset aria-label="Active properties" className="material-values" key={entry.id}>
             {shared > 1 && <small data-help="Edits apply to all regions using this project material. Duplicate it in Project materials for separate values.">Shared by {shared} regions</small>}
+            {dispersive && <Dispersion inspector item={entry} nm={study.nm}/>}
             {fields.map(k => {
-              if (k === "n" && optical && (p.wavelength * 1000 < optical[1] || p.wavelength * 1000 > optical[2]))
-                return <p className="warn" key={k}>Index unavailable at {p.wavelength} µm.</p>;
-              if ((k === "n" && optical) || (entry.spectrum && (k === "n" || k === "loss")))
-                return <div className="metric" key={k}>{labels[k][0]}<b>{formatQuantity(entry.mat[k], labels[k][1])}</b></div>;
+              if (dispersive && (k==="n" || k==="loss")) return null;
               return <NumberBox key={k} label={labels[k][0]} unit={labels[k][1]} min={k === "loss" ? 0 : 1e-12}
                 value={entry.mat[k]} onChange={v => edit(d => { d.media!.find(m => m.id === entry.id)!.mat[k] = v; })} />;
             })}
@@ -123,6 +121,8 @@ export function Materials3({ p, selected: current, select, edit }: VolumeSelecti
                 delete material.model;
                 delete material.spectrum;
               })}>Use constant values</button>}
+            {p.transient && fields.includes("k") && !!entry.mat.thermalSlope &&
+              <TemperatureCurve property="Thermal conductivity" slope={entry.mat.thermalSlope}/>}
             {p.transient && fields.includes("k") && <NumberBox label="Heat capacity" unit="J/m³ K" min={1} max={1e12}
               value={entry.mat.capacity ?? 2e6} onChange={v => edit(d => { d.media!.find(m => m.id === entry.id)!.mat.capacity = v; })} />}
             {p.transient && fields.includes("k") && <Transition value={entry.mat.transition} change={value=>edit(d=>{

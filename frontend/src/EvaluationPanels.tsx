@@ -1,3 +1,4 @@
+import {resultFields} from "./fieldRegistry";
 import {FormulaMenu} from "./FormulaMenu";
 import { useMemo, useState } from "react";
 import { derive } from "./derived";
@@ -134,8 +135,7 @@ export function Evaluate({ model, data, index }: { model: Model; data: Solution;
     >
       <div>
         <details>
-          <summary>Measurement library · {library.length}</summary>
-          <small>Saved in this browser for matching dimensions, field order and region names. Review coordinates and regions after edits.</small>
+          <summary data-help="Saved in this browser for matching dimensions, field order and region names. Review coordinates and regions after edits.">Measurement library · {library.length}</summary>
           {library.map(r=><div className="spread" key={r.label}>
             <button type="button" onClick={()=>{
               type(r.formula);setUnit(r.unit);check(r.checked);choose(r.mode);from(r.start);to(r.end);
@@ -172,8 +172,8 @@ export function Evaluate({ model, data, index }: { model: Model; data: Solution;
         <small>{checked ? "Leave the unit blank to infer SI units, or enter a compatible unit for conversion." : "Manual label only. Enable dimension checks to convert units."}</small>
         <details>
           <summary>Field references</summary>
-          {data.fields.map((f, i) => (
-            <div key={i}>
+          {resultFields(model,data.fields).map((f, i) => (
+            <div key={i} data-help={f.group}>
               f{i + 1} · {f.name} ({f.unit})
             </div>
           ))}

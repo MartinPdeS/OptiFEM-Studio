@@ -1,5 +1,5 @@
 import { InspectorCard } from "./InspectorCard";
-import { assignments, engineeringChoices, selectEngineeringModel, requiresStandardLoading } from "./engineeringModel";
+import { assignments, requiresStandardLoading } from "./engineeringModel";
 import { engineeringHelp, rotationHelp } from "./engineeringHelp";
 import { Choice, NumberBox, Check, Group } from "./controls";
 import { machineModel, analysisInputs, gasOptions, isRotating, analyses, type Region } from "./physicsRegistry";
@@ -7,32 +7,6 @@ import type { Project } from "./model";
 import { fittedDomain, planes, type Volume } from "./solid";
 
 type Model = Project | Volume;
-export function EngineeringModelChoice<M extends Model>({ model, edit }: {
-  model: M;
-  edit: (change: (m: M) => void) => void;
-}) {
-  const { label, help, standard, groups } = engineeringChoices(model);
-  const description = model.analysis ? analyses[model.analysis.kind].description : help;
-  return (
-    <InspectorCard title={label} className="model-choice" help={help}
-      status={model.analysis ? analyses[model.analysis.kind].title : standard}>
-      <select data-field={label} aria-label={label} data-help={description} aria-description={description} value={model.analysis?.kind ?? "standard"}
-        onChange={event => {
-          const value = event.currentTarget.value;
-          edit(d => selectEngineeringModel(d, value));
-        }}>
-        <option value="standard">{standard}</option>
-        {[...groups].map(([family, choices]) => (
-          <optgroup key={family} label={family}>
-            {choices.map(({ id, title, description }) =>
-              <option key={id} value={id} title={description}>{title}</option>)}
-          </optgroup>
-        ))}
-      </select>
-    </InspectorCard>
-  );
-}
-
 export function EngineeringControls<M extends Model>({
   model,
   edit,
@@ -47,7 +21,7 @@ export function EngineeringControls<M extends Model>({
     return (
       <Group name="Analysis">
         <p>
-          To choose another load model, use first-order elements and remove contact, prestress, modal density
+          To switch engineering models, use first-order elements and remove contact, prestress, modal density
           and separate drives.
         </p>
       </Group>
@@ -59,16 +33,16 @@ export function EngineeringControls<M extends Model>({
   const magnetic = spec.adapter === "magnetic";
   const load = "surfaceLoad" in spec ? spec : undefined;
   return (
-    <InspectorCard className="group engineering-inputs" title={model.format === 2 ? "Model parameters" : spec.title} help={spec.description}>
-      {machine && !domain && <p className="reading">Equivalent torque acts on the loaded face about Z. Centrifugal loading uses the mesh and rotor density.</p>}
+    <InspectorCard className="group engineering-inputs" title="Model parameters"
+      help={machine && !domain ? "Equivalent torque acts on the loaded face about Z. Centrifugal loading uses the mesh and rotor density." : spec.description}>
       {solid && domain && load && <p className="reading" tabIndex={0} data-condition="surface-load" data-field="surface-load"
         data-help="This equivalent mechanical load acts on the highlighted mesh faces. Its magnitude is calculated from the drive settings.">
         {load.surfaceLoad} · {gasOptions(active) ? "Blade surfaces" : domain.faces[solid.face]}
       </p>}
-      {analysisInputs(active).map(({ id: key, label, unit, value, min, max, integer, choices, flag }) => {
+      {analysisInputs(active).map(({ id: key, label, unit, value, min, max, integer, choices, flag, initial, recommended, caution, reason, stability, cost }) => {
         if (active.kind === "modes" && (key === "modeCount" || key === "mode")) return null;
         const help = key === "rpm" && gasOptions(active)
-          ? "Fixed shaft speed for the solve. Doubling RPM quadruples centrifugal force. Above the free-running speed, gas torque can reverse. At zero RPM, gas loads can still bend the blades."
+          ? "Doubling RPM quadruples centrifugal force. Gas torque can reverse above free-running speed."
           : key === "axialDrop" && active.kind === "axialStage"
           ? "Thrust equals mass flow times this speed loss. At fixed exit speed, a larger drop also raises stator inlet speed and changes swirl."
           : key === "mode" && active.kind === "buckling"
@@ -79,9 +53,6 @@ export function EngineeringControls<M extends Model>({
           optionHelp={key === "prescribeSpeed" ? Object.fromEntries(rotationHelp.entries()) : undefined}
           value={String(value)}
           onChange={value => edit(d => { d.analysis!.options[key] = Number(value); })}/>
-          {key === "prescribeSpeed" && <p className="reading">{active.options[key]
-            ? "Fixed RPM sets centrifugal loads and changes gas torque. Startup and shaft drag are skipped."
-            : "Gas torque and shaft drag determine the final RPM used for stress and displacement."}</p>}
         </div>;
         if (flag) return (
           <Check key={key} label={label} value={!!value}
@@ -93,7 +64,10 @@ export function EngineeringControls<M extends Model>({
         const input = (
           <NumberBox
             key={key}
-            help={help}
+            help={help} reason={reason} stability={stability} cost={cost}
+            initial={initial}
+            recommended={recommended}
+            caution={caution}
             label={label}
             unit={unit}
             min={min}
@@ -165,8 +139,7 @@ export function EngineeringControls<M extends Model>({
       )}
       {magnetic && (
         <>
-          <p>Region settings follow unique layer names. A negative multiplier reverses the current.</p>
-          <button
+          <button data-help="Match region settings by unique layer name. A negative multiplier reverses the current."
             onClick={() =>
               edit((d) => {
                 d.analysis!.regions = assignments(d);

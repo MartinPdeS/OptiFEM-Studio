@@ -1,13 +1,4 @@
-// Fixed seed and independent uniform draws make tolerance studies replayable.
-export function tolerancePairs(bounds: number[][], count: number, seed: number) {
-  let state = seed >>> 0;
-  return Array.from({ length: count }, () =>
-    bounds.map((axis) => {
-      state = (Math.imul(1664525, state) + 1013904223) >>> 0;
-      return axis[0] + (axis.at(-1)! - axis[0]) * (state / 2 ** 32);
-    }),
-  );
-}
+export { tolerancePairs } from "../vendor/scientific-studies";
 
 export function rankDesigns(values: number[], maximize: boolean, constraint: number[], upper: boolean, limit: number) {
   const objective = values.map((v) => (maximize ? -v : v));

@@ -1037,6 +1037,7 @@ export function usePlanarWorkspace({ actions: toolbar, initial, active, light, c
       failure, progress, calculate, duplicate, remove, blocked, update
     },
     PlanarTools: {
+      bounds,
       resetPhysicsPlot:()=>solution && applyMap(p,solution,true),
       meshStyle, styleMesh,
       dimension, node, mode, p, setDimension, message, edit, context, ids, setContext, go, duplicate,
@@ -1120,6 +1121,10 @@ export function Workspace(props: Props) {
                 <button onClick={() => studies.queue((old) => [...old, studies.runs[i].project])}>Queue</button>
               </>
             )}
+            coupled={system=>edit(d=>{
+              if(system)d.fieldSystem=system;
+              else delete d.fieldSystem;
+            })}
             equations={(rows) =>
               edit((d) => {
                 if (rows) d.equations = rows;

@@ -1,5 +1,6 @@
+import { profileOptions } from "./plotOptions";
 import { fittedDomain } from "./solid";
-import { ScientificPlot } from "../vendor/scientific-studio/plots";
+import { ScientificPlot } from "../vendor/scientific-plot/plots";
 import studyLimits from "../../optifem_studio/limits.json";
 import { InspectorCard } from "./InspectorCard";
 import { LocalRefinement, MeshSlot } from "./StudioInspector";
@@ -286,7 +287,7 @@ export function Sizing({
           adaptiveUnavailable={domain ? "This geometry uses prebuilt meshes. Adaptive refinement requires a generated mesh." : undefined}
           adaptive={!domain && adaptiveMetric ? !!p.adaptiveTarget : undefined}
           active={
-            p.physics === "scattering"
+            !domain && p.physics === "scattering"
               ? steps.findIndex((n) => p.waveSteps === n)
               : grids.findIndex((grid) => grid.every((n, k) => p.grid[k] === n))
           }
@@ -305,14 +306,14 @@ export function Sizing({
           apply={(i) =>
             edit((d) => {
               rescaleGrid(d, grids[i]);
-              if (d.physics === "scattering") d.waveSteps = steps[i];
+              if (!domain && d.physics === "scattering") d.waveSteps = steps[i];
             })
           }
         />
         {notice && notice.region === undefined && (
           <MeshSlot presets><small className="mesh-note" role="status">{notice.message}</small></MeshSlot>
         )}
-        {p.physics === "scattering" && (
+        {!domain && p.physics === "scattering" && (
           <>
             <NumberBox
               label="Steps / host λ"
@@ -640,7 +641,7 @@ export function Study3({ p, study, setStudy, edit, openDesign, series }: { serie
   }
   if (!series && !timed) return null;
   return (
-    <Group name="Study type">
+    <Group name="Study type" help={series ? "Choose Sweep or Optimize to configure a series of field solutions." : undefined}>
       {(series || timed) && <StudyModes
         value={p.transient ? "time" : study.kind === "pml" ? "sweep" : study.kind === "sensitivity" ? "optimization" : study.kind}
         choices={series ? {sweep:"Sweep", optimization:"Optimize"} : {single:"Steady", time:"Transient"}}
@@ -658,7 +659,6 @@ export function Study3({ p, study, setStudy, edit, openDesign, series }: { serie
           }
         }}
       />}
-      {series && study.kind==="single" && <small>Choose Sweep or Optimize to configure a series of field solutions.</small>}
       {!p.equations && p.physics==="wave" && !p.twoPort && !p.guidedMode && (study.kind==="sweep" || study.kind==="pml") &&
         <Choice label="Vary" value={study.kind} choices={{sweep:"Parameter", pml:"PML layers"}}
           onChange={kind=>update(key,kind as StudyKind)}/>}
@@ -786,7 +786,7 @@ export function Profile({ points, r, field, reference, companion }: {
     <Group name="Last two probes">
       {paired && <button type="button" aria-pressed={residual} onClick={()=>showResidual(!residual)}>Signed difference</button>}
       <div ref={chart} className="profile-chart" style={{minWidth:0}}>
-        <ScientificPlot horizontal="Distance (µm)" vertical={field.name+" ("+field.unit+")"}
+        <ScientificPlot {...profileOptions} horizontal="Distance (µm)" vertical={field.name+" ("+field.unit+")"}
           series={series} cursor={cursor} onSample={sample=>{
             const [a,b]=points.slice(-2);
             const detail=sample && a.map((v,i)=>v+sample.index/100*(b[i]-v));

@@ -1,14 +1,83 @@
+import {modelFields,checkPorts} from "./fieldRegistry";
+import {fieldOrder} from "./fieldSystem";
 import { engineeringIssue } from "./engineeringModel";
 import studyLimits from "../../optifem_studio/limits.json";
 import type { Project, Result } from "./model";
 import type { Volume, VolumeResult } from "./solid";
-import { validate, type Issue } from "./project3";
+import { analysisInputs, controls, impactSamples, isRotating, rotationScreeningRatio } from "./physicsRegistry";
+import { layerIntersections } from "./intersections";
+import { materialIndices, materialRegions, validate, type Issue } from "./project3";
 import { checkEquations } from "./equations";
 
 export type Finding = Issue & { severity: "Error" | "Warning" | "Tip"; boundary?: boolean; canFitDomain?:boolean; fitDomain?:boolean; resolveGap?: boolean; meshQuality?: boolean; refinement?: boolean };
 export function checks(model: Project | Volume, mesh: Result | VolumeResult | null) {
   const findings: Finding[] = [];
+  if (model.analysis) {
+    for (const {id,value,issue} of analysisInputs(model.analysis)) {
+      if (issue) findings.push({mode:"Physics",...issue});
+      if (id==="rpm" && !issue && model.format===3 && model.solid && isRotating(model.analysis) && !mesh?.fields.length) {
+        // Dimensionless inertial stress scale ρ(ωR)²/E. Geometry and supports affect real strains.
+        const radius=0.5e-6*Math.max(model.size[0],model.size[1]);
+        const density=model.analysis.options.rotorDensity ?? controls.rotorDensity[2];
+        const scale=density*(value*Math.PI/30*radius)**2/(model.solid.young*1e9);
+        if (scale>=rotationScreeningRatio) findings.push({mode:"Physics",severity:"Warning",
+          message:`Centrifugal stress scale ρ(ωR)² is ${(100*scale).toPrecision(3)}% of Young’s modulus at this speed. Check local strains and the small-deformation assumption after solving.`});
+      }
+    }
+    const o=model.analysis.options;
+    if (model.analysis.kind==="chargepad" && o.loadOhm===0 && o.windingOhm===0 && o.reactanceOhm===0)
+      findings.push({mode:"Physics",severity:"Error",message:"Receiver impedance is zero. Set a nonzero resistance or residual reactance."});
+    if (model.analysis.kind==="recuperator" && o.regenDrag===0 && o.bearingDrag===0)
+      findings.push({mode:"Physics",severity:"Error",message:"Steady shaft speed requires positive generator or bearing damping."});
+    if (model.analysis.kind==="impact") {
+      const steps=o.frames ?? controls.frames[2];
+      const duration=(o.window ?? controls.window[2])*1e-9;
+      const pulse=(o.pulse ?? controls.pulse[2])*1e-9;
+      const dt=duration/steps;
+      if (pulse>duration) findings.push({mode:"Physics",severity:"Error",
+        message:"Pulse width must fit within the observation time."});
+      else if (pulse<4*dt) findings.push({mode:"Physics",severity:"Error",
+        message:`Only ${(pulse/dt).toPrecision(3)} time steps span the pulse. At least four are required. Increase steps or shorten the observation window.`});
+      if (mesh && "volumes" in mesh) {
+        const samples=(steps+1)*mesh.points.length;
+        if (samples>impactSamples) findings.push({mode:"Mesh",severity:"Error",
+          message:`Impact history needs ${samples.toLocaleString()} nodal samples. Coarsen the mesh or reduce time steps to stay within ${impactSamples.toLocaleString()} samples.`});
+      }
+    }
+  }
+  if (model.items.length>1) {
+    const overlaps=layerIntersections(model);
+    const crossings=overlaps.filter(hit=>!hit.nested);
+    if (crossings.length) findings.push({mode:"Geometry",severity:"Warning",item:crossings[0].item,
+      message:crossings[0].message+(crossings.length>1 ? " "+(crossings.length-1)+" more overlapping." : "")});
+    else if (overlaps.length) findings.push({mode:"Geometry",severity:"Tip",item:overlaps[0].item,message:overlaps[0].message});
+  }
+  if (mesh) {
+    const budgets = "volumes" in mesh
+      ? [[mesh.resources?.peakMiB ?? mesh.planningMiB, mesh.resources?.budgetMiB ?? mesh.budgetMiB]]
+      : [mesh.scalarBudget,mesh.opticalBudget].map(plan=>[plan?.estimatedMiB,plan?.limitMiB]);
+    for (const [peak,limit] of budgets) {
+      if (!peak || !limit || peak<0.85*limit || ("volumes" in mesh && mesh.resources?.warning)) continue;
+      findings.push({mode:"Mesh",severity:peak>limit?"Error":"Warning",
+        message:`Estimated peak ${Math.ceil(peak)} MiB against a ${Math.floor(limit)} MiB memory budget. Coarsen the mesh or increase available memory.`});
+    }
+  }
   if (model.format === 3) {
+    if (!model.equations && !model.analysis && (model.transient || model.feedback!==undefined) && (model.physics==="heat" || model.physics==="joule")) {
+      for (const item of materialIndices(model)) {
+        const region=item<0 ? undefined : materialRegions(model)[item];
+        const mat=region?.mat ?? model.bg;
+        const alpha=model.physics==="joule" && model.feedback!==undefined ? mat.alpha ?? model.feedback : 0;
+        for (const [property,slope] of [["Thermal conductivity",model.transient && mat.thermalSlope],["Resistivity",alpha]] as const) {
+          if (!slope) continue;
+          // Actual cell averages depend on the solution. Only the worker can reject them.
+          const temperatures=model.transient ? [model.transient.initial,model.temperature] : [model.temperature];
+          const temperature=temperatures.find(t=>1+slope*(t-293.15)<=0);
+          if (temperature!==undefined) findings.push({mode:"Materials",item,severity:"Warning",
+            message:`${region?.name ?? "Background"} · ${property} becomes nonpositive at ${temperature} K. The linear law requires temperatures ${slope>0?"above":"below"} ${(293.15-1/slope).toPrecision(6)} K. Check the slope or temperatures.`});
+        }
+      }
+    }
     for (const issue of validate(model, mesh && "volumes" in mesh ? mesh : null))
       findings.push({ ...issue, severity: "Error" });
     if (mesh && "volumes" in mesh && mesh.resources?.warning)
@@ -30,6 +99,15 @@ export function checks(model: Project | Volume, mesh: Result | VolumeResult | nu
       if (electric !== "off" && !model.bc.electric.some((c) => c.type === "fixed"))
         findings.push({ mode: "Physics", boundary: true, message: "Set a voltage reference.", severity: "Error" });
       const media = [model.bg, ...model.items.filter((s) => s.op === "layer").map((s) => s.mat)];
+      if (heat && electric==="current" && model.feedback!==undefined && model.coupling?.joule!==false) {
+        const temperatures=model.bc.heat.flatMap(b=>b.type==="fixed"?[b.value]:b.type==="film" && b.value>0?[b.ambient]:[]);
+        for (const [item,mat] of [[-1,model.bg] as const,...model.items.flatMap((part,i)=>part.op==="layer"?[[i,part.mat] as const]:[])]) {
+          const slope=mat.alpha ?? model.feedback;
+          const temperature=temperatures.find(t=>1+slope*(t-293.15)<=0);
+          if (temperature!==undefined) findings.push({mode:"Materials",item,severity:"Warning",
+            message:`${model.items[item]?.name ?? "Background"} · Resistivity would be nonpositive at ${temperature} K. Check the slope and thermal boundaries.`});
+        }
+      }
       if (model.composition) {
         if (model.study.count!==1) findings.push({mode:"Study",severity:"Error",message:"Set Modes to 1 for guided feedback."});
         if (media.some(m=>m.tensor)) findings.push({mode:"Materials",severity:"Error",message:"Guided feedback needs scalar refractive indices."});
@@ -112,9 +190,11 @@ export function checks(model: Project | Volume, mesh: Result | VolumeResult | nu
     )
       findings.push({ mode: "Mesh", message: "Thin PML. Check an absorber sweep.", severity: "Warning" });
   }
-  if (model.equations)
+  if (model.equations || model.fieldSystem)
     try {
-      checkEquations(model.equations, model.format);
+      if(model.equations)checkEquations(model.equations, model.format);
+      if(model.fieldSystem){fieldOrder(model.fieldSystem);checkPorts(model.fieldSystem,modelFields(model))}
+      model.fieldSystem?.stages.forEach(rows=>checkEquations(rows,model.format));
     } catch (e) {
       findings.push({ mode: "Physics", message: (e as Error).message, severity: "Error" });
     }
@@ -145,6 +225,13 @@ export function checks(model: Project | Volume, mesh: Result | VolumeResult | nu
         }
         if (energy>0 && peak**2*volume>100*energy)
           findings.push({mode:"Mesh",severity:"Tip",message:field.name+" peaks above 10× its volume RMS. Refine near the peak and compare it with a regional average."});
+      }
+      if (model.format===3 && isRotating(model.analysis)) {
+        const peak=mesh.metrics.find(([name])=>name==="Peak displacement (nm)")?.[1];
+        // Screening indicator, not a strain or yield criterion. Domain dimensions are in µm.
+        const fraction=Number(peak)/(500*Math.max(model.size[0],model.size[1]));
+        if (fraction>=rotationScreeningRatio) findings.push({mode:"Physics",severity:"Warning",
+          message:`Peak displacement is ${(100*fraction).toPrecision(3)}% of the nominal rotor radius. Check local strains and the small-deformation assumption.`});
       }
       const mismatch = mesh.metrics.find(([name]) => name === "Energy mismatch (%)")?.[1];
       if (mismatch !== undefined && mismatch > 3)

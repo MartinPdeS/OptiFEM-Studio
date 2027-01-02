@@ -42,7 +42,10 @@ for (const {model,name,kind} of exampleData) {
     const View = p.format===3 ? component : PlanarInspector;
     const html = renderToStaticMarkup(createElement(View,{state}));
     const context = name+" · "+mode;
-    assert.ok(html.includes("inspector-card"),context);
+    if (mode==="Materials" && html.includes('aria-label="Material regions"')) {
+      assert.equal(html.includes("assignment-list"),false,context);
+      assert.ok(html.includes("material-list") || html.includes("single-region") || html.includes("region-pair"),context);
+    } else assert.ok(html.includes("inspector-card"),context);
     if (mode==="Geometry") assert.ok(html.includes("geometry-card"),context);
     if (mode==="Physics") {
       assert.ok(html.includes("Active physics"),context);

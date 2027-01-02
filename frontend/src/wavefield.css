@@ -66,17 +66,6 @@
 body :is(#viewport, .float-host) .studio-results-bar[data-wavefield] .plot-trigger {
   display: none;
 }
-.wave-controls .wave-modes {
-  display: flex;
-  width: 100%;
-  flex-wrap: wrap;
-}
-.wave-controls .wave-modes button {
-  flex: 1;
-  padding-inline: 4px;
-  white-space: nowrap;
-  font-size: 12px;
-}
 .wave-plot {
   container-type: inline-size;
 }
@@ -364,23 +353,69 @@ dialog.far-dialog {
   font-variant-numeric:tabular-nums;
 }
 
-.wave-controls .wave-preset {
-  display: grid;
-  gap: 6px;
-  padding-bottom: 10px;
-  margin-bottom: 10px;
+/* The renderer anchors diagnostics near the bottom, where the scale lives. */
+.optical-scene { container: optical / size; }
+.optical-scene > output {
+  top: 56px;
+  bottom: auto !important;
+  max-width: calc(100% - var(--wave-reserve, 0px) - 108px) !important;
+  overflow-wrap: anywhere;
+}
+@container optical (max-height: 220px) {
+  .optical-scene > output { display: none; }
+}
+.wave-plot .wave-key {
+  max-width: calc(100% - var(--wave-reserve, 0px) - 24px);
+  gap: 3px;
+  padding: 6px 9px;
+  background: #101927e8;
+  border-radius: 7px;
+}
+.wave-plot .wave-key > div {
+  padding: 0;
+  background: none;
+  flex-wrap: wrap;
+  line-height: 1.4;
+}
+.wave-key [data-grid-quality] { color: #b6c3d6; font-size: 11px; }
+.wave-plot .probe-toggle {
+  position: absolute;
+  z-index: 7;
+  top: calc(100% - var(--probe-size) + 4px);
+  right: calc(var(--wave-reserve, 0px) + 9px);
+  height: 26px;
+  padding: 0 7px;
+  gap: 4px;
+  font-size: 12px;
+  color: var(--ink);
+  background: var(--raised);
+  border: 1px solid var(--line);
+}
+.wave-plot .probe-toggle[aria-expanded=false] {
+  left: 10px;
+  right: auto;
+}
+.wave-plot .probe-toggle:hover { color: var(--blue); border-color: currentColor; }
+.optical-profile[data-collapsed=true] > * { display: none; }
+.wave-plot .optical-profile { padding: 0; }
+.wave-plot .probe-summary {
+  min-height: 38px;
+  padding: 4px 106px 4px 10px;
+  margin: 0;
   border-bottom: 1px solid var(--line);
+  background: var(--panel);
+  position: sticky;
+  top: 0;
+  z-index: 1;
 }
-.wave-preset span { float: right; color: var(--blue); font-size: 11px; }
-.wave-preset small { color: var(--mute); line-height: 1.4; }
-.wave-preset-picker { display: flex; gap: 6px; }
-.wave-controls .wave-preset .wave-preset-picker select {
-  flex: 1;
-  width: 100%;
-  max-width: none;
-  min-width: 0;
-  height: 32px;
-  padding-inline: 8px;
+.wave-plot .probe-chart {
+  height: max(186px, calc(100% - 76px));
+  padding: 4px 10px;
 }
-.wave-preset-picker button { display: grid; place-items: center; width: 32px; border: 1px solid var(--line); }
-.wave-preset-picker button:disabled { opacity: .4; }
+.probe-details {
+  border-top: 1px solid var(--line);
+  line-height: 1.6;
+  padding: 0 12px 6px;
+  color: var(--mute);
+}
+.probe-details summary { padding: 7px 0; cursor: pointer; color: var(--ink); }

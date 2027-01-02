@@ -7,6 +7,7 @@ import studyLimits from "../../optifem_studio/limits.json";
 import { createContext, useMemo, useContext, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 
+export const MaterialHeader = createContext<HTMLElement | null>(null);
 const Dock = createContext<{ presets: HTMLElement | null; local: HTMLElement | null; busy:boolean; compact:boolean } | null>(null);
 
 // The same controls move between the inspector and canvas. Keep a single
@@ -62,6 +63,7 @@ export function StudioInspector({panel,mode,open,toggle,children,count,limit,rat
 }) {
   const widthKey="studio.inspector."+panel+".width";
   const mesh=mode==="Mesh";
+  const [header,setHeader]=useState<HTMLDivElement|null>(null);
   const [presets,setPresets]=useState<HTMLDivElement|null>(null);
   const [local,setLocal]=useState<HTMLDivElement|null>(null);
   const poor=useMemo(()=>mesh ? ratios?.reduce((total,q)=>total+Number(q<studyLimits.poorQuality),0) : undefined,[mesh,ratios]);
@@ -80,7 +82,8 @@ export function StudioInspector({panel,mode,open,toggle,children,count,limit,rat
   return <Dock.Provider value={{presets,local,busy,compact:mesh&&!open}}>
     <div className="studio-inspector" data-left={left} ref={box} data-mode={mode} hidden={!open}>
       {open&&control}
-      {mode!=="Results" && <SelectionSummary title={modeLabel(mode)} selection={selection}/>}
+      {mode!=="Results" && <SelectionSummary title={modeLabel(mode)} selection={mode==="Materials"
+        ? <div ref={setHeader} className="material-header"/> : selection}/>}
       {mesh && <div className="mesh-main">
         <div className="mesh-primary" ref={open ? setPresets : undefined}/>
         <div className="mesh-context" ref={open ? setLocal : undefined}/>
@@ -103,7 +106,7 @@ export function StudioInspector({panel,mode,open,toggle,children,count,limit,rat
           onClick={()=>focusSetting(panel,"Available RAM share")}>RAM {ram}% <ChevronRight size={13}/></button>}
         {limitReason && limitReason !== "available RAM" && <small>Limited by {limitReason}</small>}
       </div>}
-      {!mesh && children}
+      {!mesh && <MaterialHeader.Provider value={mode==="Materials" ? header : null}>{children}</MaterialHeader.Provider>}
       <div className="inspector-resize" ref={edge}
         tabIndex={0} role="separator" aria-label="Inspector width" aria-orientation="vertical"
         aria-valuemin={270} aria-valuemax={700} aria-valuenow={Number(localStorage.getItem(widthKey)) || 325}

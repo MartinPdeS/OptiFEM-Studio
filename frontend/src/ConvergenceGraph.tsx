@@ -46,6 +46,7 @@ export function ConvergenceGraph({history,quantity,limit,running,partial,scatter
   const x = (index:number)=>left+(right-left)*(history.length===1 ? .5 : (scale[index]-scale[0])/(scale.at(-1)!-scale[0]));
   const y = (value:number)=>span ? 132-108*(value-low)/span : 78;
   const last = history.at(-1);
+  const inspectHelp = "Open this mesh in Runs. Large meshes are solved again on demand.";
   const suffix = change ? "%" : "";
   const tick = (value:number)=>Number(value.toPrecision(change ? 3 : 6))+suffix;
   const spacing = Math.min(right-left,...scale.slice(1).map((_,i)=>x(i+1)-x(i)));
@@ -78,7 +79,7 @@ export function ConvergenceGraph({history,quantity,limit,running,partial,scatter
             <tbody>
               {history.map((row, index) => (
                 <tr key={index}>
-                  <td>{available?.(index) ? <button onClick={()=>inspect?.(index)}>{row.step} ↗</button> : row.step}
+                  <td>{available?.(index) ? <button data-help={inspectHelp} onClick={()=>inspect?.(index)}>{row.step} ↗</button> : row.step}
                     {row.meanSpeed !== undefined && <small> · mean {formatQuantity(row.meanSpeed,"mm/s",4)}</small>}
                     {row.overlap !== undefined && <small> · overlap {+(100 * row.overlap).toPrecision(3)}%</small>}
                     {row.pathChange !== undefined && <small> · paths {+row.pathChange.toPrecision(3)}%</small>}
@@ -126,7 +127,7 @@ export function ConvergenceGraph({history,quantity,limit,running,partial,scatter
                 {previous!=null && Number.isFinite(previous) &&
                   <line x1={x(i-1)} y1={y(previous)} x2={x(i)} y2={y(value)} stroke="var(--accent)" strokeWidth="2"/>}
                 <circle role={clickable?"button":undefined} tabIndex={clickable?0:undefined}
-                  aria-label={clickable?"Open "+title:undefined}
+                  data-help={clickable ? inspectHelp : undefined} aria-label={clickable?"Open "+title:undefined}
                   onClick={()=>clickable && inspect?.(i)}
                   onKeyDown={e=>{if(clickable && (e.key==="Enter" || e.key===" ")){e.preventDefault();inspect?.(i)}}}
                   cx={x(i)} cy={y(value)} r="4.5" stroke="var(--panel)" strokeWidth="1.5"

@@ -38,9 +38,10 @@ export function About({ requested, actual }: { requested?: string; actual?: stri
         <dt>Result backend</dt><dd>{actual || "No backend reported"}</dd>
       </dl>}
       <dl>
+        <dt>Charts</dt><dd>Scientific-Plot {shared["Scientific-Plot"].version}</dd>
+        <dt>Studies</dt><dd>Scientific-Studies {shared["Scientific-Studies"].version}</dd>
         <dt>Interface</dt><dd>Scientific-Studio {shared["Scientific-Studio"].version}</dd>
         <dt>3D viewport</dt><dd>Scientific-Renderer {shared["Scientific-Renderer"].version}</dd>
-        <dt>Figure editor</dt><dd>Scientific Plot</dd>
       </dl>
       <form method="dialog">
         <a href="https://github.com/MartinPdeS/OptiFEM-Studio" target="_blank" rel="noreferrer">Source code ↗</a>

@@ -1,4 +1,5 @@
-import { useEffect, useRef, type ReactNode } from "react";
+import { assessParameter, supportedRange, type ParameterRule } from "./parameterRules";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { CircleCheck, TriangleAlert } from "lucide-react";
 import { decimalInput } from "./decimal";
 import { displayQuantity, parseQuantity } from "./quantities";
@@ -50,7 +51,8 @@ export function QuantityInput({
   scaleWith,
   min: lower,
   max: upper,
-  integer = false,
+  integer = false, positive,
+  initial, recommended, caution, reason, stability, cost,
   help,
 }: {
   label: string;
@@ -61,12 +63,10 @@ export function QuantityInput({
   binding?: { parameters: string; set: (source: string) => void };
   fixedUnit?: boolean;
   scaleWith?: number;
-  min?: number;
-  max?: number;
-  integer?: boolean;
   help?: string;
-}) {
+} & ParameterRule) {
   const ref = useRef<HTMLInputElement>(null);
+  const [error, reject] = useState("");
   const shown = integer || fixedUnit ? { value, unit } : displayQuantity(value, unit, scaleWith);
   // Hide arithmetic roundoff while retaining the stored value on an unchanged blur.
   const readable = integer ? shown.value : Number(shown.value.toPrecision(14));
@@ -78,10 +78,15 @@ export function QuantityInput({
   const bounds = [lower, upper].map(bound => bound == null || !Number.isFinite(bound)
     ? undefined : Number((bound * scale).toPrecision(14)));
   const [low, high] = bounds;
-  const range = low != null && high != null ? low + " to " + high :
-    low != null ? "at least " + low : high != null ? "at most " + high : "";
+  const range=supportedRange(lower===-1e18?undefined:low,upper===1e18?undefined:high);
+  const rule={min,max,integer,positive,recommended};
+  const warning=assessParameter(value,rule)==="advisory";
+  const display = (n:number) => Number((n*scale).toPrecision(12));
   const hint = [
-    help,
+    warning ? caution ?? "Outside the recommended range." : undefined,
+    help, reason, stability, cost, positive ? "Must be positive." : undefined,
+    initial!==undefined ? ("Default "+display(initial)+" "+shown.unit).trim()+"." : undefined,
+    recommended ? "Recommended range "+recommended.map(display).join(" to ")+" "+shown.unit+"." : undefined,
     range ? (integer ? "Whole numbers " : "Allowed range ") + range + (shown.unit ? " " + shown.unit : "") + "." :
       integer ? "Whole numbers only." : undefined,
     binding?.parameters.trim() ? "Enter a length or use a named parameter, e.g. pitch / 2." :
@@ -89,10 +94,12 @@ export function QuantityInput({
       shown.unit !== unit ? `Enter a value in ${shown.unit} or include the unit, e.g. 1e3 ${unit}.` : integer || help ? undefined : "Arithmetic is supported, e.g. (2 + 3) / 4.",
   ].filter(Boolean).join(" ") || undefined;
   useEffect(() => {
+    reject("");
     if (ref.current) ref.current.value = text;
   }, [text, shown.unit]);
   return (
-    <PropertyRow label={label} caption={shortLabel ?? label} className="number" help={hint}>
+    <>
+    <PropertyRow label={label} caption={warning ? <span className="warn">{shortLabel ?? label} <TriangleAlert size={13}/></span> : shortLabel ?? label} className="number" help={hint}>
       <div>
         <input
           ref={ref}
@@ -100,9 +107,10 @@ export function QuantityInput({
           {...(integer ? { type: "number", step: 1 } : decimalInput)}
           inputMode={unit === "µm" ? "text" : integer ? "numeric" : "decimal"}
           aria-description={[shown.unit, hint].filter(Boolean).join(". ") || undefined}
-          min={min}
-          max={max}
+          min={low}
+          max={high}
           defaultValue={text}
+          onFocus={()=>reject("")}
           onKeyDown={(e) => {
             if (e.key === "Escape") e.currentTarget.value = text;
             if (["Enter", "Escape"].includes(e.key)) e.currentTarget.blur();
@@ -120,7 +128,12 @@ export function QuantityInput({
                 n = NaN;
               }
             }
-            if (!Number.isFinite(n) || n < min || n > max || !el.checkValidity()) {
+            const issue = assessParameter(n,rule);
+            if ((issue && issue!=="advisory") || !el.checkValidity()) {
+              reject(label+" unchanged. "+(!Number.isFinite(n) ? "Enter a finite value with compatible units." :
+                issue==="positive" ? "Enter a positive value." :
+                issue==="integer" ? "Enter a whole number." :
+                "Use a value "+(range || supportedRange(display(min),display(max)))+" "+shown.unit+"."+(reason?" "+reason:"")));
               el.value = text;
               return;
             }
@@ -132,5 +145,7 @@ export function QuantityInput({
         {shown.unit && <small>{shown.unit}</small>}
       </div>
     </PropertyRow>
+    {error && <small role="alert" className="warn">{error}</small>}
+    </>
   );
 }

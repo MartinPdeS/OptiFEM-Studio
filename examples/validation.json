@@ -151,6 +151,10 @@
     "error": null,
     "inputs": "2a9ff40a70cb8d6a436dfe711cbcc8209dad6e13001c29864a924a3349c47c72"
   },
+  "Centrifugal rotor": {
+    "error": null,
+    "inputs": "9fa4a402d0ba212034591e7da6fc50899de39db4b202909d73baf6e15bb8b4c3"
+  },
   "Ceramic feedthrough": {
     "error": null,
     "inputs": "f6a4fa7627b855d879315dd8d185d8a14e02f8093be8ea0b887f97cd836c3d94"
@@ -173,7 +177,7 @@
   },
   "Coaxial magnetic gear": {
     "error": null,
-    "inputs": "168c384752da4f382fc5d2c89cde3ba12987d8d8d9121e7095b3b3c0cc4cc366"
+    "inputs": "e6b95b7464ece5b2fa4603dd7343fff25cacaa961c77d0367b0da986460c0a52"
   },
   "Comb capacitor": {
     "error": null,
@@ -309,7 +313,7 @@
   },
   "Diffusion relay": {
     "error": null,
-    "inputs": "7992486f5add89597161e0354ec53b7b575aa783c88bccc57f473c4fdc8fb663"
+    "inputs": "9c86190200c9a8ede226d10b5cb91f763a5a073b28c7c2d104fa177f1c46dc26"
   },
   "Directional coupler": {
     "error": null,
@@ -353,7 +357,7 @@
   },
   "EV battery module busbar": {
     "error": null,
-    "inputs": "20e87635b9f65040b6c0548a57bd15e224feafe73352259410644a8f2097e8c9"
+    "inputs": "1de4895ff23849c46da4d01bf55bc4361c2f60173bebe30a4bd59b0a93ebbc29"
   },
   "EV charging contact": {
     "error": null,
@@ -365,7 +369,7 @@
   },
   "EV traction motor": {
     "error": null,
-    "inputs": "a0fc9b4de68b70480e98f7a5cd62d85dac04da67e4d0d9b0b29cfb5238c94047"
+    "inputs": "3b98564a514163875286ee188c47accdb72b583dc484b40387f623e7759dd05a"
   },
   "Eiffel Tower crosswind": {
     "error": null,
@@ -421,7 +425,7 @@
   },
   "Faceted aircraft scatterer": {
     "error": null,
-    "inputs": "850f2b15c1cbeb841d85bf35f7ad6d42e78a3e3621e2dc51b21120c57f96af70"
+    "inputs": "6f0f6fb7f2359933c693e59c3d008cfd62a9ad4fe07ff2ac34b6fd8c34fa4c53"
   },
   "Fiber temperature probe": {
     "error": null,
@@ -585,7 +589,7 @@
   },
   "Jet turbine rotor": {
     "error": null,
-    "inputs": "06cbb35683f61533f829c41f4dacde3abed0d424b5cd0bfaece6cd90a82c2aa9"
+    "inputs": "2f3ef8d22c9f8bc06ac71e335672efee1a18c358b714fb206d64293bb2bd5f0f"
   },
   "LED thermal via ring": {
     "error": null,
@@ -1114,6 +1118,10 @@
   "Swept turbine blisk": {
     "error": null,
     "inputs": "ac5098cb120373792dd2cdae8bdae3edb2208cf073b10e176e57b9876ee0d7e1"
+  },
+  "Swirl-driven turbine": {
+    "error": null,
+    "inputs": "b2ad85f682b32203fc91babc7b02c34a667b46123fb8c4698a8f04b65f371af2"
   },
   "Taipei-inspired tuned mass tower": {
     "error": null,

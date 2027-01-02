@@ -79,6 +79,8 @@ if __name__ == "__main__":
         "Scientific-Mesh",
         "Scientific-Renderer",
         "Scientific-Studio",
+        "Scientific-Plot",
+        "Scientific-Studies",
         "OptiFEM",
         "OptiFEM-Studio",
         "OptiFEM-Benchmarks",
@@ -97,6 +99,11 @@ if __name__ == "__main__":
                 pass
             if expected != installed and project != "OptiFEM-Benchmarks":
                 issues.append(f"{project} distribution {installed} differs from source {expected}")
+        elif (repo / "package.json").exists():
+            expected = json.loads((repo / "package.json").read_text())["version"]
+            pinned = json.loads((studio / "frontend/shared.json").read_text())[project]["version"]
+            if expected != pinned:
+                issues.append(f"{project} browser pin {pinned} differs from source {expected}")
         records[project] = dict(revision=revision, dirty=dirty, source=expected, distribution=installed)
     for folder in (studio / "examples", examples):
         subprocess.run(

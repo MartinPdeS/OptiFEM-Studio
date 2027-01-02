@@ -1,3 +1,4 @@
+import limits from "../../optifem_studio/limits.json";
 import { createPortal } from "react-dom";
 import { Modes, SolveAction, type Mode } from "./modes";
 import { StudioInspector, usePanelState } from "./StudioInspector";
@@ -137,9 +138,16 @@ export function Preset({
     change({ optifem: 1, settings }, true);
   }
   function num(k: string, label: string, unit = "") {
+    const length=k==="gap" && (eme || model.geometry==="coupler");
     return (
       <NumberBox
         label={label}
+        initial={Number(model.settings[k])}
+        positive={length || ["width","height","core","cladding","wavelength","target","sigma","kappa","epsilon"].includes(k)}
+        min={k==="count" ? 1 : k==="resolution" ? 2 : undefined}
+        max={k==="count" ? limits.modeMax : k==="resolution" ? (fiber?10:48) : length ? 10000 : undefined}
+        cost={k==="count" ? "More modes increase eigensolver storage and work." :
+          k==="resolution" ? "A finer grid increases the number of unknowns and memory required." : undefined}
         unit={unit}
         value={+s[k]}
         integer={["count", "resolution"].includes(k)}

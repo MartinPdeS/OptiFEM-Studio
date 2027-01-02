@@ -2,7 +2,7 @@ import {emptyLibrary,type WorkspaceLibrary} from "./workspaceLibrary";
 import {physicsPlot,physicsKey,metallicScattering} from "./physicsPlots";
 import {initialVisual,validateVisual} from "./Visualization";
 import { MotionClock, clipSeconds, drivenShaft } from "./motion";
-import { fittedDomain } from "./solid";
+import { defaultMeshView, fittedDomain } from "./solid";
 import { WavePlayback } from "./Wavefield";
 import { ResultsDock } from "./ResultsPanel";
 import {hardwarePose} from "./hardware";
@@ -202,7 +202,7 @@ export function useVolumeWorkspace({ initial }: { initial?: { model: Volume; sta
   const [sweepQueue] = useState(()=>new SweepQueue<VolumeResult>());
   const sweepKey = useMemo(()=>JSON.stringify([draft,study]),[draft,study]);
   const [report, summary] = useState<string[]>(session?.report ?? []);
-  const [meshView, setMeshView] = useState(session?.meshView ?? (draft.windTunnel ? "Object" : draft.items.length ? "Solids" : "Full mesh"));
+  const [meshView, setMeshView] = useState(session?.meshView ?? defaultMeshView(draft));
   const [revealPoor, setRevealPoor] = useState(false);
   const [quality, qualityMode] = useState(meshDisplay(session?.quality));
   const [manual, range] = useState(session?.manual ?? false),
@@ -663,8 +663,8 @@ export function useVolumeWorkspace({ initial }: { initial?: { model: Volume; sta
     second(-1);
     set(ready);
     if (mode === "Results") workspace("Geometry");
-    if (next.windTunnel !== draft.windTunnel) setMeshView(next.windTunnel ? "Object" : next.items.length ? "Solids" : "Full mesh");
-    else if (!next.items.length && meshView === "Solids") setMeshView("Full mesh");
+    if (next.windTunnel !== draft.windTunnel) setMeshView(defaultMeshView(next));
+    else if (defaultMeshView(next) === "Full mesh" && meshView === "Solids") setMeshView("Full mesh");
     if (next.items.length !== draft.items.length) {
       hide([]);
       changeTool(id >= 0 ? "translate" : "select");
@@ -730,7 +730,7 @@ export function useVolumeWorkspace({ initial }: { initial?: { model: Volume; sta
     activity.restore();
     panel("");
     replace(next, -1);
-    setMeshView(next.windTunnel ? "Object" : next.items.length ? "Solids" : "Full mesh");
+    setMeshView(defaultMeshView(next));
     go("Geometry");
     setStudy({ ...study, second:undefined, kind: "single", key: "" });
     saveConfigs([]);
@@ -1323,6 +1323,7 @@ export function useVolumeWorkspace({ initial }: { initial?: { model: Volume; sta
       relative, pair, swipe, percent, result, wave, balance, powerNotice, displayRun, report
     },
     VolumeTools: {
+      manual,
       resetPhysicsPlot:()=>run && applyVolumePlot(run,true),
       inspectorData,visual,setVisual,clock,playback,timeline,airflow,setAirflow,stageRows,
       meshView, setMeshView, revealPoor, setRevealPoor, move, orient, rig,
@@ -1602,6 +1603,10 @@ export function VolumeStudio(props: { initial?: { model: Volume; state?: VolumeS
           configurations={close=><Configurations state={panels.VolumeMeshingStudy} close={close}/>}
           canPublish={!!run}
           busy={solving}
+          coupled={system=>edit(d=>{
+            if(system)d.fieldSystem=system;
+            else delete d.fieldSystem;
+          })}
           equations={(rows) => {
             edit((d) => {
               if (rows) d.equations = rows;
@@ -1761,9 +1766,9 @@ export function VolumeStudio(props: { initial?: { model: Volume; state?: VolumeS
         mode={mode}
         kind={modelKind}
         elements={result?.cells.length} seconds={result?.resources?.elapsedSeconds}
-        status={stage || activity.stage || (warning ? "Check model" : stale ? "Saved result" : result?.fields.length ? "Solved" : "Ready")}
+        status={stage || activity.stage || (warning || issues.length ? "Check model" : stale ? "Saved result" : result?.fields.length ? "Solved" : "Ready")}
         busy={!!stage||!!activity.stage}
-        issue={!!warning}
+        issue={!!warning || issues.length > 0}
         detail={stage || (stale ? "This saved result uses a different model." : undefined)}
         idle={
           mode === "Materials"

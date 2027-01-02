@@ -1,5 +1,6 @@
+import { profileOptions } from "./plotOptions";
 import { formatIntegral, formatQuantity } from "./quantities";
-import { ScientificPlot } from "../vendor/scientific-studio/plots";
+import { ScientificPlot } from "../vendor/scientific-plot/plots";
 import { useLayoutEffect, useMemo, useRef } from "react";
 import { triangleArea, type Project, type Result } from "./model";
 
@@ -93,7 +94,7 @@ export function Trace({
   }], [samples, index, duration]);
   return (
     <div style={{height:220}} data-help="Select a sample to seek playback. The marker follows the current frame.">
-      <ScientificPlot accessibleName="Point probe over time" horizontal="Time (ns)" vertical={"Value ("+unit+")"}
+      <ScientificPlot {...profileOptions} accessibleName="Point probe over time" horizontal="Time (ns)" vertical={"Value ("+unit+")"}
         filename="probe-history" series={series} cursor={frame} onSelect={sample=>seek(sample.index)}/>
     </div>
   );

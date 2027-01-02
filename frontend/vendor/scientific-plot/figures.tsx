@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { analyze, operations, interpolate, type Curve, type Operation } from "./scientific-plot";
-import { plotPath, type PlotSeries } from "./plots";
+import { analyze, operations, interpolate, type Curve, type Operation } from "./scientific-plot.js";
+import { plotPath, type PlotSeries } from "./plots.js";
 
 const palette = ["#0072b2", "#d55e00", "#009e73", "#8951b7", "#b36800", "#cc79a7"];
 type Panel = {
@@ -122,7 +122,7 @@ export function FigureEditor({
   vertical,
   close,
 }: {
-  capturePanel?: import("./plots").PlotProps["capturePanel"];
+  capturePanel?: import("./plots.js").PlotProps["capturePanel"];
   series: PlotSeries[];
   horizontal: string;
   vertical: string;
@@ -902,7 +902,7 @@ function FigurePanel({
   );
 }
 
-import { calculateField, calculations, type Samples, type Calculation } from "./scientific-plot";
+import { calculateField, calculations, type Samples, type Calculation } from "./scientific-plot.js";
 export function FieldLab({
   fields,
   apply,

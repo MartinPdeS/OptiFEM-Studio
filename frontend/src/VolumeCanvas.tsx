@@ -22,7 +22,7 @@ import { Cad } from "./cad";
 import { BoxSelect, TriangleDashed, PanelsLeftRight, Ellipsis, SlidersHorizontal } from "lucide-react";
 import { SceneView } from "./SceneView";
 import { numeric } from "./model";
-import { physicsChoices, activePhysics } from "./solid";
+import { defaultMeshView, physicsChoices, activePhysics } from "./solid";
 import type { useVolumeWorkspace } from "./volume";
 
 type Props = ReturnType<typeof useVolumeWorkspace>["VolumeCanvas"];
@@ -361,7 +361,7 @@ export function VolumeCanvas({ state }: { state: Props }) {
             camera: !!webgl,
             choices: [
               ["Full mesh", "Inspect the complete tetrahedral mesh."],
-              ...(p.windTunnel ? [["Object", "Inspect the motorcycle wall triangles."]] : p.items.length ? [["Solids", "Show only the meshed solids."]] : []),
+              ...(p.windTunnel ? [["Object", "Inspect the motorcycle wall triangles."]] : defaultMeshView(p) === "Solids" ? [["Solids", "Show only the meshed solids."]] : []),
               ["Section", "Inspect the mesh on a movable section plane."],
             ].map(([label, help]) => ({label, help, active: meshView === label, run: () => setMeshView(label)})),
           } : undefined} focus={key=>rig.focus(key)}

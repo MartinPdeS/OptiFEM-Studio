@@ -1,6 +1,6 @@
 {
   "Scientific-Renderer": {
-    "version": "0.6.0",
+    "version": "0.7.0",
     "files": {
       "vendor/scientific-renderer/LICENSE": "81ee7204da88f9cb786806e093a9de56a8e037423d446c22a1353b5847851fc2",
       "vendor/scientific-renderer/appearance.ts": "6bd92fb2bf524afe66fe305a5508e36f4a10eb03d33e0586c0ce62b0f19c2cce",
@@ -26,19 +26,46 @@
     }
   },
   "Scientific-Studio": {
-    "version": "0.6.0",
+    "version": "0.7.0",
     "files": {
       "vendor/scientific-studio/LICENSE": "81ee7204da88f9cb786806e093a9de56a8e037423d446c22a1353b5847851fc2",
-      "vendor/scientific-studio/components.tsx": "029f69cff07aad03d0180921cc2a95e124571a593c8144d15d2ba90d9a200023",
+      "vendor/scientific-studio/components.tsx": "b48bb73daf9d857875d08fe2582d09276e2840fb67be1969c4e821109b98d496",
       "vendor/scientific-studio/design.ts": "0ba72b16951bd5005a267bb0730a9e339e9f01d6deb85b7f5e087515b388cb04",
-      "vendor/scientific-studio/figures.tsx": "e0320241a6794361a0ae3ed13143c80eae5d0a04ab829af0ca97c84c72ab7b7e",
       "vendor/scientific-studio/index.ts": "b27ea997b04494741744e5e713935c393e9b4c69907e8130aed9edad1a892269",
-      "vendor/scientific-studio/measurements.ts": "260cfc331f5894b213f0dd91a43d3953c2b179da429e3aa09e3df451cd8aaef2",
-      "vendor/scientific-studio/plots.tsx": "08059dcd86810e9af669d425f73e6af801f827f440d459285fd4f065594105a7",
-      "vendor/scientific-studio/scientific-plot.ts": "08fd721d4e4887f523939352c540f26d2a3e7fd25b6ed24194ac787d95a4e91c",
+      "vendor/scientific-studio/measurements.ts": "4fef1d47bea03a0297a829be9adcbd4424243a087a7a6366b753b526c48c5831",
       "vendor/scientific-studio/view.ts": "ed86b9fe06557fad7b2d818f3277449aeb4df9e5ec409eb860028e9a7ede8ee9",
       "vendor/scientific-studio/views.tsx": "2fff2b9b13357000cc903ea2e27ab1ea0caaad5cfa6bcb3b8fd7aa02e12f9cfa",
       "vendor/scientific-studio/workspace.ts": "aaa40c63c240936ad6d14851995460c205a1caf15bdf2d6cc2389e35d9d07438"
+    }
+  },
+  "Scientific-Plot": {
+    "version": "0.1.0",
+    "files": {
+      "vendor/scientific-plot/LICENSE": "81ee7204da88f9cb786806e093a9de56a8e037423d446c22a1353b5847851fc2",
+      "vendor/scientific-plot/accelerated.tsx": "cfd08b02a2c60b24033895651146b82ae06f2a03168b95c4014a17d868b243db",
+      "vendor/scientific-plot/chart.ts": "6a31d3bb6e9e36c36493e851758b6cd321ba5863d72d9a656f3aa21af63b1f1c",
+      "vendor/scientific-plot/figures.tsx": "1acdeab9c1df6c38f1ae26d82130d2a94c3d4328cfd6cdf7cf74063e9517a75e",
+      "vendor/scientific-plot/index.tsx": "b5be45249c79dc02f6a99b49bae3f8b742c84a3ce94e3aeadff33a6938008410",
+      "vendor/scientific-plot/measurements.ts": "260cfc331f5894b213f0dd91a43d3953c2b179da429e3aa09e3df451cd8aaef2",
+      "vendor/scientific-plot/output.ts": "30cfdea423e6f6b5f05da192e9439579d0ed455af4c987c9f8247d153b8768c8",
+      "vendor/scientific-plot/panel.tsx": "65df2e26d444115033b182c5f7714127c0f9ebd479299659c4a75a5b1f7742f1",
+      "vendor/scientific-plot/paths.ts": "10cd43069955b19b711084c398d511df220e394fe82d0546bfca582cadf357aa",
+      "vendor/scientific-plot/plots.tsx": "b66d6653199ee84ae381350b3ad819fc6833bfdb105a370098883d64c000cac0",
+      "vendor/scientific-plot/scientific-plot.ts": "1424931615ddafa6420b6a20a1d163bc6f7272c67ce883523784e763d3b1a72d",
+      "vendor/scientific-plot/workspace.tsx": "85f3499fbb0d3b5fc067043ab68ca55455644bb8385c8c0b9584d62bc2dc8b72"
+    }
+  },
+  "Scientific-Studies": {
+    "version": "0.1.0",
+    "files": {
+      "vendor/scientific-studies/LICENSE": "bddde81b01add6651a3169b550df6feda36a9f65d103ae177c5b6956ebdca8a1",
+      "vendor/scientific-studies/LICENSE-MIT.txt": "81ee7204da88f9cb786806e093a9de56a8e037423d446c22a1353b5847851fc2",
+      "vendor/scientific-studies/execution.ts": "9ab7404cc1b262723da553f6d478dac7c9282989573e85d02cf58e3c337dd9ab",
+      "vendor/scientific-studies/index.ts": "b6c770ca2962464c7fca9ff650f5fd0f7cb6b64dc6b84acbce13ba99cfcab4cb",
+      "vendor/scientific-studies/optimization.ts": "0d725566871aa79918c1d1f3100ae1b23a1ca1caf1e55a9c34ebf4af68d4e9f6",
+      "vendor/scientific-studies/sampling.ts": "f9075573b75dd79a10a6379a52d7a309971889e1d8148e5c78911a8fd9048a46",
+      "vendor/scientific-studies/sensitivity.ts": "950ced87bf90897f57604985e919ce1241a8cdd195cd11a3bd93afa275a635ef",
+      "vendor/scientific-studies/types.ts": "7f60a123a5e620ea95232a97712ac7038612b25efeac02b98fc59cc16e96e14c"
     }
   }
 }

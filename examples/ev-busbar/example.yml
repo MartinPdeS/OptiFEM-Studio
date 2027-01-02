@@ -2,11 +2,26 @@ name: EV battery module busbar
 category: Electrical
 description: Trace current between opposite lugs of a scaled battery interconnect. Compare the
   eight parallel welded tabs and inspect crowding at the takeoff.
+  Coupled fields estimates the temperature rise for uniform copper conductivity (385 W/m/K) with an isothermal bottom and insulated remaining surfaces.
 kind: volume
 thumbnail: thumbnail.webp
 thumbnail_motion: rotate
 thumbnail_caption: Current density
 model:
+  field_system:
+    version: 1
+    stages:
+    - - name: TemperatureRise
+        unit: 'K'
+        inputs:
+        - {from: model, field: Joule heating, unit: 'W/m³', gain: 1, reference: 0}
+        diffusion: 385
+        reaction: 0
+        source: 0
+        drift: [0, 0, 0]
+        coupling: [0]
+        regions: {}
+        faces: [{kind: flux, value: 0}, {kind: flux, value: 0}, {kind: flux, value: 0}, {kind: flux, value: 0}, {kind: fixed, value: 0}, {kind: flux, value: 0}]
   project_format_version: 3
   name: EV battery module busbar
   size_micrometers:
@@ -301,6 +316,7 @@ visualization:
 validation:
   finite_fields: true
   required_fields:
+  - TemperatureRise
   - Current density
   metrics:
   - name: Resistance (Ω)

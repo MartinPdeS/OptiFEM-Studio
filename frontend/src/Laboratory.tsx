@@ -312,7 +312,7 @@ export function Laboratory({id,study,createProject}:{id:string;study:Study;creat
     </div>}
     <div className="lab-controls">
       {controls.filter(([key])=>!instrument||groups[group].includes(key)).map(([key,[label,unit,min,max,step]])=><div key={key}>
-        <NumberBox label={label} unit={unit} fixedUnit min={min} max={max} integer={!unit && step===1} value={inputs[key]} onChange={v=>setInputs({...inputs,[key]:v})}/>
+        <NumberBox label={label} unit={unit} fixedUnit initial={defaults[key]} min={min} max={max} integer={!unit && step===1} value={inputs[key]} onChange={v=>setInputs({...inputs,[key]:v})}/>
         <input aria-label={label+" slider"} type="range" min={min} max={max} step={step} value={inputs[key]} onChange={e=>setInputs({...inputs,[key]:Number(e.target.value)})}/>
       </div>)}
     </div>

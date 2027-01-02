@@ -24,7 +24,7 @@ export function opticalSample(table: Spectrum, nm: number) {
     throw Error("Use 2–256 increasing positive wavelengths, positive n and nonnegative extinction.");
   const end = rows.at(-1)![0];
   if (!Number.isFinite(nm) || nm < rows[0][0] || nm > end)
-    throw Error(table.source + " requires " + rows[0][0] + "–" + end + " nm.");
+    throw Error(table.source + " requires " + rows[0][0] + "–" + end + " nm. Change the wavelength (" + nm + " nm) or material.");
   const i = Math.max(
     1,
     rows.findIndex((row) => row[0] >= nm),

@@ -2,6 +2,7 @@ import { useState } from "react";
 import { createPortal } from "react-dom";
 import { ArrowRight, ClipboardList, TriangleAlert } from "lucide-react";
 import { Modal } from "./controls";
+import { controls, parameterPolicy } from "./physicsRegistry";
 import { physicsPlan } from "./physicsPlan";
 import { modeLabel } from "./modeLabel";
 import { focusSetting } from "./diagnostics";
@@ -75,9 +76,10 @@ function ReviewSheet({ model, findings, go, close, meshId }: Props & {close: () 
           {plan.inputs.length > 0 && <section aria-label="Model inputs">
             <h4>Model inputs</h4>
             {plan.inputs.map(({id, label, display, numeric, min, max, unit}) => {
+              const policy = model.analysis && Object.hasOwn(controls,id) ? parameterPolicy(id) : undefined;
               const solver = model.analysis?.kind === "modes" && (id === "modeCount" || id === "mode");
               return <button key={id} className="review-line" type="button"
-                title={numeric ? "Range " + min + " to " + max + " " + unit : undefined}
+                title={numeric ? (policy?.recommended ? "Recommended "+policy.recommended.join(" to ") : "Supported "+min+" to "+max)+" "+unit : undefined}
                 onClick={() => {
                   close();
                   if (solver) go("Study");

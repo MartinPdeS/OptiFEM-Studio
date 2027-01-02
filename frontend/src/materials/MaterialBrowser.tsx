@@ -1,5 +1,7 @@
 import "./library.css";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { MaterialHeader } from "../StudioInspector";
+import { Dispersion } from "./Dispersion";
+import { useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { BookOpen, Star } from "lucide-react";
 import { Modal } from "../controls";
@@ -12,69 +14,6 @@ const normalize = (s: string) =>
     .replace("aluminum", "aluminium")
     .replace(/[₀-₉]/g, (c) => String(c.charCodeAt(0) - 8320))
     .replace(/[^a-z0-9]/g, "");
-function Dispersion({ item, nm }: { item: Reference; nm: number }) {
-  const [hover, inspect] = useState<number>();
-  const range = opticalRange(item);
-  if (!range) return null;
-  const [low, high] = range;
-  const rows =
-    item.spectrum?.rows ??
-    Array.from({ length: 201 }, (_, i) => {
-      const x = i === 200 ? high : low + ((high - low) * i) / 200;
-      return [x, sample(item, x)!.n, 0];
-    });
-  const min = Math.min(...rows.map((r) => r[1]), ...(item.spectrum ? [0] : []));
-  const max = Math.max(...rows.flatMap((r) => r.slice(1)));
-  const x = (v: number) => 44 + (300 * (v - low)) / (high - low);
-  const y = (v: number) => 10 + (86 * (max - v)) / (max - min || 1);
-  const position = hover ?? nm;
-  const point = position >= low && position <= high ? sample(item, position) : null;
-  return (
-    <div className="dispersion">
-      <div>
-        <b>n {point?.n.toFixed(5) ?? "—"}</b>
-        {item.spectrum && <b>κ {point?.loss.toFixed(5) ?? "—"}</b>}
-        <span>{formatQuantity(position, "nm", 6)}</span>
-      </div>
-      <svg
-        viewBox="0 0 352 119"
-        role="img"
-        aria-label="Optical constants by wavelength"
-        onPointerLeave={() => inspect(undefined)}
-        onPointerMove={(event) => {
-          const bounds = event.currentTarget.getBoundingClientRect();
-          const fraction = (((event.clientX - bounds.left) * 352) / bounds.width - 44) / 300;
-          inspect(Math.min(high, Math.max(low, low + fraction * (high - low))));
-        }}
-      >
-        {[min, (max + min) / 2, max].map((v) => (
-          <g key={v}>
-            <path d={"M44 " + y(v) + "h300"} stroke="var(--line)" />
-            <text x="39" y={y(v) + 3} textAnchor="end">
-              {+v.toPrecision(4)}
-            </text>
-          </g>
-        ))}
-        <text x="44" y="114">
-          {low} nm
-        </text>
-        <text x="344" y="114" textAnchor="end">
-          {high} nm
-        </text>
-        {(item.spectrum ? [1, 2] : [1]).map((i) => (
-          <polyline
-            key={i}
-            points={rows.map((r) => x(r[0]) + "," + y(r[i])).join(" ")}
-            fill="none"
-            strokeWidth="1.8"
-            stroke={i === 1 ? "var(--blue)" : "#d78b38"}
-          />
-        ))}
-        {point && <path d={"M" + x(position) + " 8v90"} stroke="currentColor" strokeDasharray="3 3" />}
-      </svg>
-    </div>
-  );
-}
 
 export function Library({
   study,
@@ -127,17 +66,19 @@ export function Library({
     includeAll("");
     includeElastic("");
   };
-  const button = (
+  const header = useContext(MaterialHeader);
+  const trigger = (
     <button
-      className="browse-materials"
+      className="browse-materials" type="button" aria-label="Material library"
       ref={anchor}
       onClick={() => show("Catalog")}
       data-help="Browse reference data or manage your own materials."
     >
       <BookOpen />
-      Material library
+      {header ? "Library" : "Material library"}
     </button>
   );
+  const button = header ? createPortal(trigger,header) : trigger;
   if (!page) return button;
 
   const term = normalize(query);

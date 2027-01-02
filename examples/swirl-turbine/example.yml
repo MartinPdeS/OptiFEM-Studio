@@ -1,0 +1,104 @@
+name: Swirl-driven turbine
+schema_version: 2
+catalog_order: 614
+new: true
+category: Mechanics
+description: Drive a 24-blade turbine with 230 m/s inlet swirl and 8 kg/s mass flow. A momentum balance supplies torque and axial thrust. Shaft drag sets the equilibrium speed. Compare with Jet turbine rotor to see how solving a stator passage changes the inlet conditions.
+  Compare local von Mises stress with an editable 2 mm spatial average in Coupled fields. The length is illustrative.
+kind: volume
+thumbnail: thumbnail.webp
+thumbnail_caption: Displacement
+visualization:
+  default: solution
+  plots:
+    solution:
+      field: Displacement
+      palette: Marine
+      display: Deformation
+      axis: 1
+      position: 0.5
+      direction:
+      - -0.75
+      - -1.32
+      - 0.61
+      up: z
+      zoom: 0.94
+      deformation_scale: 12
+      mesh: false
+validation:
+  finite_fields: true
+  required_fields:
+  - NonlocalStress
+  - Displacement
+  metrics:
+  - name: Peak displacement (nm)
+    expected: 461832.17
+    tolerance: 60
+  - name: Rotor speed (rpm)
+    expected: 8148.557
+    tolerance: 0.1
+model:
+  field_system:
+    version: 1
+    stages:
+    - - name: NonlocalStress
+        unit: 'MPa'
+        inputs:
+        - {from: model, field: Von Mises stress, unit: 'MPa', gain: 1, reference: 0}
+        diffusion: 4.0e-06
+        reaction: 1
+        source: 0
+        drift: [0, 0, 0]
+        coupling: [0]
+        regions: {}
+        faces: [{kind: flux, value: 0}, {kind: flux, value: 0}, {kind: flux, value: 0}, {kind: flux, value: 0}, {kind: flux, value: 0}, {kind: flux, value: 0}]
+  project_format_version: 3
+  name: Swirl-driven turbine
+  size_micrometers:
+  - 323270
+  - 323270
+  - 46000
+  grid:
+  - 10
+  - 10
+  - 10
+  physics: solid
+  background_material:
+    refractive_index: 1
+    loss: 0
+    thermal_conductivity: 1.4
+    volumetric_heat_source: 0
+    electrical_conductivity: 1
+    relative_permittivity: 1
+  items: []
+  voltage: 2
+  electrodes: x
+  sink: z_min
+  temperature: 293.15
+  absorbing_layer: 0
+  wavelength_micrometers: 1
+  solid:
+    young: 205
+    poisson: 0.3
+    contrast: 1
+    clamp: y_min
+    face: z_min
+    traction: 0
+    stop: null
+    gap: 0.3
+    penalty: 50
+    steps: 2
+  analysis:
+    kind: swirlDrive
+    options:
+      gas_mass_flow: 8
+      inlet_swirl: 230
+      axial_speed_drop: 35
+      axial_exit_speed: 145
+      shaft_drag: 0.14
+      rotor_density: 8190
+      prescribe_speed: 0
+      prescribed_rpm: 9000
+  hardware_design: blisk
+studies: []
+thumbnail_motion: rotate

@@ -68,13 +68,23 @@ coverage reports and tool caches.
 
 Scientific-Renderer owns camera controls, GPU layers and viewport disposal.
 Scientific-Studio owns quantities, dimensional expressions, theme preferences
-and choice presentation. Keep model conventions and view state in this app.
+and choice presentation. Scientific-Plot owns charts, profiles, measurements,
+figure editing and exports. Scientific-Studies owns sampling, optimization,
+sensitivity and ordered execution. Studio supplies model conventions, units,
+solver calls, cache, checkpoints and view state.
 
 Normal builds use pinned files and need no sibling checkouts. To refresh,
-place both repositories alongside this one and run `npm ci --prefix frontend`
-in each library. Run `node frontend/sync-shared.mjs --refresh` here, followed
+place the four repositories alongside this one. Run `npm ci` and `npm test`
+in the root of Scientific-Plot and Scientific-Studies or the frontend directory
+of Scientific-Renderer and Scientific-Studio. Run
+`node frontend/sync-shared.mjs --refresh` here, followed
 by `make frontend`, `make check` and `make browser`. Review the changes to
 `frontend/shared.json` and the generated files together.
+
+To refresh only selected siblings, run
+`node frontend/sync-shared.mjs --refresh Scientific-Plot Scientific-Studies`.
+The Scientific-Studio measurement module re-exports Scientific-Plot for
+compatibility. Edit the library sources and refresh the pins here.
 
 
 ## Workspace checks
@@ -188,7 +198,7 @@ Use `make frontend` without the override to restore the bundled snapshot.
 
 ## Audit sibling checkouts
 
-Run `make ecosystem` with the eight repositories in the same parent folder.
+Run `make ecosystem` with the ten repositories in the same parent folder.
 It reads the installed distribution versions, source revisions, direct engine
 references and duplicate function candidates. It verifies both example
 libraries without replacing Studio assets. See `build/ecosystem/inventory.md`

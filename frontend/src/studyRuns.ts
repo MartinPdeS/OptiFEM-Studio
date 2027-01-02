@@ -1,3 +1,4 @@
+import { executeStudy } from "../vendor/scientific-studies";
 import {
   Changed,
   checkpoint,
@@ -284,91 +285,82 @@ export function enqueue(
       await save();
       const workers = sequential(plan) ? 1 : plan.workers ?? 1;
       let metric = plan.metric;
-      while (rows.length < total) {
-        signal.throwIfAborted();
-        const offset = rows.length;
-        const batch =
-          offset < initial.length
-            ? initial.slice(offset, offset + workers)
-            : [propose(plan, rows, adapter.axes)];
-        const results = await Promise.allSettled(
-          batch.map(async (point, k) => {
-            const prefix = offset + k + 1 + " / " + total + " · ";
-            const checking = performance.now();
-            const hit = await cache.find(point);
-            timing.lookupMs += performance.now() - checking;
-            if (hit) return { ...hit, point, reused: true };
-            signal.throwIfAborted();
-            report(prefix + "Solving");
-            let data: StudyData | undefined;
-            let evidence: Sample["evidence"];
-            const sending = performance.now();
-            const metrics = measured(
-              await adapter.solve(
-                { ...plan.fixed, ...point },
-                signal,
-                (s) => report(prefix + s),
-                plan.field,
-                () => {},
-                (d) => (data = projectView(d, views)),
-                views,
-                latest,
-                (value) => {
-                  evidence = value;
-                }
-              ),
-              plan
-            );
-            timing.requestMs += performance.now() - sending;
-            const primary = metric || Object.keys(metrics)[0];
-            if (!primary || !Number.isFinite(metrics[primary]))
-              throw Error("Measurement unavailable. Select another monitor.");
-            for (const name of [
-              ...plan.monitors,
-              plan.constraint,
-              plan.objective?.key,
-              ...(plan.checks ?? []).map((c) => c.key),
-            ]) {
-              if (name && !Number.isFinite(metrics[name])) throw Error("Measurement unavailable: " + name);
-            }
-            await verifySample(adapter, plan, point, metrics, primary, signal, (s) => report(prefix + s));
-            return { point, metrics, data, reused: false, evidence };
-          })
-        );
-        signal.throwIfAborted();
-        for (const result of results) {
-          if (result.status === "rejected") {
-            throw result.reason;
+      const execution = executeStudy({
+        points: initial, start: rows.length, total, workers, signal,
+        next: () => propose(plan, rows, adapter.axes),
+        evaluate: async (point, index) => {
+          const prefix = index + 1 + " / " + total + " · ";
+          const checking = performance.now();
+          const hit = await cache.find(point);
+          timing.lookupMs += performance.now() - checking;
+          if (hit) return { ...hit, point, reused: true };
+          signal.throwIfAborted();
+          report(prefix + "Solving");
+          let data: StudyData | undefined;
+          let evidence: Sample["evidence"];
+          const sending = performance.now();
+          const metrics = measured(
+            await adapter.solve(
+              { ...plan.fixed, ...point },
+              signal,
+              (s) => report(prefix + s),
+              plan.field,
+              () => {},
+              (d) => (data = projectView(d, views)),
+              views,
+              latest,
+              (value) => {
+                evidence = value;
+              }
+            ),
+            plan
+          );
+          timing.requestMs += performance.now() - sending;
+          const primary = metric || Object.keys(metrics)[0];
+          if (!primary || !Number.isFinite(metrics[primary]))
+            throw Error("Measurement unavailable. Select another monitor.");
+          for (const name of [
+            ...plan.monitors,
+            plan.constraint,
+            plan.objective?.key,
+            ...(plan.checks ?? []).map((c) => c.key),
+          ]) {
+            if (name && !Number.isFinite(metrics[name])) throw Error("Measurement unavailable: " + name);
           }
-          const { point, metrics, data, reused, evidence } = result.value;
-          if (reused) run.reused = (run.reused ?? 0) + 1;
-          // Replayed evidence describes the original solve. Counting it here
-          // would charge an old solve to the new run.
-          if (!reused && evidence?.profile) {
-            const p = evidence.profile;
-            const prior = run.performance;
-            run.performance = {
-              profiled: (prior?.profiled ?? 0) + 1,
-              executionMs: (prior?.executionMs ?? 0) + p.executionMs,
-              reductionMs: (prior?.reductionMs ?? 0) + p.reductionMs,
-              packingMs: (prior?.packingMs ?? 0) + p.packingMs,
-              decodeMs: (prior?.decodeMs ?? 0) + p.decodeMs,
-              bytes: (prior?.bytes ?? 0) + p.bytes,
-              sharedMeshes: (prior?.sharedMeshes ?? 0) + Number(!!p.shared),
-              reusedSystems: (prior?.reusedSystems ?? 0) + Number(!!p.reused),
-            };
-          }
-          if (!metric) {
-            metric = Object.keys(metrics)[0];
-            run.plan = { ...run.plan, metric };
-          }
-          const sample = { point, metrics, evidence };
-          cache.remember(sample, rows.length);
-          pending.push({ id: run.id, index: rows.length, sample, data: views.length ? data : undefined });
-          rows.push(sample);
-          run.count = rows.length;
-          latest = data;
+          await verifySample(adapter, plan, point, metrics, primary, signal, (s) => report(prefix + s));
+          return { point, metrics, data, reused: false, evidence };
+        },
+      });
+      for await (const result of execution) {
+        const { point, metrics, data, reused, evidence } = result.value;
+        if (reused) run.reused = (run.reused ?? 0) + 1;
+        // Replayed evidence describes the original solve. Counting it here
+        // would charge an old solve to the new run.
+        if (!reused && evidence?.profile) {
+          const p = evidence.profile;
+          const prior = run.performance;
+          run.performance = {
+            profiled: (prior?.profiled ?? 0) + 1,
+            executionMs: (prior?.executionMs ?? 0) + p.executionMs,
+            reductionMs: (prior?.reductionMs ?? 0) + p.reductionMs,
+            packingMs: (prior?.packingMs ?? 0) + p.packingMs,
+            decodeMs: (prior?.decodeMs ?? 0) + p.decodeMs,
+            bytes: (prior?.bytes ?? 0) + p.bytes,
+            sharedMeshes: (prior?.sharedMeshes ?? 0) + Number(!!p.shared),
+            reusedSystems: (prior?.reusedSystems ?? 0) + Number(!!p.reused),
+          };
         }
+        if (!metric) {
+          metric = Object.keys(metrics)[0];
+          run.plan = { ...run.plan, metric };
+        }
+        const sample = { point, metrics, evidence };
+        cache.remember(sample, rows.length);
+        pending.push({ id: run.id, index: rows.length, sample, data: views.length ? data : undefined });
+        rows.push(sample);
+        run.count = rows.length;
+        latest = data;
+        if (!result.batchEnd) continue;
         run.elapsed = elapsed + performance.now() - began;
         if (views.length || total < 200 || pending.length >= 10 || run.count === total) await save();
         if (total < 200 || !pending.length || run.count === total) {

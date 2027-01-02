@@ -1,4 +1,5 @@
-import { ScientificPlot } from "../vendor/scientific-studio/plots";
+import { profileOptions } from "./plotOptions";
+import { ScientificPlot } from "../vendor/scientific-plot/plots";
 import { ViewportToolbar } from "./StudioControls";
 import { useLayoutEffect, useMemo, useRef, useState, useId } from "react";
 import { StudioCamera } from "../vendor/scientific-renderer";
@@ -50,7 +51,7 @@ export function Profile({ profile, reference }: { profile: ProfileData; referenc
       color:["#358ad4", "#d87a35", "#269d89", "#ae75d1", "#c85c7c"][i%5]})),
   ], [profile,reference]);
   return <div className="chart profile-plot">
-    <ScientificPlot series={series} horizontal={profile.horizontal} vertical={profile.vertical}/>
+    <ScientificPlot {...profileOptions} series={series} horizontal={profile.horizontal} vertical={profile.vertical}/>
   </div>;
 }
 

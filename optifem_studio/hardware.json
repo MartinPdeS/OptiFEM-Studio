@@ -1,4 +1,5 @@
 {
+  "crm": {"physics":"scattering","size":[1.2,1.2,1.2],"faces":[]},
   "voicecoil": {"assembly": "voicecoil", "physics": "solid", "studies": ["solid", "heat", "current", "static", "joule"], "size": [160000, 160000, 33000], "faces": ["y_min", "z_min"]},
   "fluxgear": {"assembly": "fluxgear", "shaft": true, "physics": "solid", "studies": ["solid", "heat", "current", "static", "joule"], "size": [184000, 184000, 26000], "faces": ["y_min", "z_min"]},
   "recuperator": {"assembly": "recuperator", "shaft": true, "physics": "solid", "studies": ["solid", "heat", "current", "static", "joule"], "size": [310000, 310000, 18000], "faces": ["y_min", "z_min"]},

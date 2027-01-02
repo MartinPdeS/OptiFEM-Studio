@@ -1,3 +1,4 @@
+import {fieldOrder} from "./fieldSystem";
 import hardwareSpecs from "../../optifem_studio/hardware.json";
 import {hardware, type Hardware} from "./hardware";
 import { analysisDefaults, isRotating, machineModel, thermalControls, validateAnalysis, type Analysis } from "./physicsRegistry";
@@ -21,6 +22,12 @@ const motorBikeMeshes: {grid: Vec; cells: number}[] = [
   { grid: [32, 13, 13], cells: 29772 },
   { grid: [40, 17, 17], cells: 41700 },
 ];
+
+export function defaultMeshView(p: Volume) {
+  if (p.windTunnel) return "Object";
+  if (p.items.length || (p.physics === "scattering" && p.fittedRegions?.length)) return "Solids";
+  return "Full mesh";
+}
 
 // A fitted domain owns its geometry, boundary assignments and discrete grids.
 // Inspectors use these capabilities regardless of the project or gallery name.
@@ -115,6 +122,7 @@ export type Volume = {
   opticalFeedback?: {moving?:boolean;slope:number; expansion?:number; strain?:number; young?:number; poisson?:number};
   parameters?: string;
   bindings?: [string, string, string];
+  fieldSystem?: import("./fieldSystem").FieldSystem;
   equations?: import("./equations").Equation[];
   contacts?: Partial<Record<Contact, BoundaryTarget>>;
   background?: string;
@@ -184,6 +192,7 @@ export type VolumeResult = {
   heatImbalance?: number;
   temperatureDefects?: number[];
   boundaryError?: Record<string,number>;
+  physicsPlan?: import("./fieldSystem").ExecutedPlan;
   scaledResidual?: Record<string,number>;
   linearSolve?: { method: string; iterations: number; warnings?: string[]; residualHistory?: number[] };
   sampleIds?: number[];
@@ -320,12 +329,15 @@ export function extrude(section: Project): Volume {
   if ([section.bg, ...section.items.map((s) => s.mat)].some((m) => m.tensor))
     throw Error("Extrusion requires scalar indices.");
   const p = preset("Blank volume");
-  if (section.equations)
-    p.equations = section.equations.map((row) => ({
+  const extrudeEquation = (row:import("./equations").Equation):import("./equations").Equation => ({
       ...row,
+      ...(row.gradients?{gradients:Object.fromEntries(Object.entries(row.gradients).map(([key,matrix])=>
+        [key,[...matrix.map(axis=>[...axis,0]),[0,0,0]]]))}:{}),
       drift: [...row.drift, 0],
       faces: [...row.faces, { kind: "flux", value: 0 }, { kind: "flux", value: 0 }],
-    }));
+    });
+  if(section.equations)p.equations=section.equations.map(extrudeEquation);
+  if(section.fieldSystem)p.fieldSystem={...section.fieldSystem,stages:section.fieldSystem.stages.map(rows=>rows.map(extrudeEquation))};
   if (section.parameters) p.parameters = section.parameters;
   if (section.domainBindings) p.bindings = [section.domainBindings.w ?? "", section.domainBindings.h ?? "", ""];
   p.name = section.name + " · 3D";
@@ -381,6 +393,7 @@ export function parseVolume(input: unknown): Volume {
       options: {...options, rotorDensity:density, prescribeSpeed:Number(rotor.rpm !== undefined)},
     }};
   }
+  if(p.fieldSystem!==undefined)fieldOrder(p.fieldSystem);
   validateAnalysis(p.analysis, 3);
   validateAnalysis(p.savedDrive, 3);
   if(p.driveHistory!==undefined) {

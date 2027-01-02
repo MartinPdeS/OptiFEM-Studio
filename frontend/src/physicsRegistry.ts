@@ -1,12 +1,38 @@
+import { assessParameter, supportedRange, type ParameterRule } from "./parameterRules";
 import catalog from "../../optifem_studio/physics.json";
 export type AnalysisKind = keyof typeof catalog.models;
 export type Region = { name: string; mu: number; winding: number; thermal: number; stator: boolean };
 export type Analysis = { kind: AnalysisKind; options: Record<string, number>; regions?: Region[] };
 export const analyses = catalog.models;
+export const rotationScreeningRatio = catalog.rotationScreeningRatio;
+export const impactSamples = catalog.impactSamples;
 export const controls = catalog.controls as unknown as Record<
   string,
   [string, string, number, number, number, boolean?]
 >;
+
+const rules: Record<string, ParameterRule> = catalog.parameterRules;
+
+// Input, review, archive validation and study execution share one contract.
+// Missing recommendations mean the adapter only declares its supported range.
+export function parameterPolicy(id: string) {
+  const [label,unit,initial,min,max,integer] = controls[id];
+  const rule = rules[id];
+  return {...rule,label,unit,initial,min,max,integer};
+}
+
+export function parameterIssue(id: string, value: number) {
+  const {label,unit,min,max,integer,recommended,caution,reason} = parameterPolicy(id);
+  const issue=assessParameter(value,{min,max,integer,recommended});
+  if (issue && issue!=="advisory") {
+    const range = [supportedRange(min,max), unit].filter(Boolean).join(" ");
+    return {severity:"Error" as const, message:label+" requires "+(integer?"a whole number in ":"a value in ")+range+". "+(reason??"")};
+  }
+  if (issue==="advisory" && recommended) {
+    return {severity:"Warning" as const, message:label+" is outside the recommended range of "+
+      recommended.join(" to ")+" "+unit+". "+caution};
+  }
+}
 
 export function validateAnalysis(a: Analysis | undefined, dimension: number) {
   if (a === undefined) return;
@@ -21,9 +47,8 @@ export function validateAnalysis(a: Analysis | undefined, dimension: number) {
     throw Error("Invalid analysis settings.");
   for (const [key, value] of Object.entries(a.options)) {
     if (!analyses[a.kind].controls.includes(key)) throw Error("Unknown analysis setting.");
-    const [label, , , min, max, integer] = controls[key];
-    if (!Number.isFinite(value) || value < min || value > max || (integer && !Number.isInteger(value)))
-      throw Error("Check " + label);
+    const issue = parameterIssue(key,value);
+    if(issue?.severity==="Error") throw Error(issue.message);
   }
   if (
     a.regions !== undefined &&
@@ -86,11 +111,11 @@ export function analysisSteps(analysis?: Analysis) {
 // Resolve conditional inputs and omitted defaults once for all consumers.
 export function analysisInputs(analysis: Analysis) {
   return activeControls(analysis).map(id => {
-    const [label, unit, initial, min, max, integer] = controls[id];
-    const value = analysis.options[id] ?? initial;
+    const policy = parameterPolicy(id);
+    const value = analysis.options[id] ?? policy.initial;
     const choices = controlChoices[id];
     const flag = id === "rigid" || id === "radiating";
-    return { id, label, unit, value, min, max, integer, choices, flag };
+    return { id, ...policy, value, choices, flag, issue:parameterIssue(id,value) };
   });
 }
 

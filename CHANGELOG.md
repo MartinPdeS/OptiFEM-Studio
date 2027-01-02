@@ -2,6 +2,20 @@
 
 ## [Unreleased]
 
+- Use a conforming aircraft mesh derived from NASA CRM geometry. Inspect the aircraft separately from the surrounding air and switch between five mesh densities.
+
+- Choose plots from a visual gallery that stays in place above the field selector. Start with settings collapsed and select optical quantities directly in Wavefield.
+
+- Explore linked charts from profiles and study curves. Combine datasets, plot complex responses, inspect uncertainty and export multi-panel SVG, PNG and PDF figures.
+
+- Show one active engineering model in Physics. Browse compatible replacements on demand, inspect loads and constraints directly, and compare the new centrifugal and inlet-swirl rotors with the guide-vane example.
+
+- Rebuild the diffusion relay, busbar heating and three rotating-machine stress averages with editable field stages. Transfer custom section equations directly at mesh nodes.
+
+- Edit the same system as steps, connections or a table. Refine individual stages, couple component gradients, check SI dimensions and return a steady mean to selected model inputs.
+
+- Add coupled steady and transient equations to existing 2D and 3D models. Connect final fields to source, diffusion, reaction and velocity terms in Studio or Python and inspect each stage in Study.
+
 ## [0.48.1] - 2027-01-01
 
 - Start projects from a redesigned home page with a triangular mesh illustration, larger launch cards and a layout that fits narrow screens.

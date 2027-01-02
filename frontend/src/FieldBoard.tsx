@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { StudioCamera } from "../vendor/scientific-renderer";
 import { ViewLibrary } from "../vendor/scientific-studio/components";
-import { FigureEditor } from "../vendor/scientific-studio/figures";
+import { FigureEditor } from "../vendor/scientific-plot/figures";
 import { SceneView } from "./SceneView";
 import { volumeFigure } from "./volumeView";
 import { displayField, interpolate } from "./tetra";

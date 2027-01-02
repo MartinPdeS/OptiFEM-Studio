@@ -49,19 +49,19 @@ export function DevicePhysics({ p, edit }: Editor) {
               </p>
               {(
                 [
-                  ["hot", "Hot wall", "K"],
-                  ["cold", "Cold wall", "K"],
-                  ["expansion", "Thermal expansion", "1/K"],
-                  ["conductivity", "Conductivity", "W/(m K)"],
-                  ["capacity", "Volumetric capacity", "J/(m³ K)"],
-                  ["tolerance", "Coupling tolerance", ""],
+                  ["hot", "Hot wall", "K", 1, 1e5, 301],
+                  ["cold", "Cold wall", "K", 1, 1e5, 300],
+                  ["expansion", "Thermal expansion", "1/K", 0, 1, .0002],
+                  ["conductivity", "Conductivity", "W/(m K)", 1e-8, 1e6, .6],
+                  ["capacity", "Volumetric capacity", "J/(m³ K)", 1e-8, 1e12, 4.18e6],
+                  ["tolerance", "Coupling tolerance", "", 1e-9, .1, 1e-5],
                 ] as const
-              ).map(([k, label, unit]) => (
+              ).map(([k, label, unit, min, max, initial]) => (
                 <NumberBox
                   key={k}
                   label={label}
                   unit={unit}
-                  min={0}
+                  min={min} max={max} initial={initial}
                   value={t[k]}
                   onChange={(v) =>
                     edit((d) => {
@@ -112,7 +112,7 @@ export function DevicePhysics({ p, edit }: Editor) {
               )}
               <NumberBox
                 label="Drive speed"
-                value={f.speed}
+                initial={.05} value={f.speed}
                 min={1e-10}
                 max={1000}
                 unit="m/s"
@@ -132,6 +132,8 @@ export function DevicePhysics({ p, edit }: Editor) {
             <Group name="Flow model">
               <Choice
                 label="Closure"
+                help={sst ? "Rectangular boxes only. Fixed steps use lagged viscosity and a turbulence length of 7% of the shortest span. Check near-wall and time resolution."
+                  : les ? "Check mesh and time resolution before interpreting turbulent fluctuations." : undefined}
                 value={f.model}
                 choices={closures}
                 onChange={(v) =>
@@ -180,7 +182,7 @@ export function DevicePhysics({ p, edit }: Editor) {
               {!!f.duration && (
                 <>
                   <NumberBox
-                    label="Duration"
+                    label="Duration" help="Flow starts from rest. Results show the last step."
                     unit="µs"
                     min={1e-8}
                     value={f.duration}
@@ -225,14 +227,7 @@ export function DevicePhysics({ p, edit }: Editor) {
                       }
                     />
                   )}
-                  <small>Starts from rest. Results show the last step.</small>
                 </>
-              )}
-              {sst && <small>Rectangular boxes only. Fixed steps use lagged viscosity and a turbulence length of 7% of the shortest span. Check near-wall and time resolution.</small>}
-              {les && (
-                <p className="reading">
-                  Check mesh and time resolution before interpreting turbulent fluctuations.
-                </p>
               )}
             </Group>
           </>
@@ -274,7 +269,7 @@ export function DevicePhysics({ p, edit }: Editor) {
           })}/>}
         {!domain && !s.freestanding && (!(p.topology || p.complianceLoad) || s.modalDensity !== undefined) && (
           <Check
-            label="Linear prestress and modes"
+            label="Linear prestress and modes" help="Small strain, up to 2,000 displacement unknowns. Compression can cause buckling."
             value={s.modalDensity !== undefined}
             onChange={(v) =>
               edit((d) => {
@@ -299,7 +294,6 @@ export function DevicePhysics({ p, edit }: Editor) {
                 })
               }
             />
-            <small>Small strain · up to 2,000 displacement unknowns. Compression can cause buckling.</small>
           </>
         )}
         <Choice
@@ -350,10 +344,9 @@ export function DevicePhysics({ p, edit }: Editor) {
         />}
         {!s.freestanding && !(p.topology || p.complianceLoad) && s.modalDensity === undefined && (
           <>
-          <Choice label="Continuation" value={s.continuation ?? "auto"}
+          <Choice label="Continuation" help="Automatic switches to arc length after a failed load step. Arc length can follow a turning point. Check stability separately." value={s.continuation ?? "auto"}
             choices={{auto:"Automatic",load:"Adaptive load",arc:"Arc length"}}
             onChange={v=>edit(d=>{d.solid!.continuation=v as "auto"|"load"|"arc";})}/>
-          <small>Automatic switches to arc length after a failed load step. Arc length can follow a turning point. Check stability separately.</small>
           <NumberBox
             label="Load steps"
             help="Initial number of equal increments. The solver can reduce a step and recover after convergence."
@@ -396,7 +389,7 @@ export function DevicePhysics({ p, edit }: Editor) {
                 }
               />
               <NumberBox
-                label="Penalty"
+                label="Penalty" help="The stop lies outside the selected face. Check penetration and reaction as you increase the penalty."
                 unit="MPa/µm"
                 min={1e-12}
                 value={s.penalty}
@@ -406,10 +399,6 @@ export function DevicePhysics({ p, edit }: Editor) {
                   })
                 }
               />
-              <p className="reading">
-                The stop lies outside the selected face. Check penetration and reaction as you increase the
-                penalty.
-              </p>
             </>
           )}
         </Group>
@@ -427,7 +416,7 @@ export function DeviceMaterials({ p, edit }: Editor) {
       {["fluidDensity","viscosity"].map(key=>{
         const [label,unit,initial,min,max]=controls[key];
         return <NumberBox key={key} label={label} unit={unit} min={min} max={max}
-          value={analysis.options[key]??initial}
+          initial={initial} value={analysis.options[key]??initial}
           help="Uses the same fluid property as the coupled wall model in Physics."
           onChange={value=>edit(d=>{d.analysis!.options[key]=value})}/>;
       })}
@@ -440,7 +429,7 @@ export function DeviceMaterials({ p, edit }: Editor) {
           label="Density"
           unit="kg/m³"
           min={1e-9}
-          value={f.density}
+          initial={1000} max={1e6} value={f.density}
           onChange={(v) =>
             edit((d) => {
               d.fluid!.density = v;
@@ -451,7 +440,7 @@ export function DeviceMaterials({ p, edit }: Editor) {
           label="Viscosity"
           unit="Pa·s"
           min={1e-10}
-          value={f.viscosity}
+          initial={.001} max={1e6} value={f.viscosity}
           onChange={(v) =>
             edit((d) => {
               d.fluid!.viscosity = v;
@@ -460,7 +449,7 @@ export function DeviceMaterials({ p, edit }: Editor) {
         />
         {!f.buoyancy && (
           <NumberBox
-            label="Region drag"
+            label="Region drag" help="Fluid fills the domain. Added bodies act as porous regions with linear drag. Zero drag gives unobstructed flow."
             unit="Pa·s/m²"
             min={0}
             value={f.drag}
@@ -471,22 +460,19 @@ export function DeviceMaterials({ p, edit }: Editor) {
             }
           />
         )}
-        <p className="reading">
-          Fluid fills the domain. Added bodies act as porous regions with this linear drag. Zero drag gives
-          unobstructed flow.
-        </p>
       </Group>
     );
   if (!s) return null;
   const adapter = p.analysis && analyses[p.analysis.kind].adapter;
   const structuralStudy = adapter === "dynamics" || adapter === "structural";
   return (
-    <Group name={p.analysis?.kind==="plastic" ? "Elastoplastic solid" : s.freestanding || s.modalDensity || machineModel(p.analysis) || isRotating(p.analysis) || structuralStudy || (p.topology || p.complianceLoad) ? "Linear elastic solid" : "Compressible neo-Hookean solid"}>
+    <Group help={s.freestanding && !p.hardware ? "One elastic material fills the drawn parts. Leave gaps for free travel. Each part must connect to the clamp through bonded faces." : undefined}
+      name={p.analysis?.kind==="plastic" ? "Elastoplastic solid" : s.freestanding || s.modalDensity || machineModel(p.analysis) || isRotating(p.analysis) || structuralStudy || (p.topology || p.complianceLoad) ? "Linear elastic solid" : "Compressible neo-Hookean solid"}>
       <NumberBox
         label="Young modulus" max={structuralStudy ? 1e5 : 1e6}
         help="Elastic stiffness. Under the same force, a stiffer solid generally deforms less. This value does not set the yield strength."
         unit="GPa"
-        value={s.young}
+        initial={.001} value={s.young}
         min={structuralStudy ? 1e-6 : 1e-9}
         onChange={(v) =>
           edit((d) => {
@@ -496,7 +482,7 @@ export function DeviceMaterials({ p, edit }: Editor) {
       />
       <NumberBox
         label="Poisson ratio" help="Controls lateral strain when stretched. Values close to 0.5 approach incompressibility and can make low-order elements artificially stiff."
-        value={s.poisson}
+        initial={.25} value={s.poisson}
         min={-0.99}
         max={0.49}
         onChange={(v) =>
@@ -505,10 +491,10 @@ export function DeviceMaterials({ p, edit }: Editor) {
           })
         }
       />
-      {s.freestanding && !p.hardware ? <p className="reading">One elastic material fills the drawn parts. Leave gaps for free travel. Each part must connect to the clamp through bonded faces.</p> : !!p.items.length && <>
+      {(!s.freestanding || p.hardware) && !!p.items.length && <>
       <NumberBox
-        label="Region stiffness ratio" max={structuralStudy ? 1e9 : 1e6} help="Multiplies the base modulus inside bonded regions. Use one for equal stiffness, below one for softer inclusions."
-        value={s.contrast}
+        label="Region stiffness ratio" max={structuralStudy ? 1e9 : 1e6} help="Multiplies the base modulus inside bonded regions. Use one for equal stiffness, below one for softer inclusions. Near incompressibility can cause locking."
+        initial={1} value={s.contrast}
         min={structuralStudy ? 1e-9 : 1e-6}
         onChange={(v) =>
           edit((d) => {
@@ -516,10 +502,7 @@ export function DeviceMaterials({ p, edit }: Editor) {
           })
         }
       />
-      <p className="reading">
-        The solid fills the domain. Added bodies are bonded inclusions with the modulus multiplied by this ratio.
-        Near incompressibility can cause locking.
-      </p></>}
+      </>}
     </Group>
   );
 }

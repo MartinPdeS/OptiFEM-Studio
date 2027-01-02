@@ -1,4 +1,4 @@
-import { measureCurve } from "./measurements";
+import { measureCurve } from "./measurements.js";
 export type Curve = { name: string; x: number[]; y: number[]; color?: string; dashed?: boolean };
 export const operations = [
   "Original",

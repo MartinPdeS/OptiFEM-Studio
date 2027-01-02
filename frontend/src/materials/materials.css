@@ -6,7 +6,7 @@
   padding-inline: 14px;
 }
 .material-columns,
-:is(.material-regions .material-list, .assignment-list) button {
+.material-regions .material-list button {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
   align-items: center;
@@ -65,10 +65,10 @@
   width: 12px;
   flex: none;
 }
-:is(.material-regions .material-list, .assignment-list) button:hover {
+.material-regions .material-list button:hover {
   background: var(--raised);
 }
-:is(.material-regions .material-list, .assignment-list) button[aria-pressed="true"] {
+.material-regions .material-list button[aria-pressed="true"] {
   background: var(--tint);
   box-shadow: none;
   color: var(--accent, var(--blue));
@@ -222,7 +222,7 @@
   color: var(--ink);
   overflow-wrap: anywhere;
 }
-:is(.material-regions .material-list, .assignment-list) button > svg {
+.material-regions .material-list button > svg {
   justify-self: end;
   width: 15px;
   height: 15px;
@@ -263,16 +263,55 @@
   border-radius: 50%;
   border: 1px solid rgba(255,255,255,.25);
 }
-.work3 .material-list.assignment-list {
-  display: grid;
-  gap: 2px;
-  padding: 0;
-  margin-bottom: 8px;
-}
-.work3 .material-list.assignment-list button {
-  grid-template-columns: minmax(0,1fr) auto;
-  padding-block: 6px;
-  min-height: 32px;
-}
-.work3 .assignment-list small { font-variant-numeric: tabular-nums; }
 .work3 .material-columns span { font-size: 11px; text-transform: none; letter-spacing: normal; }
+
+.studio-inspector .material-header .browse-materials {
+  width:auto; height:30px; padding:0 10px; margin:0;
+  background:var(--tint); color:var(--blue); border:0;
+}
+.studio-inspector .material-header .browse-materials:hover {box-shadow:inset 0 0 0 1px var(--blue)}
+#root .studio-inspector .material-regions {padding:10px var(--gutter);border-bottom:var(--divider)}
+.material-regions:has([data-inline=true]) .material-columns,
+.material-list[data-inline=true] .assignment-row {
+  display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);
+  gap:6px;align-items:center;padding:0 8px;
+}
+.material-regions:has([data-inline=true]) .material-columns span {text-align:left}
+.material-list[data-inline=true] .assignment-row {border-radius:7px;min-height:44px}
+.material-list[data-inline=true] .assignment-row:has([aria-pressed=true]) {
+  background:var(--tint); box-shadow:inset 3px 0 var(--blue);
+}
+#root .material-list[data-inline=true] button {
+  display:flex;justify-content:flex-start;background:transparent;box-shadow:none;padding:6px 0;min-width:0;
+}
+.material-choice {position:relative;min-width:0}
+.material-choice span {
+  display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+  border:1px solid var(--line);border-radius:6px;background:var(--area);
+  padding:6px 22px 6px 8px;font-size:12px;
+}
+.material-choice::after {
+  content:""; position:absolute;right:10px;top:38%;width:5px;height:5px;
+  border:solid currentColor;border-width:0 1px 1px 0;transform:rotate(45deg);pointer-events:none;
+}
+#root .material-choice select {position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+.material-choice:focus-within span,.material-choice:hover span {border-color:var(--blue)}
+.mixed-materials {display:block;padding:12px var(--gutter)}
+.dispersion[data-inspector] {
+  --index-color:#57caba;--loss-color:#ffb164;
+  background:none;padding:0;min-width:0;
+}
+.light .dispersion[data-inspector] {--index-color:#00776a;--loss-color:#a04a00}
+.dispersion[data-inspector] .optical-source {color:var(--mute);padding-bottom:6px}
+.optical-source strong {font-weight:400;overflow-wrap:anywhere}
+.optical-source span {white-space:nowrap}
+#root .dispersion[data-inspector] .metric {
+  display:flex;align-items:center;gap:7px;min-height:34px;
+  border-bottom:var(--divider);font-size:12px;
+}
+.dispersion[data-inspector] i {background:var(--index-color);width:9px;height:9px;flex:none;border-radius:50%}
+.dispersion[data-inspector] .metric + .metric i {background:var(--loss-color)}
+.dispersion[data-inspector] .metric b {margin-left:auto;color:var(--ink)}
+.material-choice:has(select:disabled) {opacity:.55}
+#root .material-choice select:disabled {cursor:not-allowed}
+.material-regions .material-columns span {font-size:11px;text-transform:none;letter-spacing:normal}

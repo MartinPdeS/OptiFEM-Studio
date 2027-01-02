@@ -25,7 +25,7 @@ function SphereVolumes({ model, mesh }: { model: Volume; mesh: VolumeResult }) {
   const measured = rows.some(row => row.comparison);
   return <section className="mesh-block sphere-volumes" aria-label="Sphere volumes">
     <h3>Sphere volumes <span>µm³</span></h3>
-    <table data-help="The mesh column sums all physical tetrahedra in each region. The signed difference is relative to the exact sphere volume, 4πr³/3.">
+    <table data-help="The mesh column sums all physical tetrahedra in each region. The signed difference is relative to the exact sphere volume, 4πr³/3. A negative difference means the mesh underestimates volume. Refine the region and compare again." tabIndex={0}>
       {measured && <thead><tr><th>Region</th><th>Mesh</th><th>Exact</th><th>Δ (%)</th></tr></thead>}
       <tbody>{rows.map(({ label, name, reason, comparison }) =>
         <tr key={label}>
@@ -37,7 +37,6 @@ function SphereVolumes({ model, mesh }: { model: Volume; mesh: VolumeResult }) {
           </> : <td colSpan={3}>{reason}</td>}
         </tr>)}</tbody>
     </table>
-    {measured && <small className="mesh-note">Negative Δ means the mesh underestimates volume. Refine the region and compare again.</small>}
     {rows.some(row => row.reason) && <small className="mesh-note">Only isolated spheres entirely inside the domain can be compared.</small>}
   </section>;
 }
@@ -102,7 +101,7 @@ export function VolumeMeshingStudy({ state }: { state: Props }) {
           }}
           targets={mesh?.localTargets}
         />
-        {!domain && nonlinear && <Group name="Solid elements">
+        {!domain && nonlinear && <Group name="Solid elements" help={draft.adaptiveTarget ? "Adaptive refinement alternates local traction jumps with global checks." : undefined}>
           <Choice label="Displacement basis" value={String(p.solid!.order ?? 1)}
             choices={{1:"P1 · Linear",2:"P2 · Quadratic"}}
             help="P2 adds a displacement node on each edge. Mesh counts still refer to the original tetrahedra."
@@ -110,7 +109,6 @@ export function VolumeMeshingStudy({ state }: { state: Props }) {
           <Check label="Smooth solid mesh" value={!!p.solid!.smooth}
             help="Optimize the fitted base mesh before element refinement. Changing this setting clears previous subdivisions."
             onChange={v=>edit(d=>{d.solid!.smooth=v;delete d.bisections;})}/>
-          {draft.adaptiveTarget && <small>Adaptive refinement alternates local traction jumps with global checks.</small>}
         </Group>}
         <MeshContacts {...state} />
         {mesh && <SphereVolumes model={draft} mesh={mesh} />}
@@ -187,13 +185,12 @@ export function VolumeMeshingStudy({ state }: { state: Props }) {
           failure={error}/>
         {(wave || scattering) && !p.equations && <Propagation/>}
         {nonlinear && <Group name="Finite-strain solver">
-          <Choice label="Tangent solver" value={p.solid!.tangentSolver ?? "direct"}
+          <Choice label="Tangent solver" help="Schwarz GMRES requires SciPy." value={p.solid!.tangentSolver ?? "direct"}
             choices={{direct:"Sparse LU",gmres:"Schwarz GMRES"}}
             onChange={v=>edit(d=>{d.solid!.tangentSolver=v==="gmres"?"gmres":"direct";})}/>
           <Check label="Monitor stability" value={!!p.solid!.stability}
-            help="Compute the lowest tangent stiffness eigenvalue after each converged step. This adds a sparse factorization per step."
+            help="Compute the lowest tangent stiffness eigenvalue after each converged step. This adds a sparse factorization per step and requires SciPy. A nonpositive stiffness flags a possible instability."
             onChange={v=>edit(d=>{d.solid!.stability=v;})}/>
-          <small>GMRES and stability monitoring require SciPy. A nonpositive stiffness flags a possible instability.</small>
         </Group>}
         {p.physics!=="solid" && p.physics!=="fluid" && !p.equations && !(wave && p.guidedMode) && <Group name="Solver settings">
           {((wave || scattering) ? (p.linearSolver ?? "auto") : p.compute) !== "auto" &&

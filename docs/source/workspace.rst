@@ -118,6 +118,181 @@ at the same server address. The browser keeps one such backup across tabs.
 Clearing site data removes it. Save an archive to keep results.
 Large series consume memory. Remove unneeded runs in **Runs**.
 
+.. _coupled-fields:
+
+Add equations to an existing model
+----------------------------------
+
+Use **Physics → Coupled fields → Connect fields** to keep the current solve
+and use its final fields in further equations. For example, open **Twin
+heaters** and build a spatially averaged temperature sensor.
+
+#. Choose **Add stage**. Select **Temperature** as the source, leave
+   **Apply to** on **Volume source** and name the variable **sensor**.
+#. Keep the unit K, diffusion 1e-12, reaction 1, unit gain, zero reference,
+   zero drift and zero flux on every face. Choose **Save stage**.
+#. Add another stage, select **sensor** as the input and name its result
+   **filtered**. Save the stage and choose **Apply coupled fields**.
+#. Open **Review** to check the equations and input directions. Solve and
+   select **sensor** or **filtered** in **Results → Plot → Field**.
+   In **Study**, expand **Coupled solve** to inspect the most recent
+   stage methods, unknown counts, estimated working memory and residuals.
+
+The default equation is :math:`u - \ell^2 \nabla^2 u = T` with
+:math:`\ell = 1\,\mu\mathrm{m}`. It models spatial smoothing. It does
+not represent a calibrated instrument. With zero normal flux the domain
+means of the input and output should agree. Compare the means and check
+the mesh sensitivity of the local peaks before interpreting them.
+
+Open **Physics → Coupled fields** before solving to choose a model output.
+Use List for quick selection, Cards to see vector availability or Table to
+compare units. Search by name, unit or vector availability in longer lists.
+Scalar samples drive sources, diffusion or reaction. Only velocity vectors
+can drive transport. Review expected outputs in **Study → What will run**.
+For example, open **Coaxial magnetic gear**, edit its coupled fields and browse
+**Displacement** in nm. This is the equilibrium displacement magnitude.
+Viewport amplification, playback percentage and camera orientation do
+not enter the source. Every run recomputes its inputs.
+
+Editing a coupled system
+^^^^^^^^^^^^^^^^^^^^^^^^^
+
+Choose **Steps** to build the model, **Connections** to trace inputs or
+**Table** to compare stages. All three views edit the same draft. Use the
+pencil to edit a stage. **Apply coupled fields** updates the project.
+
+.. list-table::
+   :widths: 1 1 1
+   :header-rows: 1
+
+   * - Steps
+     - Connections
+     - Table
+   * - .. image:: _static/coupled-steps.png
+          :alt: Ordered sensor and filter stages
+     - .. image:: _static/coupled-connections.png
+          :alt: Temperature drives the sensor which drives the filter
+     - .. image:: _static/coupled-table.png
+          :alt: Inputs, outputs and mesh settings for both stages
+
+* Click **Model mesh** to refine a stage once. The limit is 30,000 base
+  cells. Results are sampled back onto the model mesh. Check convergence
+  of local peaks before using them.
+* Choose **Transient** to advance all added equations together. Set
+  duration in seconds and 1–200 steps. In each equation set the initial
+  value and positive storage. Backward Euler uses the current step of
+  upstream stages. The original model stays steady. Direct and nonlinear
+  stages support this mode.
+* For steady systems, open **Feedback** to adjust one active continuous
+  engineering input, a planar background heat source or a custom equation
+  source. Studio adds gain times the difference between the field mean
+  and the reference to the original input. Use the target unit per field
+  unit for gain. **Study** shows the effective input after convergence.
+  The original input remains editable. Each iteration repeats the solve.
+* Under **Directional coupling**, add a matrix for a trial component
+  to add the integral of grad(test) dotted with the matrix times grad(trial).
+  Diagonal blocks add to scalar diffusion. Check stability of the full
+  system yourself. Each component has its own scalar boundary conditions.
+* Enable **Coefficient units** to check coherent SI dimensions at solve
+  time. Use products, repeated divisions and integer powers such as
+  **W/m^3/K**. The source unit divided by the field unit gives the
+  reaction unit. Multiply that by seconds for storage, metres for drift
+  or square metres for diffusion. No numerical unit conversion is applied.
+
+Rebuild a gallery coupling
+^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+Open **Physics → Coupled fields → Edit coupled fields**. Choose
+**Connections** to trace the source, then use the pencil to change its
+gain or boundary conditions. To rebuild an example, remove the stage
+in the editor and select the matching shortcut. Save the stage, apply
+the changes and solve. Select the new field in **Results → Plot**.
+
+* **Jet turbine rotor**, **Coaxial magnetic gear** and **EV traction motor**
+  use **Stress average · 2 mm**. The solid solver supplies von Mises stress
+  in MPa. The added field **NonlocalStress** solves the spatial smoothing
+  equation above with zero normal flux. Diffusion is the squared length
+  in square metres, so 2 mm gives 0.000004. This illustrative length
+  needs material-specific calibration for failure analysis. The average
+  preserves the volume integral and leaves the mechanical loads unchanged.
+* **EV battery module busbar** uses **Temperature rise · copper**.
+  The current solve supplies volumetric Joule heating. **TemperatureRise**
+  solves steady conduction with uniform conductivity 385 W/(m K), zero
+  temperature rise on the bottom face and insulation elsewhere. This
+  idealized thermal model neglects contact resistance and temperature
+  dependence. Halving the applied voltage quarters the temperature rise.
+* **Diffusion relay** uses **Pump** as a source for **Signal**. To rebuild
+  it, choose Pump and set gain to 22000, reference to zero, diffusion to
+  2e-9, reaction to 1700 and all four boundary values to fixed zero.
+  Both fields use unit 1. Doubling the gain doubles Signal and leaves
+  Pump unchanged.
+
+The shortcuts are available on compatible user volumes. Each creates
+ordinary editable equation inputs. The engineering models still supply
+the native drive and mechanical response.
+
+Connections and limits
+^^^^^^^^^^^^^^^^^^^^^^
+
+* Add up to eight scalar fields across all stages. Put mutually dependent
+  fields in the same stage and edit their coupling matrix. The compiler
+  orders stages by dependency and rejects loops between stages.
+* For source, reaction and diffusion, the solver adds
+  :math:`g(s-s_0)` to the chosen term. Enter the reference in the
+  displayed source unit. Supply the gain in target coefficient units per
+  source unit. Port labels must match exactly. Studio does not infer the
+  dimensions of a user-supplied gain. Diffusion must stay positive in
+  every cell after all contributions.
+* **Velocity** adds a signed velocity vector to the drift. It accepts
+  cell vectors in m/s, mm/s or µm/s, converts to m/s and applies the
+  gain. Use zero reference. The drift operator has no stabilization.
+* A transient driver supplies its final state to steady stages only.
+  For feedback into an optical mode, see :doc:`guided_feedback`.
+* Additional boundary conditions use exterior Cartesian planes.
+  On a fitted part, a named support or bore does not automatically
+  define such a plane. Inspect the geometry and the material overrides.
+  Source inputs apply throughout the physical mesh.
+
+Python example
+^^^^^^^^^^^^^^
+
+A uniform conductor of length 4 µm at 2 V with conductivity 2 S/m
+produces :math:`5\times10^{11}\,\mathrm{W/m^3}`. The following additional
+steady equation balances that source against a volumetric heat loss
+of :math:`10^{12}\,\mathrm{W/(m^3\,K)}`. The expected temperature rise
+is 0.5 K everywhere.
+
+.. code-block:: python
+
+   from optifem_studio.execution import Model
+
+   conductor = Model(project=dict(
+       format=3, physics="joule", size=[4, 3, 2], grid=[8, 6, 4], items=[],
+       bg=dict(sigma=2, k=1, eps=1, n=1, loss=0, q=0),
+       voltage=2, electrodes="x", sink="z_min", temperature=300,
+   ))
+   rise = dict(
+       name="rise", unit="K", diffusion=1, reaction=1e12, source=0,
+       regions={}, drift=[0, 0, 0], coupling=[0],
+       faces=[dict(kind="flux", value=0) for _ in range(6)],
+       inputs=[{"from": "model", "field": "Joule heating", "unit": "W/m³",
+                "effect": "source", "gain": 1, "reference": 0}],
+   )
+   coupled = conductor.with_fields(rise)
+   print(coupled.physics_plan())
+   result = coupled.solve()
+   print(result.observables["Mean rise (K)"])
+   print(result.data["physicsPlan"]["stages"][0]["residual"])
+
+Pass several equations to one ``with_fields`` call for a simultaneous
+solve. Add a subsequent stage with another call and use ``"from": "stage"``
+to read a named output. The original model stays unchanged.
+Pass ``refined=True`` to refine just the appended stage. Pass
+``time=dict(duration=1, steps=20)`` for a one-second shared clock or
+``feedback=dict(field="sensor", unit="Pa", target="pressure", gain=-0.1, reference=0)``
+for a steady acoustic drive with a pressure sensor named **sensor**.
+The clock or feedback setting carries over to later calls.
+
 Build a coupled study
 ---------------------
 
